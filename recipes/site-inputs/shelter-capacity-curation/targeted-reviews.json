@@ -1454,6 +1454,188 @@
     }
   },
   {
+    "msa_id": "42660",
+    "first_year": 2010,
+    "last_year": 2011,
+    "decision": "accept",
+    "reason": "Accept the published HUD figures for King, Pierce and Snohomish counties. The maps are stable within the pair. King documents a decline in the same search areas, and Snohomish used interviews and visual tallies in both years. Carry the fieldwork and temporary inventory flags.",
+    "members": {
+      "WA-500": {
+        "jurisdiction": "King County",
+        "scope_ref": "https://clerk.seattle.gov/~CFS/CF_311920.pdf"
+      },
+      "WA-503": {
+        "jurisdiction": "Pierce County",
+        "scope_ref": "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515"
+      },
+      "WA-504": {
+        "jurisdiction": "Snohomish County",
+        "scope_ref": "docs/historical-coc-archive-availability.md#washington-city-allocations-2026-10-27",
+        "historical_scope_basis": "The 2010 and 2011 Snohomish reports document the same four county regions and use interviews and visual tallies in both years. The approved Marysville repair resolves the later temporary GIS omission. Exact search routes and facility assignments remain uncertain."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#washington-city-allocations-2026-10-27",
+      "asset:historical-site-selection/remaining-boundary-checks-20261119/approved-footnote-revision/annual-comparisons.csv",
+      "asset:historical-site-selection/remaining-boundary-checks-20261119/washington-honolulu-sensitivity.csv",
+      "https://clerk.seattle.gov/~CFS/CF_311920.pdf",
+      "https://snohomishcountywa.gov/DocumentCenter/View/7267/2010-Point-In-Time-Report-PDF#page=11",
+      "https://snohomishcountywa.gov/DocumentCenter/View/7268/2011-Point-In-Time-Report-PDF#page=9",
+      "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "Snohomish used interviews and visual tallies at both endpoints. Visual tallies account for 374 of 615 unsheltered people in 2010 and 266 of 587 in 2011 (61% and 45%). Use the published HUD PIT counts.",
+      "sources": [
+        "https://snohomishcountywa.gov/DocumentCenter/View/7267/2010-Point-In-Time-Report-PDF#page=11",
+        "https://snohomishcountywa.gov/DocumentCenter/View/7268/2011-Point-In-Time-Report-PDF#page=9"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Reported seasonal and overflow beds across the three CoCs rise from 551 to 666. Use the published year-round totals of 9,974 and 10,194 in the primary analysis.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    }
+  },
+  {
+    "msa_id": "42660",
+    "first_year": 2011,
+    "last_year": 2012,
+    "decision": "exclude",
+    "reason": "Exclude this pair because King County added locations to its 2012 unsheltered count. The published metropolitan PIT series uses the reported coverage at each endpoint.",
+    "members": {
+      "WA-500": {
+        "jurisdiction": "King County",
+        "scope_ref": "https://web6.seattle.gov/Examiner/case/document/3284"
+      },
+      "WA-503": {
+        "jurisdiction": "Pierce County",
+        "scope_ref": "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515"
+      },
+      "WA-504": {
+        "jurisdiction": "Snohomish County",
+        "scope_ref": "https://snohomishcountywa.gov/DocumentCenter/View/7269/2012-Point-In-Time-Report-PDF"
+      }
+    },
+    "sources": [
+      "https://web6.seattle.gov/Examiner/case/document/3284",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+    ],
+    "count_method": {
+      "note": "King's local tallies increase from 2,442 to 2,594 across all areas and from 2,442 to 2,514 in comparable areas. The 80-person difference is material beside the 226-person increase across the three CoCs in the HUD series.",
+      "sources": [
+        "https://web6.seattle.gov/Examiner/case/document/3284"
+      ]
+    }
+  },
+  {
+    "msa_id": "42660",
+    "first_year": 2012,
+    "last_year": 2013,
+    "decision": "exclude",
+    "reason": "Exclude this pair for changes in street-count coverage and shelter classification. After the approved Marysville repair, the combined three-CoC maps differ by about 267 m².",
+    "members": {
+      "WA-500": {
+        "jurisdiction": "King County",
+        "scope_ref": "https://cdnsm5-hosted.civiclive.com/UserFiles/Servers/Server_11470554/File/City%20Hall/Homelessness/Homeless%20Task%20Force%20Meeting%20Materials%201.pdf"
+      },
+      "WA-503": {
+        "jurisdiction": "Pierce County",
+        "scope_ref": "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515"
+      },
+      "WA-504": {
+        "jurisdiction": "Snohomish County",
+        "scope_ref": "https://www.snohomishcountywa.gov/DocumentCenter/View/34385/2016-Point-In-Time-Report-PDF#page=20"
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#washington-city-allocations-2026-10-27",
+      "asset:historical-site-selection/remaining-boundary-checks-20261119/washington-honolulu-sensitivity.csv",
+      "https://cdnsm5-hosted.civiclive.com/UserFiles/Servers/Server_11470554/File/City%20Hall/Homelessness/Homeless%20Task%20Force%20Meeting%20Materials%201.pdf",
+      "https://snohomishcountywa.gov/DocumentCenter/View/7269/2012-Point-In-Time-Report-PDF",
+      "https://snohomishcountywa.gov/DocumentCenter/View/7270/2013-Point-In-Time-Report-PDF",
+      "https://www.snohomishcountywa.gov/DocumentCenter/View/34385/2016-Point-In-Time-Report-PDF#page=20",
+      "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "King added search areas in 2013. Snohomish counted 717 unsheltered people in 2012, including 351 by visual tally, and 344 in 2013 after the period when the county says it phased out visual tallies. The precise effect of the phaseout is unknown. Pierce and Snohomish document transitional-to-permanent housing reclassification affecting the sheltered PIT counts.",
+      "sources": [
+        "https://cdnsm5-hosted.civiclive.com/UserFiles/Servers/Server_11470554/File/City%20Hall/Homelessness/Homeless%20Task%20Force%20Meeting%20Materials%201.pdf",
+        "https://snohomishcountywa.gov/DocumentCenter/View/7269/2012-Point-In-Time-Report-PDF",
+        "https://snohomishcountywa.gov/DocumentCenter/View/7270/2013-Point-In-Time-Report-PDF",
+        "https://www.snohomishcountywa.gov/DocumentCenter/View/34385/2016-Point-In-Time-Report-PDF#page=20",
+        "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Reported year-round beds fall from 10,054 to 8,573 and transitional beds fall from 6,531 to 5,045. Pierce documents family housing reclassification and removal of 115 VA beds from its inventory. Snohomish documents reclassification of project-based voucher units. The decline mixes inventory and classification changes. The study measure excludes rapid rehousing in both years.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://www.piercecountywa.gov/DocumentCenter/View/38394/Homeless-Point-in-Time-Report-091515",
+        "https://www.snohomishcountywa.gov/DocumentCenter/View/34385/2016-Point-In-Time-Report-PDF#page=20"
+      ]
+    }
+  },
+  {
+    "msa_id": "42660",
+    "first_year": 2016,
+    "last_year": 2017,
+    "decision": "exclude",
+    "reason": "Exclude this previously accepted pair because King County switched from searching known locations to canvassing nearly every census tract in 2017.",
+    "members": {
+      "WA-500": {
+        "jurisdiction": "King County",
+        "scope_ref": "https://kcrha.org/wp-content/uploads/2022/05/2017-King-PIT-Count-Comprehensive-Report-FINAL-DRAFT-5.31.17.pdf"
+      },
+      "WA-503": {
+        "jurisdiction": "Pierce County"
+      },
+      "WA-504": {
+        "jurisdiction": "Snohomish County"
+      }
+    },
+    "sources": [
+      "https://kcrha.org/wp-content/uploads/2022/05/2017-King-PIT-Count-Comprehensive-Report-FINAL-DRAFT-5.31.17.pdf"
+    ],
+    "count_method": {
+      "note": "King's 2017 Count Us In surveyed 396 of 398 census tracts, expanded street coverage, and incorporated a dedicated youth count into its official PIT estimate. HUD reports 4,505 unsheltered people in 2016 and 5,485 in 2017 for King.",
+      "sources": [
+        "https://kcrha.org/wp-content/uploads/2022/05/2017-King-PIT-Count-Comprehensive-Report-FINAL-DRAFT-5.31.17.pdf",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    }
+  },
+  {
+    "msa_id": "42660",
+    "first_year": 2018,
+    "last_year": 2019,
+    "decision": "exclude",
+    "reason": "Exclude this previously accepted pair because Snohomish County added coordinated-entry navigator surveys to identify unsheltered people in 2019.",
+    "members": {
+      "WA-500": {
+        "jurisdiction": "King County"
+      },
+      "WA-503": {
+        "jurisdiction": "Pierce County"
+      },
+      "WA-504": {
+        "jurisdiction": "Snohomish County",
+        "scope_ref": "https://snohomishcountywa.gov/DocumentCenter/View/64411/Snohomish-County-Releases-2019-Point-in-Time-Count-of-Homelessness"
+      }
+    },
+    "sources": [
+      "https://snohomishcountywa.gov/DocumentCenter/View/64411/Snohomish-County-Releases-2019-Point-in-Time-Count-of-Homelessness"
+    ],
+    "count_method": {
+      "note": "The new navigator surveys counted 119 people in 2019, more than half of the rise from 378 to 599 unsheltered in Snohomish County. The county used the surveys to improve coverage of families.",
+      "sources": [
+        "https://snohomishcountywa.gov/DocumentCenter/View/64411/Snohomish-County-Releases-2019-Point-in-Time-Count-of-Homelessness"
+      ]
+    }
+  },
+  {
     "msa_id": "44140",
     "first_year": 2024,
     "last_year": 2025,
