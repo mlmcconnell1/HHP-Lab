@@ -1054,6 +1054,78 @@
   },
   {
     "msa_id": "37340",
+    "first_year": 2011,
+    "last_year": 2012,
+    "decision": "accept",
+    "reason": "The approved Cocoa and Titusville restoration resolves the map signal that put this Brevard County pair in review. Accept the published HUD counts with flags for the HUD–Florida PIT discrepancy and changes in the year-round bed inventory.",
+    "members": {
+      "FL-513": {
+        "jurisdiction": "Brevard County",
+        "scope_ref": "docs/historical-coc-archive-availability.md#lodi-and-florida-gis-omissions-2026-10-27",
+        "historical_scope_basis": "The approved repair restores Cocoa and Titusville to the 2013–14 HUD maps. Florida's published PIT series and a contemporaneous local provider report identify Brevard County throughout 2011–13. Exact count-night search coverage and HIC project assignments remain unverified."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#lodi-and-florida-gis-omissions-2026-10-27",
+      "asset:historical-site-selection/lodi-florida-gis-correction-20261027/affected-comparisons.csv",
+      "https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30",
+      "https://nvhs.org/wp-content/uploads/2018/04/NVHS-2013-Fact-Sheet-final.pdf",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "HUD reports totals of 1,907 and 2,062 in 2011 and 2012. Florida reports 1,889 and 1,907. The 2012 gap of 155 exceeds HUD's reported unsheltered increase of 102, from 1,217 to 1,319. Florida's county table gives totals only. The source of the gap and its effect on the sheltered and unsheltered split remain unknown.",
+      "sources": [
+        "https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Published year-round beds rise from 677 to 873, with 194 more transitional beds and two more emergency shelter beds. Project-level changes remain unverified. Including reported seasonal and overflow beds gives 809 to 1,008 (+199).",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    }
+  },
+  {
+    "msa_id": "37340",
+    "first_year": 2012,
+    "last_year": 2013,
+    "decision": "accept",
+    "reason": "The approved Cocoa and Titusville restoration reduces the 2012–13 map difference from about 111 km² to 5,609 m². Accept the published HUD counts with flags for the 2012 HUD–Florida PIT discrepancy and changes in the year-round bed inventory.",
+    "members": {
+      "FL-513": {
+        "jurisdiction": "Brevard County",
+        "scope_ref": "docs/historical-coc-archive-availability.md#lodi-and-florida-gis-omissions-2026-10-27",
+        "historical_scope_basis": "The approved repair restores Cocoa and Titusville to the 2013–14 HUD maps. Florida's published PIT series and a contemporaneous local provider report identify Brevard County throughout 2011–13. Exact count-night search coverage and HIC project assignments remain unverified."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#lodi-and-florida-gis-omissions-2026-10-27",
+      "asset:historical-site-selection/lodi-florida-gis-correction-20261027/affected-comparisons.csv",
+      "https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30",
+      "https://nvhs.org/wp-content/uploads/2018/04/NVHS-2013-Fact-Sheet-final.pdf",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "Florida's 2012 total of 1,907 is 155 below HUD's 2,062 and lacks a county-level sheltered and unsheltered split. Both sources show a decline to 1,567 in 2013. HUD reports 1,319 to 860 unsheltered. A local provider reports the same unsheltered veteran decline as HUD, from 229 to 122.",
+      "sources": [
+        "https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://nvhs.org/wp-content/uploads/2018/04/NVHS-2013-Fact-Sheet-final.pdf#page=3"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Published year-round beds rise from 873 to 1,024, with 180 more transitional beds and 29 fewer emergency shelter beds. A local provider received funding starting in July 2012 that supported transitional housing development. The full project-level breakdown remains unverified. Including reported seasonal and overflow beds gives 1,008 to 1,164 (+156).",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://nvhs.org/wp-content/uploads/2018/04/NVHS-2013-Fact-Sheet-final.pdf#page=2"
+      ]
+    }
+  },
+  {
+    "msa_id": "37340",
     "first_year": 2024,
     "last_year": 2025,
     "decision": "accept",
