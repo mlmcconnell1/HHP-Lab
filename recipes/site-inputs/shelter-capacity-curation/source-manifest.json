@@ -633,6 +633,7 @@
     }
   },
   "working_inventory_input_sha256": {
+    "asset:historical-site-selection/city-omission-county-correction-20261027/affected-comparisons.csv": "283f00dbb26e321f631e458a983eebbd9f4b73a7712db42091c1c74aea0610d7",
     "asset:historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv": "9f0872f771c6c16f924c55cfbcd2cc1030ffdcee571b4eca3b48cc4d405c96bf",
     "asset:historical-site-selection/lodi-florida-gis-correction-20261027/affected-comparisons.csv": "857799597927ca7d920bfefdceedc6faeae6bf260bcf3a91c5ef5f9472545cd0",
     "asset:historical-site-selection/remaining-boundary-checks-20261119/current-cohort-dispositions.csv": "5af17b5eeda5913be925568ca14e9ed5129884bd8a5aa5da0b9a6f6f40312d42",

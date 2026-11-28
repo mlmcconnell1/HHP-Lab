@@ -48,6 +48,79 @@
   },
   {
     "msa_id": "12980",
+    "first_year": 2013,
+    "last_year": 2014,
+    "decision": "accept",
+    "reason": "The approved repair restores Battle Creek to Calhoun County in both years. The corrected maps are identical and city records agree with HUD at 64 and 54 unsheltered. Accept with flags for the 2014 sheltered-count discrepancy and the bed inventory changes.",
+    "members": {
+      "MI-514": {
+        "jurisdiction": "Calhoun County",
+        "scope_ref": "docs/historical-coc-archive-availability.md#city-omission-reconstruction-2026-10-27",
+        "historical_scope_basis": "The approved reconstruction restores Battle Creek within Calhoun County. City reports document the countywide CoC and corroborate the 2013 and 2014 HUD unsheltered counts. Exact count-night search routes and facility assignments remain uncertain."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#city-omission-reconstruction-2026-10-27",
+      "asset:historical-site-selection/city-omission-county-correction-20261027/affected-comparisons.csv",
+      "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=29",
+      "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=116",
+      "https://bcparks.org/Archive/ViewFile/Item/65",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "In 2014, the city's January 29 PIT table reports 225 sheltered people and HUD reports 230. Both report 54 unsheltered, the PIT outcome used in the primary analysis. The reason for the five-person sheltered discrepancy remains unverified.",
+      "sources": [
+        "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=116",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Published year-round beds rise from 254 to 287. HUD lists 20 more transitional beds and 13 more safe-haven beds, with 123 emergency shelter beds in each year. Both years list 19 overflow beds. Including them yields 273 to 306 and leaves the increase at 33.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    }
+  },
+  {
+    "msa_id": "12980",
+    "first_year": 2014,
+    "last_year": 2015,
+    "decision": "accept",
+    "reason": "The approved reconstruction reduces the mapped difference to about 0.117 km². The city and county records agree with HUD at 54 and 59 unsheltered. Accept with flags for the 2014 sheltered-count discrepancy and shifts in emergency and transitional beds.",
+    "members": {
+      "MI-514": {
+        "jurisdiction": "Calhoun County",
+        "scope_ref": "docs/historical-coc-archive-availability.md#city-omission-reconstruction-2026-10-27",
+        "historical_scope_basis": "The approved reconstruction restores Battle Creek within Calhoun County. City reports document the countywide CoC and corroborate the 2013 and 2014 HUD unsheltered counts. Exact count-night search routes and facility assignments remain uncertain."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#city-omission-reconstruction-2026-10-27",
+      "asset:historical-site-selection/city-omission-county-correction-20261027/affected-comparisons.csv",
+      "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=116",
+      "https://battlecreekmi.gov/ArchiveCenter/ViewFile/Item/64",
+      "https://skilledwork.org/wp-content/uploads/2017/08/Calhoun-County_Community-Report-Card_02_15_2017.pdf",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://files.hudexchange.info/reports/published/CoC_Perf_CoC_MI-514-2018_MI_2018.pdf"
+    ],
+    "count_method": {
+      "note": "In 2014, the city's January 29 PIT table reports 225 sheltered people and HUD reports 230. Both report 54 unsheltered, the PIT outcome used in the primary analysis. The reason for the five-person sheltered discrepancy remains unverified.",
+      "sources": [
+        "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=116",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Published year-round beds fall from 287 to 243. HUD lists 68 fewer transitional beds and 24 more emergency beds. The project-level reason remains unverified. Both years list 19 overflow beds. Including them yields 306 to 262 and leaves the decline at 44.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_Perf_CoC_MI-514-2018_MI_2018.pdf"
+      ]
+    }
+  },
+  {
+    "msa_id": "12980",
     "first_year": 2024,
     "last_year": 2025,
     "decision": "accept",
