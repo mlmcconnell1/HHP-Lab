@@ -1954,5 +1954,114 @@
         "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-512-2025_PA_2025.pdf"
       ]
     }
+  },
+  {
+    "msa_id": "49700",
+    "first_year": 2010,
+    "last_year": 2011,
+    "decision": "accept",
+    "reason": "The approved two-county reconstruction resolves the missing historical maps. Yuba County documents regional PIT counts for both years. Accept the published HUD figures with flags for the 2010 PIT reporting difference and the change in seasonal beds.",
+    "members": {
+      "CA-524": {
+        "jurisdiction": "Yuba and Sutter counties",
+        "scope_ref": "docs/historical-coc-archive-availability.md#ca-524-county-reconstruction-2026-10-27",
+        "historical_scope_basis": "The approved Census county union represents the same two counties in 2010–2012. Yuba County's housing plan documents the CoC's annual regional PIT surveys through 2012 and describes shelter providers in both counties. Exact count-night search routes and facility assignments remain uncertain."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#ca-524-county-reconstruction-2026-10-27",
+      "asset:historical-site-selection/yuba-sutter-county-correction-20261027/affected-comparisons.csv",
+      "https://www.hcd.ca.gov/housing-elements/docs/yuba_county-5th-adopted012914.pdf",
+      "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-524-2010_CA_2010.pdf",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "In 2010, HUD reports 125 unsheltered and 387 sheltered, and Yuba County reports 136 unsheltered and 376 sheltered. Both report 512 total and agree on 294 unsheltered in 2011. Both series show an increase. Use the HUD counts for the primary analysis.",
+      "sources": [
+        "https://www.hcd.ca.gov/housing-elements/docs/yuba_county-5th-adopted012914.pdf",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Year-round beds increase from 324 to 368 and seasonal beds fall from 125 to 30. Including the listed temporary beds reverses the bed change, from 449 to 398. Use the published year-round beds for the primary analysis.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    }
+  },
+  {
+    "msa_id": "49700",
+    "first_year": 2011,
+    "last_year": 2012,
+    "decision": "accept",
+    "reason": "The approved two-county reconstruction resolves the missing historical maps. Yuba County documents regional PIT counts for both years. Accept the published HUD figures with flags for the 2012 PIT reporting difference and the change in temporary beds.",
+    "members": {
+      "CA-524": {
+        "jurisdiction": "Yuba and Sutter counties",
+        "scope_ref": "docs/historical-coc-archive-availability.md#ca-524-county-reconstruction-2026-10-27",
+        "historical_scope_basis": "The approved Census county union represents the same two counties in 2010–2012. Yuba County's housing plan documents the CoC's annual regional PIT surveys through 2012 and describes shelter providers in both counties. Exact count-night search routes and facility assignments remain uncertain."
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#ca-524-county-reconstruction-2026-10-27",
+      "asset:historical-site-selection/yuba-sutter-county-correction-20261027/affected-comparisons.csv",
+      "https://www.hcd.ca.gov/housing-elements/docs/yuba_county-5th-adopted012914.pdf",
+      "https://files.hudexchange.info/reports/published/CoC_HIC_State_CA_2012.pdf",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+    ],
+    "count_method": {
+      "note": "In 2012, HUD reports 220 unsheltered and 492 total, and Yuba County reports 182 unsheltered and 591 total. Both series show a decline from 294 unsheltered in 2011. Use the HUD counts for the primary analysis.",
+      "sources": [
+        "https://www.hcd.ca.gov/housing-elements/docs/yuba_county-5th-adopted012914.pdf",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Year-round beds decline from 368 to 342. Seasonal and overflow beds increase from 30 to 64, so including the listed temporary beds reverses the bed change, from 398 to 406. Use the published year-round beds for the primary analysis.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_State_CA_2012.pdf"
+      ]
+    }
+  },
+  {
+    "msa_id": "49700",
+    "first_year": 2012,
+    "last_year": 2013,
+    "decision": "exclude",
+    "reason": "Hold out this pair because the conflicting 2013 unsheltered counts can reverse the direction of the within-pair change. The approved two-county maps are identical at both endpoints.",
+    "members": {
+      "CA-524": {
+        "jurisdiction": "Yuba and Sutter counties",
+        "scope_ref": "docs/historical-coc-archive-availability.md#ca-524-county-reconstruction-2026-10-27"
+      }
+    },
+    "sources": [
+      "docs/historical-coc-archive-availability.md#ca-524-county-reconstruction-2026-10-27",
+      "asset:historical-site-selection/yuba-sutter-county-correction-20261027/affected-comparisons.csv",
+      "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+      "https://www.hcd.ca.gov/housing-elements/docs/sutter-county-6th-adopted081621.pdf#page=122",
+      "https://www.hcd.ca.gov/sites/default/files/docs/grants-and-funding/calich/hhap_round1/counties/sutter.pdf#page=1",
+      "https://files.hudexchange.info/reports/published/CoC_HIC_State_CA_2013.pdf#page=13"
+    ],
+    "count_method": {
+      "note": "HUD reports 379 unsheltered and 1,106 sheltered in 2013. Sutter County's adopted housing plan shows 169 unsheltered, and its grant application chart shows 508. The grant chart also reverses the sheltered and unsheltered figures for 2011 relative to the contemporaneous county table and HUD. Revisit when the original 2013 regional count and its sheltered and unsheltered breakdown can be reconciled with 2012.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.hcd.ca.gov/housing-elements/docs/sutter-county-6th-adopted081621.pdf#page=122",
+        "https://www.hcd.ca.gov/sites/default/files/docs/grants-and-funding/calich/hhap_round1/counties/sutter.pdf#page=1",
+        "https://www.hcd.ca.gov/housing-elements/docs/sutter-cou-5th-adopted022814.pdf"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "HUD lists 342 year-round beds plus 50 seasonal and 14 overflow beds in both years. The 2013 PIT count reports 1,106 sheltered people against 406 listed beds including temporary capacity. The discrepancy remains unexplained.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_State_CA_2012.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_State_CA_2013.pdf#page=13",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ]
+    }
   }
 ]
