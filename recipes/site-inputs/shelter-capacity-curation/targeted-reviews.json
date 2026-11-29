@@ -1506,22 +1506,43 @@
     "msa_id": "41420",
     "first_year": 2022,
     "last_year": 2023,
-    "decision": "joint_review",
-    "reason": "The two countywide HUD submissions and local count evidence support 2022–23 as a standalone pair after OR-504 re-formed. Decide whether to lift the earlier explicit whole-Salem study holdout for these post-reformation years.",
+    "decision": "accept",
+    "reason": "Accept 2022–23 as a standalone pair after OR-504 re-formed. The two HUD submissions and local count reports cover Marion and Polk counties in both years. Use the published PIT and year-round HIC with flags for the change in count leadership and the decline in temporary bed inventory.",
+    "supersedes_earlier_study_holdout": "Salem OR-504 historical balance-of-state reporting",
     "members": {
       "OR-504": {
         "jurisdiction": "Marion and Polk counties",
-        "scope_ref": "https://www.oregon.gov/lcd/Housing/Documents/Salem%20HPS%20and%20Staff%20Report.pdf"
+        "scope_ref": "https://mwvhomelessalliance.org/what-is-a-continuum-of-care/",
+        "historical_scope_basis": "The re-formed OR-504 reports for Marion and Polk counties in both years. The local reports and national HUD submissions agree on 879 and 878 unsheltered and on 857 and 833 year-round beds. The dated HUD maps differ by about 1.283 km² within a roughly 5,015 km² union. Exact field coverage remains uncertain after the change in count leadership."
       }
     },
     "sources": [
+      "https://mwvhomelessalliance.org/what-is-a-continuum-of-care/",
       "https://www.oregon.gov/lcd/Housing/Documents/Salem%20HPS%20and%20Staff%20Report.pdf",
       "https://mwvhomelessalliance.org/point-in-time-count-tells-part-of-the-story/",
+      "https://mwvhomelessalliance.org/wp-content/uploads/2023/02/1.30.23-PIT-Project-Report-3.pdf#page=5",
+      "https://mwvhomelessalliance.org/wp-content/uploads/2025/01/2025.01.09_MWVHA-ORS190_BOD_Final_AgendaJCINVOICE-1.pdf#page=31",
       "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-504-2022_OR_2022.pdf",
       "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-504-2023_OR_2023.pdf",
       "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-504-2022_OR_2022.pdf",
-      "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-504-2023_OR_2023.pdf"
-    ]
+      "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-504-2023_OR_2023.pdf",
+      "asset:historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    ],
+    "count_method": {
+      "note": "Both years used three days of outreach for a single reference night. The Mid-Willamette Valley Homeless Alliance took over from the Community Action Agency in 2023 and documented a shorter planning window. Both counts covered Marion and Polk counties. Exact field coverage remains uncertain, so treat the change from 879 to 878 unsheltered as essentially flat.",
+      "sources": [
+        "https://mwvhomelessalliance.org/point-in-time-count-tells-part-of-the-story/",
+        "https://mwvhomelessalliance.org/wp-content/uploads/2023/02/1.30.23-PIT-Project-Report-3.pdf#page=5",
+        "https://mwvhomelessalliance.org/wp-content/uploads/2025/01/2025.01.09_MWVHA-ORS190_BOD_Final_AgendaJCINVOICE-1.pdf#page=31"
+      ]
+    },
+    "bed_count_sensitivity": {
+      "note": "Published year-round beds fall from 857 to 833. Emergency shelter gains 27 beds, transitional housing loses 51, and the 19 safe-haven beds persist. HUD lists 176 to 119 seasonal beds and six to zero overflow or voucher beds. Including the temporary inventory gives 1,039 to 952 beds, a decline of 87 compared with 24 for year-round beds.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-504-2022_OR_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-504-2023_OR_2023.pdf"
+      ]
+    }
   },
   {
     "msa_id": "42100",
