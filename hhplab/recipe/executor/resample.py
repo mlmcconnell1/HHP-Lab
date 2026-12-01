@@ -450,15 +450,22 @@ def _resample_identity(
             f"{sorted(observation_measures)}. Keep these columns as metadata."
         )
 
-    passthrough_cols = [
-        column
-        for column in (
-            *_ACS1_IMPUTATION_PASSTHROUGH_COLUMNS,
-            *PIT_OBSERVATION_COLUMNS,
-            PIT_SHELTERED_OBSERVED_COLUMN,
-        )
-        if column in df.columns and column not in task.measures
-    ]
+    passthrough_cols = (
+        [
+            column for column in df.columns
+            if column not in {geo_col, "geo_id", *task.measures, task.year_column, "year"}
+        ]
+        if task.preserve_metadata
+        else [
+            column
+            for column in (
+                *_ACS1_IMPUTATION_PASSTHROUGH_COLUMNS,
+                *PIT_OBSERVATION_COLUMNS,
+                PIT_SHELTERED_OBSERVED_COLUMN,
+            )
+            if column in df.columns and column not in task.measures
+        ]
+    )
     cols = [geo_col] + task.measures + passthrough_cols
     if (
         task.year_column == "acs1_vintage"
@@ -477,6 +484,8 @@ def _resample_identity(
             result[column] = derived[column].to_numpy()
     if geo_col != "geo_id":
         result = result.rename(columns={geo_col: "geo_id"})
+    if task.preserve_metadata and geo_col == "area_id":
+        result["area_id"] = result["geo_id"]
     if "year" not in result.columns:
         result["year"] = task.year
     return result

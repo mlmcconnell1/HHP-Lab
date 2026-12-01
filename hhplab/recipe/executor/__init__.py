@@ -356,6 +356,26 @@ def _execute_resample(
             input_path=task.input_path,
         )
         df = ctx.cache.read_parquet(input_file)
+        if (
+            ctx.recipe.datasets.get(task.dataset_id) is not None
+            and ctx.recipe.datasets[task.dataset_id].provider == "hhplab"
+            and ctx.recipe.datasets[task.dataset_id].product == "augmented_msa_panel"
+        ):
+            from hhplab.recipe.schema_common import expand_year_spec as expand_augmented_year_spec
+            from hhplab.sources.augmented_msa_panel import validate_augmented_msa_panel_frame
+
+            spec = ctx.recipe.datasets[task.dataset_id]
+            validate_augmented_msa_panel_frame(
+                df,
+                roster_version=str(spec.params["roster_version"]),
+                area_ids=spec.params.get("area_ids"),
+                required_measures=spec.params.get("required_measures"),
+                years=sorted({
+                    year for year in expand_augmented_year_spec(ctx.recipe.universe)
+                    if spec.years is None or year in expand_augmented_year_spec(spec.years)
+                }),
+                label=f"Dataset '{task.dataset_id}' at {task.input_path}",
+            )
     except (FileNotFoundError, OSError, pa.ArrowInvalid) as exc:
         return StepResult(
             step_kind="resample",
@@ -409,6 +429,47 @@ def _execute_resample(
             )
 
     source_df = df.copy()
+
+    dataset_spec = ctx.recipe.datasets.get(task.dataset_id)
+    if (
+        dataset_spec is not None
+        and dataset_spec.provider == "hhplab"
+        and dataset_spec.product == "augmented_msa_panel"
+    ):
+        required_measures = dataset_spec.params.get("required_measures", [])
+        missing_required = sorted(set(required_measures) - set(df.columns))
+        if missing_required:
+            return StepResult(
+                step_kind="resample",
+                detail=detail,
+                success=False,
+                error=(
+                    f"Augmented MSA dataset '{task.dataset_id}' is missing required measure "
+                    f"columns {missing_required}; rebuild the panel from the pinned roster "
+                    "and controls."
+                ),
+            )
+        selected_area_ids = dataset_spec.params.get("area_ids")
+        if selected_area_ids is not None:
+            df = df.loc[df["area_id"].astype(str).isin(selected_area_ids)].copy()
+        period = dataset_spec.params.get("unemployment_period", "annual_M13")
+        selected_rate = {
+            "annual_M13": "unemployment_rate_annual_m13",
+            "matched_2024_25": "unemployment_rate_matched_2024_25",
+        }[period]
+        if selected_rate not in df:
+            return StepResult(
+                step_kind="resample",
+                detail=detail,
+                success=False,
+                error=(
+                    f"Augmented MSA dataset '{task.dataset_id}' lacks {selected_rate!r} for "
+                    f"unemployment_period={period!r}; rebuild controls with the pinned inputs."
+                ),
+            )
+        df["unemployment_rate"] = df[selected_rate]
+        df["unemployment_rate_period"] = period
+        source_df = df.copy()
 
     if has_annotations(df) and task.method != "identity" and task.derived_measures:
         return StepResult(
@@ -1008,6 +1069,21 @@ def _execute_plan(
         if not step.success:
             return result
 
+    # A versioned materialized panel is already joined by area/year at its
+    # source boundary. Let it serve directly as the pipeline result when it is
+    # the only resampled dataset, while keeping ordinary recipes' explicit
+    # join behavior unchanged.
+    if not plan.join_tasks:
+        tasks_by_year: dict[int, list[ResampleTask]] = {}
+        for task in plan.resample_tasks:
+            tasks_by_year.setdefault(task.year, []).append(task)
+        for year, tasks in tasks_by_year.items():
+            if len(tasks) != 1 or not tasks[0].preserve_metadata:
+                continue
+            source = ctx.intermediates.get((tasks[0].dataset_id, year))
+            if source is not None:
+                ctx.intermediates[("__joined__", year)] = source
+
     # Phase 4: persist declared outputs.
     pipeline = next(
         (p for p in ctx.recipe.pipelines if p.id == plan.pipeline_id),
@@ -1023,7 +1099,15 @@ def _execute_plan(
 
     has_msa_coc_panel = target is not None and target.msa_coc_panel is not None
     has_msa_fractional_rollup = target is not None and target.msa_fractional_rollup is not None
-    if plan.join_tasks or has_msa_coc_panel or has_msa_fractional_rollup:
+    has_materialized_identity_panel = any(
+        task.preserve_metadata for task in plan.resample_tasks
+    ) and not plan.join_tasks
+    if (
+        plan.join_tasks
+        or has_msa_coc_panel
+        or has_msa_fractional_rollup
+        or has_materialized_identity_panel
+    ):
         if "panel" in declared_outputs:
             step = _persist_outputs(plan, ctx)
             result.steps.append(step)

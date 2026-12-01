@@ -84,6 +84,7 @@ from hhplab.sources.census.acs.variables_acs1 import (
     ACS1_UNAVAILABLE_VINTAGES,
 )
 from hhplab.storage.config import load_config
+from hhplab.storage.provenance import read_provenance
 
 
 def _check_dataset_paths(
@@ -299,6 +300,59 @@ def _check_dataset_provenance(
 
         full_path = project_root / input_path
         if not full_path.exists():
+            continue
+
+        if ds.provider == "hhplab" and ds.product == "augmented_msa_panel":
+            from hhplab.sources.augmented_msa_panel import (
+                validate_augmented_msa_panel_frame,
+                validate_consumed_input_hashes,
+            )
+
+            try:
+                provenance = read_provenance(full_path)
+                if (
+                    provenance is None
+                    or provenance.geo_type != "augmented_msa"
+                    or provenance.definition_version != ds.native_geometry.source
+                    or provenance.extra.get("roster_version") != ds.params.get("roster_version")
+                    or provenance.extra.get("source") != "augmented_msa_v1"
+                ):
+                    raise ValueError(
+                        "Parquet provenance does not match augmented-MSA geometry, source, "
+                        "and explicit roster_version."
+                    )
+                validate_consumed_input_hashes(
+                    provenance,
+                    label=f"Dataset '{dataset_id}' at {input_path}",
+                )
+                frame = pd.read_parquet(full_path)
+                validate_augmented_msa_panel_frame(
+                    frame,
+                    roster_version=str(ds.params["roster_version"]),
+                    area_ids=ds.params.get("area_ids"),
+                    required_measures=ds.params.get("required_measures"),
+                    years=sorted({task.year for task in tasks}),
+                    label=f"Dataset '{dataset_id}' at {input_path}",
+                )
+            except (OSError, ValueError, KeyError) as exc:
+                findings.append(
+                    PreflightFinding(
+                        severity=Severity.ERROR,
+                        kind=FindingKind.DATASET_PROVENANCE,
+                        message=(
+                            f"Augmented MSA dataset '{dataset_id}' failed pinned input "
+                            f"validation: {exc}"
+                        ),
+                        dataset_id=dataset_id,
+                        years=sorted(task.year for task in tasks),
+                        remediation=Remediation(
+                            hint=(
+                                "Rebuild the panel and ledgers from one dated roster "
+                                "and controls directory."
+                            ),
+                        ),
+                    )
+                )
             continue
 
         result = probe_acs5_tract_translation_provenance(

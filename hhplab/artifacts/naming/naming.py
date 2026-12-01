@@ -84,6 +84,7 @@ from .geography import (
     urban_area_path,
 )
 from .panels import (
+    augmented_msa_panel_filename,
     county_panel_filename,
     geo_map_filename,
     geo_panel_filename,
@@ -196,6 +197,7 @@ __all__ = [
     "containment_filename",
     "county_filename",
     "county_panel_filename",
+    "augmented_msa_panel_filename",
     "county_path",
     "county_weights_filename",
     "county_weights_path",

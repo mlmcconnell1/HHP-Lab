@@ -1,0 +1,157 @@
+{
+  "curation_version": "augmented_msa_counts_v1",
+  "year_range": [2010, 2025],
+  "masked_years": [2021],
+  "endpoint_rules": {
+    "pit_2010_2024": "HUD 2024 PIT vintage; require observed total, sheltered, and unsheltered counts; carried-forward unsheltered counts are not observed.",
+    "pit_2025": "HUD 2025 PIT vintage.",
+    "hic": "Annual HUD HIC year-round emergency shelter, transitional housing, and safe haven beds. Use the combined shelter field for early publication years where component detail is unavailable.",
+    "aggregation": "Apply source CoC IDs and operation independently for PIT and HIC. Sum whole CoC reports only; never prorate counts to the MSA anchor."
+  },
+  "endpoints": [
+    {
+      "coc_id": "CO-503",
+      "year": 2024,
+      "flag": "local_pit_shelter_scope_difference",
+      "local_pit_total": 9977,
+      "local_pit_sheltered": 7058,
+      "local_pit_unsheltered": 2919,
+      "local_pit_scope_note": "MDHI's local January 22 report excludes temporary shelters for newcomers. Preserve the HUD federal baseline (11,362 sheltered, 2,919 unsheltered, 14,281 total); the local variant has the same unsheltered count and is sensitivity context only.",
+      "evidence": "https://static1.squarespace.com/static/5fea50c73853910bc4679c13/t/66bcd9e3ecdd182325347fd4/1723652579781/Metro%2BDenver%2BPIT%2BReports%2B2024.pdf#page=1 | https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area"
+    },
+    {
+      "coc_id": "CO-503",
+      "year": 2025,
+      "flag": "local_pit_unsheltered_confirmed",
+      "local_pit_unsheltered": 2149,
+      "local_pit_scope_note": "The local 2025 report and federal HUD row both report 2,149 unsheltered people. Retain HUD as the baseline.",
+      "evidence": "https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area-g5asr | https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-PIT-Counts-by-CoC.xlsb"
+    }
+  ],
+  "pairs": [
+    {
+      "area_id": "augmented-19740",
+      "first_year": 2022,
+      "last_year": 2023,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "MDHI's local PIT materials describe its seven-county Metro Denver region. The annual geometry screen shows no material boundary break for this pair. Carry MDHI's warning that PIT estimates have multiple sources of variation and are not recommended for year-over-year trending.",
+      "flags": "local_pit_trend_caution",
+      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-19740",
+      "first_year": 2023,
+      "last_year": 2024,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "MDHI's 2024 and 2025 reports name the same seven-county Metro Denver region. The annual geometry screen shows no material boundary break for this pair. Carry MDHI's warning that PIT estimates have multiple sources of variation and are not recommended for year-over-year trending.",
+      "flags": "local_pit_trend_caution",
+      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-19740",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "MDHI's current PIT materials document the same seven-county Metro Denver region and identify county-level partner leads. The adjacent archived CoC geometry comparison is below the material review threshold (maximum observed adjacent symmetric difference 0.79%). Keep PIT year-over-year caution as a flag because MDHI says PIT is a snapshot with multiple sources of variation and does not recommend year-over-year trending.",
+      "flags": "local_pit_trend_caution",
+      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area-g5asr | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-15380",
+      "first_year": 2012,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "NY-508 has a material adjacent geometry change. The available archive does not establish which shelters or unsheltered locations moved across the changed area, so this pair cannot be treated as a consistent five-county count footprint.",
+      "flags": "material_geometry_change",
+      "evidence": "historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-15380",
+      "first_year": 2014,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "NY-508 has a material adjacent geometry change. The available archive does not establish which shelters or unsheltered locations moved across the changed area, so this pair cannot be treated as a consistent five-county count footprint.",
+      "flags": "material_geometry_change",
+      "evidence": "historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-15380",
+      "first_year": 2022,
+      "last_year": 2023,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The local NY-508 data center publishes annual PIT and HIC reports for the five-county service area. The 2022–2025 series identifies a stable reporting jurisdiction for the modern comparison period.",
+      "evidence": "https://wnyhomeless.org/homelessness-data-center/pit-hic-homelessness-data/"
+    },
+    {
+      "area_id": "augmented-15380",
+      "first_year": 2023,
+      "last_year": 2024,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The local NY-508 data center publishes annual PIT and HIC reports for the five-county service area. The 2022–2025 series identifies a stable reporting jurisdiction for the modern comparison period.",
+      "evidence": "https://wnyhomeless.org/homelessness-data-center/pit-hic-homelessness-data/"
+    },
+    {
+      "area_id": "augmented-15380",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The local reports give separate PIT results for Erie, Niagara, Genesee, Orleans, and Wyoming counties in both years (January 24, 2024 and January 29, 2025), and the local data center publishes the corresponding annual HIC reports. These match the NY-508 service area.",
+      "evidence": "https://wnyhomeless.org/app/uploads/2024-PIT-NY-508-By-County.pdf | https://wnyhomeless.org/app/uploads/2025/07/NY508-2025-PIT-By-County.pdf | https://wnyhomeless.org/homelessness-data-center/pit-hic-homelessness-data/"
+    },
+    {
+      "area_id": "augmented-26420",
+      "first_year": 2015,
+      "last_year": 2016,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "HUD's 2015 CoC geography covers Harris and Fort Bend Counties. The 2016 geography adds Montgomery County, verified by overlaying the annual TX-700 polygons against the 2020 TIGER county polygons. The 2015–2016 pair changes its reporting-area footprint and is held.",
+      "flags": "material_geometry_change|montgomery_county_added",
+      "evidence": "historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv | data/curated/coc_boundaries/coc__BHUDAnnual_2015.parquet | data/curated/coc_boundaries/coc__BHUDAnnual_2016.parquet | data/curated/tiger/counties__C2020.parquet"
+    },
+    {
+      "area_id": "augmented-26420",
+      "first_year": 2022,
+      "last_year": 2023,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2023 local PIT report identifies Harris, Fort Bend, and Montgomery counties, matching the Houston TX-700 reporting area. The paired HIC rows are annual HUD reports for TX-700 and the archive has no material geometry change.",
+      "evidence": "https://www.cfthhouston.org/2023-pit-results | https://www.cfthhouston.org/data-and-research-archive | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-26420",
+      "first_year": 2023,
+      "last_year": 2024,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2023 and 2024 local PIT reports identify Harris, Fort Bend, and Montgomery counties, matching the Houston TX-700 reporting area. The paired HIC rows are annual HUD reports for TX-700 and the archive has no material geometry change.",
+      "evidence": "https://www.cfthhouston.org/2023-pit-results | https://www.cfthhouston.org/2024-pit-count-results | https://www.cfthhouston.org/data-and-research-archive | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+    },
+    {
+      "area_id": "augmented-26420",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The Houston-area local count reports explicitly cover Harris, Fort Bend, and Montgomery counties in both 2024 and 2025. The local CoC materials and HUD HIC report use the same TX-700 service area. This is date-matched PIT and HIC scope evidence.",
+      "evidence": "https://www.cfthhouston.org/2024-pit-count-results | https://www.cfthhouston.org/2025-pit-results | https://www.cfthhouston.org/data-and-research-archive | https://www.homelesshouston.org/homeless-count"
+    },
+    {
+      "area_id": "augmented-35620",
+      "first_year": 2022,
+      "last_year": 2023,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "The annual comparison crosses an altered NY-600 PIT method. Until the method's effect on coverage is reconciled, keep the combined pair out of PIT trend analyses and any capacity comparison inheriting that outcome hold.",
+      "flags": "count_method_change",
+      "evidence": "recipes/site-inputs/shelter-capacity-curation/pair-decisions.csv"
+    }
+  ]
+}

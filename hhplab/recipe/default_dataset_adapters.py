@@ -102,6 +102,115 @@ def _validate_hud_hic(spec: DatasetSpec) -> list[ValidationDiagnostic]:
     return diags
 
 
+def _validate_augmented_msa_panel(spec: DatasetSpec) -> list[ValidationDiagnostic]:
+    """Validate a materialized augmented-MSA area/year panel input."""
+    diags: list[ValidationDiagnostic] = []
+    if spec.version != 1:
+        diags.append(
+            ValidationDiagnostic(
+                "error", "hhplab/augmented_msa_panel: expected version 1."
+            )
+        )
+    if spec.path is None and spec.file_set is None:
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel requires a pinned path or file_set; "
+                "build it with build_augmented_msa_recipe_inputs first.",
+            )
+        )
+    if spec.path is not None and spec.file_set is not None:
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel accepts path or file_set, not both.",
+            )
+        )
+    if (
+        spec.native_geometry.type != "augmented_msa"
+        or spec.native_geometry.source != "augmented_msa_v1"
+    ):
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel requires native_geometry.type 'augmented_msa' "
+                "and source 'augmented_msa_v1'.",
+            )
+        )
+    if spec.params.get("roster_version") != "augmented_msa_v1":
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel requires params.roster_version 'augmented_msa_v1' "
+                "to prevent mixing area identities across roster versions.",
+            )
+        )
+    if spec.geo_column != "area_id":
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel requires geo_column 'area_id' for identity resampling.",
+            )
+        )
+    allowed_periods = {"annual_M13", "matched_2024_25"}
+    selected_period = spec.params.get("unemployment_period", "annual_M13")
+    if not isinstance(selected_period, str) or selected_period not in allowed_periods:
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel unemployment_period must be 'annual_M13' "
+                "or 'matched_2024_25'.",
+            )
+        )
+    required_measures = spec.params.get("required_measures", [])
+    valid_required = isinstance(required_measures, list) and all(
+        isinstance(value, str) for value in required_measures
+    )
+    if not valid_required:
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel params.required_measures must be "
+                "a list of column names.",
+            )
+        )
+    supported_measures = {
+        "pit_total", "pit_sheltered", "pit_unsheltered", "shelter_beds", "population",
+        "unemployment_rate_annual_m13", "unemployment_rate_matched_2024_25", "zori",
+    }
+    unsupported = (
+        set(required_measures) - supported_measures
+        if valid_required
+        else set()
+    )
+    if unsupported:
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel does not support required measures "
+                f"{sorted(unsupported)}; use supported measures {sorted(supported_measures)}.",
+            )
+        )
+    area_ids = spec.params.get("area_ids")
+    if area_ids is not None and (
+        not isinstance(area_ids, list)
+        or not area_ids
+        or any(
+            not isinstance(value, str) or not value.startswith("augmented-")
+            for value in area_ids
+        )
+        or len(area_ids) != len(set(area_ids))
+    ):
+        diags.append(
+            ValidationDiagnostic(
+                "error",
+                "hhplab/augmented_msa_panel params.area_ids must be a nonempty list of "
+                "unique 'augmented-<CBSA>' IDs.",
+            )
+        )
+    return diags
+
+
 def _validate_census_acs5(spec: DatasetSpec) -> list[ValidationDiagnostic]:
     """Validate Census ACS5 dataset specification."""
     diags: list[ValidationDiagnostic] = []
@@ -962,6 +1071,7 @@ def register_dataset_defaults(registry: DatasetAdapterRegistry) -> None:
     """Register built-in dataset adapters."""
     registry.register("hhplab", "msa_pit_rollup", _validate_hhplab_msa_pit_rollup)
     registry.register("hhplab", "right_to_shelter", _validate_hhplab_right_to_shelter)
+    registry.register("hhplab", "augmented_msa_panel", _validate_augmented_msa_panel)
     registry.register("hud", "pit", _validate_hud_pit)
     registry.register("hud", "hic", _validate_hud_hic)
     registry.register("census", "acs5", _validate_census_acs5)

@@ -1,0 +1,47 @@
+version: 1
+name: augmented_msa_strict_three_2024_2025
+description: >
+  Strictly consume the reviewed Denver, Buffalo, and Houston augmented-MSA
+  inputs. Matched LAUS, PIT, year-round shelter beds, and population are
+  complete for every selected area/year; sparse rent is retained in the
+  reusable source but is not a required measure in this example.
+
+universe:
+  range: "2024-2025"
+
+targets:
+  - id: augmented_panel
+    geometry: { type: augmented_msa, source: augmented_msa_v1 }
+    outputs: [panel]
+
+datasets:
+  augmented_panel:
+    provider: hhplab
+    product: augmented_msa_panel
+    version: 1
+    native_geometry: { type: augmented_msa, source: augmented_msa_v1 }
+    years: "2010-2025"
+    year_column: year
+    geo_column: area_id
+    path: ../../HHP-Output/augmented-msa-v1-20261201/recipe-inputs-release/augmented_msa_panel_v1.parquet
+    params:
+      roster_version: augmented_msa_v1
+      area_ids: [augmented-19740, augmented-15380, augmented-26420]
+      unemployment_period: matched_2024_25
+      required_measures: [pit_total, pit_sheltered, pit_unsheltered, shelter_beds, population, unemployment_rate_matched_2024_25]
+
+pipelines:
+  - id: build_augmented_panel
+    target: augmented_panel
+    steps:
+      - resample:
+          dataset: augmented_panel
+          to_geometry: { type: augmented_msa, source: augmented_msa_v1 }
+          method: identity
+          measures:
+            pit_total: { aggregation: sum }
+            pit_sheltered: { aggregation: sum }
+            pit_unsheltered: { aggregation: sum }
+            shelter_beds: { aggregation: sum }
+            population: { aggregation: sum }
+            unemployment_rate_matched_2024_25: { aggregation: sum }

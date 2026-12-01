@@ -54,6 +54,7 @@ from hhplab.recipe.recipe_schema import (
 )
 from hhplab.recipe.schema_common import expand_year_spec
 from hhplab.schema.contracts import annotation_identity_key, parse_annotation_contract
+from hhplab.storage.provenance import read_provenance
 
 _ACS_PATH_VINTAGE_RE = re.compile(r"__A(\d{4})")
 
@@ -545,6 +546,45 @@ def _validate_input_dataset_provenance(
         return
 
     input_file = ctx.project_root / input_path
+    if ds.provider == "hhplab" and ds.product == "augmented_msa_panel":
+        try:
+            provenance = read_provenance(input_file)
+        except (OSError, ValueError) as exc:
+            raise ExecutorError(
+                f"Augmented MSA dataset '{dataset_id}' has unreadable provenance at "
+                f"{input_path}: {exc}. Rebuild the panel from one pinned roster version."
+            ) from exc
+        extra = provenance.extra if provenance is not None else {}
+        if (
+            provenance is None
+            or provenance.geo_type != "augmented_msa"
+            or provenance.definition_version != effective_geometry.source
+            or extra.get("roster_version") != ds.params.get("roster_version")
+        ):
+            found = (
+                {
+                    "geo_type": provenance.geo_type,
+                    "definition_version": provenance.definition_version,
+                    "roster_version": extra.get("roster_version"),
+                }
+                if provenance is not None else None
+            )
+            raise ExecutorError(
+                f"Augmented MSA dataset '{dataset_id}' provenance does not match its recipe "
+                f"geometry/roster version; expected source={effective_geometry.source!r}, "
+                f"roster_version={ds.params.get('roster_version')!r}, found {found}. "
+                "Rebuild all inputs from the same dated roster directory."
+            )
+        from hhplab.sources.augmented_msa_panel import validate_consumed_input_hashes
+
+        try:
+            validate_consumed_input_hashes(
+                provenance,
+                label=f"Augmented MSA dataset '{dataset_id}'",
+            )
+        except ValueError as exc:
+            raise ExecutorError(str(exc)) from exc
+        return
     result = probe_acs5_tract_translation_provenance(
         dataset_id=dataset_id,
         dataset_spec=ds,

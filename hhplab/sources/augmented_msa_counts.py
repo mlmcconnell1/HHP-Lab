@@ -1,0 +1,851 @@
+"""HUD PIT/HIC endpoint and adjacent-pair ledgers for augmented MSA areas.
+
+The builders keep CoC source operations visible. They do not apportion counts
+by the fraction of a CoC inside its Census MSA anchor.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import pandas as pd
+
+from hhplab.geographies.msa.augmented import AUGMENTED_ROSTER_VERSION
+from hhplab.sources.hud.pit.observation import observed_pit_mask
+
+COUNT_YEARS = tuple(range(2010, 2026))
+MASKED_YEARS = frozenset({2021})
+PIT_2024_SOURCE = "data/curated/pit/pit_vintage__P2024.parquet"
+PIT_2025_SOURCE = "data/curated/pit/pit_vintage__P2025.parquet"
+HIC_SOURCE_PATTERN = "data/curated/hic/hic__H{year}.parquet"
+
+
+def _split_ids(value: object, fallback: str) -> list[str]:
+    if value is None or pd.isna(value) or not str(value).strip():
+        return [fallback]
+    return [item.strip() for item in str(value).split("|") if item.strip()]
+
+
+def _operation(value: object) -> str:
+    if value is None or pd.isna(value) or not str(value).strip():
+        return "single"
+    return str(value).strip().lower()
+
+
+def _observed_bool(value: object, *, default: bool) -> bool:
+    if value is None or pd.isna(value):
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "1", "yes"}
+    return bool(value)
+
+
+def _scope_is_usable(scope: Mapping[str, object], source: str) -> bool:
+    status = scope.get(f"{source}_status")
+    if status is None or pd.isna(status) or not str(status).strip():
+        return True
+    return str(status).strip().lower() in {"reconciled", "compatible", "observed", "supported"}
+
+
+def _valid_pit_values(values: Mapping[str, object]) -> bool:
+    columns = ("pit_total", "pit_sheltered", "pit_unsheltered")
+    if not all(column in values and pd.notna(values[column]) for column in columns):
+        return False
+    counts = [values[column] for column in columns]
+    if not all(float(value).is_integer() and int(value) >= 0 for value in counts):
+        return False
+    return int(values["pit_total"]) == int(values["pit_sheltered"]) + int(values["pit_unsheltered"])
+
+
+def _valid_nonnegative_integer(value: object) -> bool:
+    return pd.notna(value) and float(value).is_integer() and int(value) >= 0
+
+
+def _text(value: object) -> str:
+    return "" if value is None or pd.isna(value) else str(value)
+
+
+def _single_value(values: pd.Series) -> object:
+    observed = values.loc[values.notna()].unique()
+    return observed[0] if len(observed) == 1 else pd.NA
+
+
+def load_augmented_msa_count_sources(repo_root: Path | str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Load canonical HUD PIT and HIC rows for 2010–2025.
+
+    PIT years through 2024 come from the frozen 2024 HUD vintage; 2025 comes
+    from the 2025 HUD publication. HIC is annual and uses the three year-round
+    emergency, transitional, and safe-haven components.
+    """
+    root = Path(repo_root)
+    pit_2024_path = root / PIT_2024_SOURCE
+    pit_2025_path = root / PIT_2025_SOURCE
+    for path in (pit_2024_path, pit_2025_path):
+        if not path.exists():
+            raise FileNotFoundError(f"Missing curated PIT source {path}.")
+    pit_2024 = pd.read_parquet(pit_2024_path)
+    pit_2025 = pd.read_parquet(pit_2025_path)
+    pit = pd.concat(
+        [
+            pit_2024.loc[pit_2024["pit_year"].between(2010, 2024)],
+            pit_2025.loc[pit_2025["pit_year"].eq(2025)],
+        ],
+        ignore_index=True,
+    )
+
+    hic_frames = []
+    for year in COUNT_YEARS:
+        path = root / HIC_SOURCE_PATTERN.format(year=year)
+        if not path.exists():
+            continue
+        hic_frames.append(pd.read_parquet(path))
+    if not hic_frames:
+        hic_dir = root / "data/curated/hic"
+        raise FileNotFoundError(f"No annual curated HIC sources found under {hic_dir}.")
+    hic = pd.concat(hic_frames, ignore_index=True)
+    return pit.reset_index(drop=True), hic.reset_index(drop=True)
+
+
+def build_augmented_msa_endpoints(
+    roster: pd.DataFrame,
+    memberships: pd.DataFrame,
+    pit_observations: pd.DataFrame,
+    hic_observations: pd.DataFrame,
+    coc_year_scopes: pd.DataFrame | None = None,
+    endpoint_curation: pd.DataFrame | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Build area/year observations and an auditable CoC/year source detail.
+
+    Endpoint schema includes `area_id`, `anchor_cbsa`, `year`,
+    `roster_version`, `pit_total`, `pit_sheltered`, `pit_unsheltered`,
+    `shelter_beds`, availability/observed masks, source references, and flags.
+    The returned detail frame retains each membership's source IDs, operation,
+    source rows, and curation annotations.
+    """
+    required_roster = {"area_id", "anchor_cbsa"}
+    required_memberships = required_roster | {"coc_id"}
+    missing = required_roster - set(roster.columns)
+    if missing:
+        raise ValueError(f"roster is missing required columns: {sorted(missing)}.")
+    missing = required_memberships - set(memberships.columns)
+    if missing:
+        raise ValueError(f"memberships is missing required columns: {sorted(missing)}.")
+    if memberships.duplicated(["area_id", "coc_id"]).any():
+        raise ValueError("memberships must contain one row per area_id and coc_id.")
+    roster_keys = set(
+        zip(roster["area_id"].astype(str), roster["anchor_cbsa"].astype(str), strict=True)
+    )
+    member_keys = set(
+        zip(memberships["area_id"].astype(str), memberships["anchor_cbsa"].astype(str), strict=True)
+    )
+    if not member_keys.issubset(roster_keys):
+        raise ValueError("memberships contains an area/anchor pair absent from the frozen roster.")
+    for frame, keys, label in (
+        (
+            pit_observations,
+            {"pit_year", "coc_id", "pit_total", "pit_sheltered", "pit_unsheltered"},
+            "PIT",
+        ),
+        (hic_observations, {"hic_year", "coc_id"}, "HIC"),
+    ):
+        absent = keys - set(frame.columns)
+        if absent:
+            raise ValueError(
+                f"{label} observations are missing required columns: {sorted(absent)}."
+            )
+    for frame, year_key in ((pit_observations, "pit_year"), (hic_observations, "hic_year")):
+        if frame.duplicated([year_key, "coc_id"]).any():
+            raise ValueError(
+                f"The count source has duplicate {year_key}/coc_id keys. "
+                "Resolve the conflicting source rows before building the augmented panel."
+            )
+
+    scopes = coc_year_scopes.copy() if coc_year_scopes is not None else pd.DataFrame()
+    scope_lookup = {}
+    if not scopes.empty:
+        if not {"coc_id", "year"}.issubset(scopes.columns):
+            raise ValueError("coc_year_scopes requires coc_id and year columns.")
+        scope_lookup = {}
+        scope_has_anchor = "msa_id" in scopes.columns
+        for row in scopes.itertuples(index=False):
+            key = (str(row.coc_id), int(row.year))
+            if scope_has_anchor:
+                key = (*key, str(row.msa_id).zfill(5))
+            scope_lookup.setdefault(key, []).append(row._asdict())
+    overrides = endpoint_curation.copy() if endpoint_curation is not None else pd.DataFrame()
+    override_lookup = {}
+    if not overrides.empty:
+        if not {"coc_id", "year"}.issubset(overrides.columns):
+            raise ValueError("endpoint_curation requires coc_id and year columns.")
+        override_lookup = {
+            (str(row.coc_id), int(row.year)): row._asdict()
+            for row in overrides.itertuples(index=False)
+        }
+
+    pit = pit_observations.copy()
+    hic = hic_observations.copy()
+    pit["coc_id"] = pit["coc_id"].astype(str)
+    hic["coc_id"] = hic["coc_id"].astype(str)
+    pit_observed_masks = {
+        column: observed_pit_mask(pit, measure=column).set_axis(
+            pd.MultiIndex.from_frame(pit[["pit_year", "coc_id"]])
+        )
+        for column in ("pit_total", "pit_sheltered", "pit_unsheltered")
+    }
+    pit = pit.set_index(["pit_year", "coc_id"], drop=False)
+    hic = hic.set_index(["hic_year", "coc_id"], drop=False)
+    detail_rows: list[dict] = []
+
+    for membership in memberships.itertuples(index=False):
+        base = {
+            "area_id": str(membership.area_id),
+            "anchor_cbsa": str(membership.anchor_cbsa),
+            "coc_id": str(membership.coc_id),
+            "roster_version": AUGMENTED_ROSTER_VERSION,
+        }
+        for year in COUNT_YEARS:
+            scope_key = (base["coc_id"], year)
+            if scopes is not None and "msa_id" in scopes.columns:
+                scope_key = (*scope_key, base["anchor_cbsa"])
+            scope_rows = scope_lookup.get(scope_key, [])
+            scope = scope_rows[0] if len(scope_rows) == 1 else {}
+            if len(scope_rows) > 1:
+                scope = {
+                    "working_scope_status": "joint_review",
+                    "scope_review_question": (
+                        "Multiple conflicting scoped curation rows match this area and CoC-year."
+                    ),
+                }
+            override = override_lookup.get((base["coc_id"], year), {})
+            pit_ids = _split_ids(scope.get("pit_source_coc_ids"), base["coc_id"])
+            hic_ids = _split_ids(scope.get("hic_source_coc_ids"), base["coc_id"])
+            pit_op = _operation(scope.get("pit_count_operation"))
+            hic_op = _operation(scope.get("hic_count_operation"))
+            pit_preagg = set(_split_ids(scope.get("pit_preaggregated_source_coc_ids"), "")) - {""}
+            hic_preagg = set(_split_ids(scope.get("hic_preaggregated_source_coc_ids"), "")) - {""}
+            pit_rows = [
+                pit.loc[(year, source_id)]
+                for source_id in pit_ids
+                if (year, source_id) in pit.index
+            ]
+            hic_rows = [
+                hic.loc[(year, source_id)]
+                for source_id in hic_ids
+                if (year, source_id) in hic.index
+            ]
+
+            pit_valid_rows = []
+            pit_flags: list[str] = []
+            for row in pit_rows:
+                valid = all(
+                    bool(pit_observed_masks[column].get((year, row["coc_id"]), False))
+                    for column in ("pit_total", "pit_sheltered", "pit_unsheltered")
+                )
+                valid &= _observed_bool(row.get("unsheltered_count_observed"), default=False)
+                valid &= not _observed_bool(
+                    row.get("unsheltered_count_carried_forward"), default=False
+                )
+                valid &= not _observed_bool(row.get("unsheltered_count_partial"), default=False)
+                if valid:
+                    valid &= all(
+                        float(row[column]).is_integer() and int(row[column]) >= 0
+                        for column in ("pit_total", "pit_sheltered", "pit_unsheltered")
+                    )
+                if valid:
+                    valid &= int(row["pit_total"]) == int(row["pit_sheltered"]) + int(
+                        row["pit_unsheltered"]
+                    )
+                if valid:
+                    pit_valid_rows.append(row)
+                if not _observed_bool(row.get("unsheltered_count_observed"), default=False):
+                    pit_flags.append("unsheltered_count_not_observed")
+                for flag_col in ("unsheltered_count_carried_forward", "unsheltered_count_partial"):
+                    if _observed_bool(row.get(flag_col), default=False):
+                        pit_flags.append(flag_col)
+            pit_ok = (
+                len(pit_valid_rows) == len(pit_ids)
+                and bool(pit_ids)
+                and _scope_is_usable(scope, "pit")
+            )
+            if pit_op == "single" and len(pit_ids) != 1:
+                pit_ok = False
+            if pit_op == "preaggregated" and (len(pit_ids) != 1 or not pit_preagg):
+                pit_ok = False
+            if pit_op not in {"single", "sum", "preaggregated"}:
+                pit_ok = False
+            pit_values = {
+                column: sum(int(row[column]) for row in pit_valid_rows) if pit_ok else pd.NA
+                for column in ("pit_total", "pit_sheltered", "pit_unsheltered")
+            }
+            hic_valid_rows = []
+            for row in hic_rows:
+                if "hic_shelter_year_round_beds" in hic.columns:
+                    components = [row.get("hic_shelter_year_round_beds")]
+                else:
+                    components = [
+                        row.get("hic_es_year_round_beds"),
+                        row.get("hic_th_year_round_beds"),
+                        row.get("hic_sh_year_round_beds"),
+                    ]
+                if all(_valid_nonnegative_integer(value) for value in components):
+                    hic_valid_rows.append((row, sum(int(value) for value in components)))
+            hic_ok = (
+                len(hic_valid_rows) == len(hic_ids)
+                and bool(hic_ids)
+                and _scope_is_usable(scope, "hic")
+            )
+            if hic_op == "single" and len(hic_ids) != 1:
+                hic_ok = False
+            if hic_op == "preaggregated" and (len(hic_ids) != 1 or not hic_preagg):
+                hic_ok = False
+            if hic_op not in {"single", "sum", "preaggregated"}:
+                hic_ok = False
+            if override.get("pit_total") is not None and pd.notna(override.get("pit_total")):
+                pit_values = {col: override.get(col, pd.NA) for col in pit_values}
+                pit_ok = _valid_pit_values(pit_values) and bool(override.get("evidence"))
+            if override.get("shelter_beds") is not None and pd.notna(override.get("shelter_beds")):
+                hic_total = override.get("shelter_beds")
+                hic_ok = _valid_nonnegative_integer(hic_total) and bool(override.get("evidence"))
+            else:
+                hic_total = sum(value for _, value in hic_valid_rows) if hic_ok else pd.NA
+            detail_rows.append(
+                {
+                    **base,
+                    "year": year,
+                    **pit_values,
+                    "shelter_beds": hic_total,
+                    "pit_status": "observed" if pit_ok else "unavailable",
+                    "hic_status": "observed" if hic_ok else "unavailable",
+                    "pit_source_coc_ids": "|".join(pit_ids),
+                    "hic_source_coc_ids": "|".join(hic_ids),
+                    "pit_count_operation": pit_op,
+                    "hic_count_operation": hic_op,
+                    "pit_source_refs": "|".join(str(row.get("source_ref", "")) for row in pit_rows),
+                    "hic_source_refs": "|".join(
+                        str(row.get("source_ref", "")) for row, _ in hic_valid_rows
+                    ),
+                    "pit_flags": "|".join(sorted(set(pit_flags))),
+                    "endpoint_flag": override.get("flag", ""),
+                    "endpoint_evidence": override.get("evidence", ""),
+                    "local_pit_total": override.get("local_pit_total", pd.NA),
+                    "local_pit_sheltered": override.get("local_pit_sheltered", pd.NA),
+                    "local_pit_unsheltered": override.get("local_pit_unsheltered", pd.NA),
+                    "local_pit_scope_note": override.get("local_pit_scope_note", ""),
+                    "pit_sensitivity_total": override.get("pit_sensitivity_total", pd.NA),
+                    "pit_sensitivity_unsheltered": override.get(
+                        "pit_sensitivity_unsheltered", pd.NA
+                    ),
+                    "hic_sensitivity_shelter_beds": override.get(
+                        "hic_sensitivity_shelter_beds", pd.NA
+                    ),
+                    "sensitivity_note": override.get("sensitivity_note", ""),
+                    "scope_basis": scope.get(
+                        "scope_basis", "frozen augmented roster; source CoC used"
+                    ),
+                    "pit_boundary_vintage": scope.get("pit_source_boundary_vintage", ""),
+                    "hic_boundary_vintage": scope.get("hic_source_boundary_vintage", ""),
+                    "working_scope_status": scope.get("working_scope_status", ""),
+                    "scope_review_question": scope.get("scope_review_question", ""),
+                    "pit_scope_usable": _scope_is_usable(scope, "pit"),
+                    "hic_scope_usable": _scope_is_usable(scope, "hic"),
+                    "scope_map_ambiguous": len(scope_rows) > 1,
+                    "scope_reviewed": (
+                        str(scope.get("working_scope_status", ""))
+                        == "stable_reporting_scope_with_map_uncertainty"
+                        and _scope_is_usable(scope, "pit")
+                        and _scope_is_usable(scope, "hic")
+                        and bool(str(scope.get("evidence_refs", "")).strip())
+                        and not str(scope.get("scope_review_question", "")).strip()
+                    ),
+                    "scope_evidence": scope.get("evidence_refs", ""),
+                }
+            )
+    detail = pd.DataFrame(detail_rows)
+    for (area_id, year), group in detail.groupby(["area_id", "year"], sort=False):
+        for column in ("pit_source_coc_ids", "hic_source_coc_ids"):
+            used = [
+                source_id
+                for value in group[column]
+                for source_id in str(value).split("|")
+                if source_id
+            ]
+            if len(used) != len(set(used)):
+                raise ValueError(
+                    f"Source CoC is counted more than once in {area_id} {year} "
+                    f"for {column}: {used}."
+                )
+    endpoint_records = []
+    for (area_id, anchor_cbsa, year), group in detail.groupby(
+        ["area_id", "anchor_cbsa", "year"], sort=True
+    ):
+        pit_complete = group["pit_status"].eq("observed").all()
+        hic_complete = group["hic_status"].eq("observed").all()
+        endpoint_records.append(
+            {
+                "area_id": area_id,
+                "anchor_cbsa": anchor_cbsa,
+                "year": int(year),
+                "roster_version": AUGMENTED_ROSTER_VERSION,
+                "pit_total": int(group["pit_total"].sum()) if pit_complete else pd.NA,
+                "pit_sheltered": int(group["pit_sheltered"].sum()) if pit_complete else pd.NA,
+                "pit_unsheltered": int(group["pit_unsheltered"].sum()) if pit_complete else pd.NA,
+                "shelter_beds": int(group["shelter_beds"].sum()) if hic_complete else pd.NA,
+                "pit_status": "observed" if pit_complete else "unavailable",
+                "hic_status": "observed" if hic_complete else "unavailable",
+                "pit_observed_mask": bool(pit_complete),
+                "hic_observed_mask": bool(hic_complete),
+                "pit_scope_usable": bool(group["pit_scope_usable"].all()),
+                "hic_scope_usable": bool(group["hic_scope_usable"].all()),
+                "scope_reviewed": bool(group["scope_reviewed"].all()),
+                "scope_map_ambiguous": bool(group["scope_map_ambiguous"].any()),
+                "scope_evidence": "|".join(
+                    str(value) for value in group["scope_evidence"] if str(value).strip()
+                ),
+                "scope_signature": "|".join(
+                    sorted(
+                        f"{row.coc_id}:{row.pit_source_coc_ids}:{row.pit_count_operation}:"
+                        f"{row.hic_source_coc_ids}:{row.hic_count_operation}"
+                        for row in group.itertuples(index=False)
+                    )
+                ),
+                "source_coc_ids": "|".join(group["coc_id"].astype(str)),
+                "pit_source_refs": "|".join(value for value in group["pit_source_refs"] if value),
+                "hic_source_refs": "|".join(value for value in group["hic_source_refs"] if value),
+                "flags": "|".join(
+                    sorted(
+                        {flag for value in group["pit_flags"] for flag in value.split("|") if flag}
+                        | {str(value) for value in group["endpoint_flag"] if value}
+                    )
+                ),
+                "endpoint_evidence": "|".join(
+                    str(value) for value in group["endpoint_evidence"] if str(value).strip()
+                ),
+                "local_pit_total": _single_value(group["local_pit_total"]),
+                "local_pit_sheltered": _single_value(group["local_pit_sheltered"]),
+                "local_pit_unsheltered": _single_value(group["local_pit_unsheltered"]),
+                "local_pit_scope_note": "|".join(
+                    str(value) for value in group["local_pit_scope_note"] if str(value).strip()
+                ),
+                "pit_sensitivity_total": _single_value(group["pit_sensitivity_total"]),
+                "pit_sensitivity_unsheltered": _single_value(group["pit_sensitivity_unsheltered"]),
+                "hic_sensitivity_shelter_beds": _single_value(
+                    group["hic_sensitivity_shelter_beds"]
+                ),
+                "sensitivity_note": "|".join(
+                    str(value) for value in group["sensitivity_note"] if str(value).strip()
+                ),
+                "scope_review_questions": "|".join(
+                    str(value) for value in group["scope_review_question"] if str(value).strip()
+                ),
+            }
+        )
+    return pd.DataFrame(endpoint_records), detail
+
+
+def build_augmented_msa_pair_ledger(
+    endpoints: pd.DataFrame,
+    memberships: pd.DataFrame,
+    *,
+    pair_curation: pd.DataFrame | None = None,
+    archive_comparisons: pd.DataFrame | None = None,
+    legacy_pair_decisions: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Build the annual pair ledger, preserving separate PIT and HIC readiness.
+
+    Pair curation rows can contain `area_id`, `first_year`, `last_year`,
+    `disposition`, `reason`, `flags`, `evidence`, and `pit_disposition`.
+    A pair meeting the archive's 1% and 1 km² review thresholds is held
+    unless a dated curation record resolves it for the selected membership.
+    """
+    required = {"area_id", "anchor_cbsa", "year", "pit_status", "hic_status"}
+    absent = required - set(endpoints.columns)
+    if absent:
+        raise ValueError(f"endpoints is missing required columns: {sorted(absent)}.")
+    curated = pair_curation.copy() if pair_curation is not None else pd.DataFrame()
+    archive = archive_comparisons.copy() if archive_comparisons is not None else pd.DataFrame()
+    curation_lookup = {}
+    if not curated.empty:
+        curation_lookup = {
+            (str(row.area_id), int(row.first_year), int(row.last_year)): row._asdict()
+            for row in curated.itertuples(index=False)
+        }
+    archive_lookup = {}
+    latest_material_by_coc = {}
+    if not archive.empty:
+        needed = {"coc_id", "old_year", "new_year", "review_ge_1pct_and_1km2"}
+        if not needed.issubset(archive.columns):
+            raise ValueError(f"archive_comparisons requires {sorted(needed)}.")
+        for row in archive.itertuples(index=False):
+            archive_lookup.setdefault(
+                (str(row.coc_id), int(row.old_year), int(row.new_year)), []
+            ).append(row._asdict())
+        for (coc_id, _old_year, new_year), rows in archive_lookup.items():
+            if any(
+                _observed_bool(row.get("review_ge_1pct_and_1km2"), default=False)
+                for row in rows
+            ):
+                latest_material_by_coc[coc_id] = max(
+                    int(new_year), latest_material_by_coc.get(coc_id, int(new_year))
+                )
+    legacy = legacy_pair_decisions.copy() if legacy_pair_decisions is not None else pd.DataFrame()
+    legacy_lookup = {}
+    legacy_columns = {"msa_id", "first_year", "last_year", "frozen_coc_ids"}
+    if not legacy.empty and legacy_columns.issubset(legacy.columns):
+        legacy_lookup = {
+            (str(row.msa_id).zfill(5), int(row.first_year), int(row.last_year)): row._asdict()
+            for row in legacy.itertuples(index=False)
+        }
+
+    if endpoints.duplicated(["area_id", "year"]).any():
+        raise ValueError("endpoints must contain one row per area_id and year.")
+    endpoint_lookup = endpoints.set_index(["area_id", "year"], drop=False)
+    result = []
+    for area in memberships[["area_id", "anchor_cbsa"]].drop_duplicates().itertuples(index=False):
+        for first_year in range(2010, 2025):
+            last_year = first_year + 1
+            base = {
+                "area_id": str(area.area_id),
+                "anchor_cbsa": str(area.anchor_cbsa),
+                "first_year": first_year,
+                "last_year": last_year,
+                "roster_version": AUGMENTED_ROSTER_VERSION,
+            }
+            if first_year in MASKED_YEARS or last_year in MASKED_YEARS:
+                result.append(
+                    {
+                        **base,
+                        "disposition": "unavailable",
+                        "pit_disposition": "unavailable",
+                        "reason": "2021 is masked by the study design.",
+                        "evidence": "",
+                        "flags": "masked_2021",
+                        "pit_complete": False,
+                        "hic_complete": False,
+                    }
+                )
+                continue
+            try:
+                first = endpoint_lookup.loc[(base["area_id"], first_year)]
+                last = endpoint_lookup.loc[(base["area_id"], last_year)]
+            except KeyError:
+                first = last = None
+            pit_complete = (
+                first is not None
+                and first["pit_status"] == "observed"
+                and last["pit_status"] == "observed"
+            )
+            hic_complete = (
+                first is not None
+                and first["hic_status"] == "observed"
+                and last["hic_status"] == "observed"
+            )
+            custom = curation_lookup.get((base["area_id"], first_year, last_year), {})
+            cocs = (
+                memberships.loc[memberships["area_id"].astype(str).eq(base["area_id"]), "coc_id"]
+                .astype(str)
+                .tolist()
+            )
+            archive_rows = [
+                row for coc in cocs for row in archive_lookup.get((coc, first_year, last_year), [])
+            ]
+            archive_complete = all(archive_lookup.get((coc, first_year, last_year)) for coc in cocs)
+            material_geometry_review = any(
+                _observed_bool(row.get("review_ge_1pct_and_1km2"), default=False)
+                for row in archive_rows
+            )
+            future_material_years = [
+                latest_material_by_coc[coc]
+                for coc in cocs
+                if coc in latest_material_by_coc
+                and latest_material_by_coc[coc] > first_year
+            ]
+            latest_material_year = max(future_material_years, default=None)
+            legacy_row = legacy_lookup.get((base["anchor_cbsa"], first_year, last_year), {})
+            legacy_members = {
+                item.strip()
+                for item in str(legacy_row.get("frozen_coc_ids", "")).split("|")
+                if item.strip()
+            }
+            same_legacy_membership = bool(legacy_members) and legacy_members == set(cocs)
+            legacy_scope_status = str(legacy_row.get("working_scope_status", ""))
+            legacy_status_accepted = legacy_scope_status in {
+                "accepted_on_prior_review",
+                "accepted_with_map_uncertainty",
+                "stable_reporting_scope_with_map_uncertainty",
+            }
+            legacy_status_excluded = legacy_scope_status == "excluded_by_study_decision"
+            inherited_review = same_legacy_membership and legacy_status_accepted
+            source_scope_reviewed = (
+                first is not None
+                and last is not None
+                and bool(first.get("scope_reviewed", False))
+                and bool(last.get("scope_reviewed", False))
+                and first.get("scope_signature") == last.get("scope_signature")
+            )
+            cited_transition = bool(custom.get("evidence")) or bool(custom.get("disposition"))
+            if custom:
+                disp = str(custom.get("disposition", "held"))
+                pit_disp = str(custom.get("pit_disposition", disp))
+                reason = custom.get("reason", "Curated pair decision.")
+                evidence = custom.get("evidence", "")
+                flags = _text(custom.get("flags", ""))
+                if disp == "accepted" and not hic_complete:
+                    disp = "unavailable"
+                    reason = (
+                        "Curated scope review is accepted, but one or both endpoints lack "
+                        "year-round HIC values for every selected CoC."
+                    )
+                if pit_disp == "accepted" and not pit_complete:
+                    pit_disp = "unavailable"
+            elif same_legacy_membership and legacy_status_excluded:
+                disp, pit_disp = "held", "held" if pit_complete else "unavailable"
+                reason = (
+                    "Inherited whole-area hold because the exact frozen CoC membership "
+                    "was excluded by the legacy study decision."
+                )
+                evidence = "recipes/site-inputs/shelter-capacity-curation/pair-decisions.csv"
+                flags = "legacy_study_exclusion"
+            elif material_geometry_review and not inherited_review:
+                disp, pit_disp = "held", "held" if pit_complete else "unavailable"
+                reason = (
+                    "Historic CoC geometry comparison meets the 1% and 1 km² review "
+                    "thresholds; reporting-area comparability is unresolved."
+                )
+                evidence = (
+                    "historical-site-selection/full-period-boundary-curation-20261027/"
+                    "corrected/annual-comparisons.csv"
+                )
+                flags = "material_geometry_change"
+            elif (
+                latest_material_year is not None
+                and first_year < latest_material_year
+                and not same_legacy_membership
+            ):
+                disp, pit_disp = "held", "held" if pit_complete else "unavailable"
+                reason = (
+                    f"The pair belongs to a pre-{latest_material_year} boundary regime "
+                    "and has not been reconciled to the frozen B2024 service area."
+                )
+                evidence = (
+                    "historical-site-selection/full-period-boundary-curation-20261027/"
+                    "corrected/annual-comparisons.csv"
+                )
+                flags = "pre_current_boundary_regime"
+            elif (
+                not archive_complete
+                and not source_scope_reviewed
+                and not cited_transition
+                and not inherited_review
+            ):
+                disp, pit_disp = "held", "held" if pit_complete else "unavailable"
+                reason = (
+                    "At least one selected CoC lacks an annual boundary comparison and "
+                    "no equivalent dated scope record or exact-membership legacy "
+                    "decision resolves the gap."
+                )
+                evidence = ""
+                flags = "missing_annual_scope_evidence"
+            elif (
+                (
+                    not (first is not None and last is not None)
+                    or not bool(first.get("pit_scope_usable", True))
+                    or not bool(last.get("pit_scope_usable", True))
+                    or not bool(first.get("hic_scope_usable", True))
+                    or not bool(last.get("hic_scope_usable", True))
+                )
+                and not cited_transition
+                and not inherited_review
+            ):
+                disp, pit_disp = "held", "held" if pit_complete else "unavailable"
+                reason = (
+                    "A contributing source scope is unresolved, unsupported, or "
+                    "incompatible for at least one endpoint."
+                )
+                evidence = "recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv"
+                flags = "unresolved_source_scope"
+            elif (
+                not source_scope_reviewed
+                and not cited_transition
+                and not inherited_review
+            ):
+                disp, pit_disp = "held", "held" if pit_complete else "unavailable"
+                reason = (
+                    "Annual boundary geometry is available, but dated PIT and HIC "
+                    "reporting-scope evidence does not verify the endpoints as a "
+                    "stable matched source scope."
+                )
+                evidence = ""
+                flags = "missing_reporting_scope_evidence"
+            elif first is None or not pit_complete or not hic_complete:
+                disp = "unavailable"
+                pit_disp = "unavailable" if not pit_complete else "accepted"
+                reason = (
+                    "One or both endpoints lack observed PIT or year-round HIC values "
+                    "for every selected CoC."
+                )
+                evidence = ""
+                flags = ""
+            elif inherited_review:
+                disp = "accepted"
+                pit_disp = "accepted"
+                reason = (
+                    "Inherited from the legacy pair review because the frozen CoC "
+                    "membership exactly matches the augmented area and the reviewed "
+                    "scope is compatible."
+                )
+                evidence = "recipes/site-inputs/shelter-capacity-curation/pair-decisions.csv"
+                flags = "|".join(
+                    value
+                    for value in (
+                        _text(legacy_row.get("pit_classification_flag")),
+                        "count_method_change"
+                        if _text(legacy_row.get("count_method_change")) else "",
+                        "pit_count_sensitivity"
+                        if _text(legacy_row.get("pit_count_sensitivity")) else "",
+                        "bed_count_sensitivity"
+                        if _text(legacy_row.get("bed_count_sensitivity")).strip()
+                        else "",
+                        "reviewed_material_geometry_change" if material_geometry_review else "",
+                    )
+                    if value
+                )
+            else:
+                disp = "accepted"
+                pit_disp = "accepted"
+                if source_scope_reviewed:
+                    reason = (
+                        "Observed counts and dated, stable PIT and HIC source-scope "
+                        "records support both endpoints."
+                    )
+                    evidence = "|".join(
+                        value
+                        for value in (
+                            _text(first.get("scope_evidence")),
+                            _text(last.get("scope_evidence")),
+                            "historical-site-selection/full-period-boundary-curation-20261027/"
+                            "corrected/annual-comparisons.csv"
+                            if archive_complete
+                            else "",
+                        )
+                        if value
+                    )
+                else:
+                    reason = (
+                        "Observed counts, a non-material archived annual geometry "
+                        "comparison, and the reviewed pair decision support this "
+                        "comparison."
+                    )
+                    evidence = (
+                        "HUD PIT and HIC curated source rows; archived annual CoC "
+                        "geometry comparison."
+                    )
+                flags = ""
+            if not pit_complete:
+                pit_disp = "unavailable"
+            if disp == "accepted" and (pit_disp != "accepted" or not hic_complete):
+                disp = "unavailable" if not pit_complete or not hic_complete else "held"
+                reason = "The documented scope does not provide both usable PIT and HIC endpoints."
+            endpoint_flags = "|".join(
+                sorted(
+                    {
+                        flag
+                        for endpoint in (first, last)
+                        if endpoint is not None
+                        for flag in str(endpoint.get("flags", "")).split("|")
+                        if flag and flag.lower() != "nan"
+                    }
+                )
+            )
+            combined_flags = "|".join(value for value in (_text(flags), endpoint_flags) if value)
+            result.append(
+                {
+                    **base,
+                    "disposition": disp,
+                    "pit_disposition": pit_disp,
+                    "reason": reason,
+                    "evidence": evidence,
+                    "flags": combined_flags,
+                    "pit_complete": bool(pit_complete),
+                    "hic_complete": bool(hic_complete),
+                    "archive_review_threshold_met": bool(material_geometry_review),
+                    "evidence_based_pair_resolution": cited_transition or inherited_review,
+                }
+            )
+    return pd.DataFrame(result)
+
+
+def read_augmented_count_curation(path: Path | str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Read source-controlled endpoint and pair decisions from JSON."""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    return pd.DataFrame(payload.get("endpoints", [])), pd.DataFrame(payload.get("pairs", []))
+
+
+def inherit_matching_legacy_endpoint_overrides(
+    roster: pd.DataFrame,
+    memberships: pd.DataFrame,
+    targeted_reviews: Sequence[Mapping[str, object]],
+) -> pd.DataFrame:
+    """Translate legacy count overrides only for an exact frozen membership.
+
+    PIT and HIC overrides remain source-specific. A legacy metro decision is
+    not applied when the augmented area's selected CoC set differs.
+    """
+    records: list[dict] = []
+    memberships_by_anchor = {
+        str(anchor): set(group["coc_id"].astype(str))
+        for anchor, group in memberships.groupby("anchor_cbsa", sort=False)
+    }
+    for review in targeted_reviews:
+        anchor = str(review.get("msa_id", "")).zfill(5)
+        legacy_members = set((review.get("members") or {}).keys())
+        if not legacy_members or memberships_by_anchor.get(anchor) != legacy_members:
+            continue
+        area = roster.loc[roster["anchor_cbsa"].astype(str).eq(anchor), "area_id"]
+        if len(area) != 1:
+            continue
+        area_id = str(area.iloc[0])
+        pit_override = review.get("pit_count_override")
+        if isinstance(pit_override, Mapping):
+            total = pit_override.get("pit_total")
+            unsheltered = pit_override.get("pit_unsheltered")
+            if total is not None and unsheltered is not None:
+                records.append(
+                    {
+                        "area_id": area_id,
+                        "coc_id": pit_override.get("coc_id"),
+                        "year": int(pit_override["year"]),
+                        "pit_total": int(total),
+                        "pit_unsheltered": int(unsheltered),
+                        "pit_sheltered": int(total) - int(unsheltered),
+                        "pit_sensitivity_total": pit_override.get("hud_pit_total"),
+                        "pit_sensitivity_unsheltered": pit_override.get("hud_pit_unsheltered"),
+                        "flag": "local_pit_count_override",
+                        "evidence": pit_override.get("source_ref", ""),
+                        "sensitivity_note": pit_override.get("sensitivity_note", ""),
+                    }
+                )
+        hic_override = review.get("hic_count_override")
+        if isinstance(hic_override, Mapping):
+            records.append(
+                {
+                    "area_id": area_id,
+                    "coc_id": hic_override.get("coc_id"),
+                    "year": int(hic_override["year"]),
+                    "shelter_beds": hic_override.get("shelter_beds"),
+                    "hic_sensitivity_shelter_beds": hic_override.get("hud_shelter_beds"),
+                    "flag": "local_hic_count_override",
+                    "evidence": "|".join(
+                        str(hic_override.get(field, ""))
+                        for field in (
+                            "hud_source_ref",
+                            "companion_source_ref",
+                            "facility_source_ref",
+                        )
+                        if hic_override.get(field)
+                    ),
+                    "sensitivity_note": hic_override.get("assumption", ""),
+                }
+            )
+    return pd.DataFrame(records)

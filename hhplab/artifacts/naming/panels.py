@@ -22,6 +22,7 @@ __all__ = [
     "msa_coc_panel_filename",
     "msa_measures_filename",
     "msa_panel_filename",
+    "augmented_msa_panel_filename",
     "panel_filename",
     "panel_path",
     "recipe_transform_filename",
@@ -93,6 +94,10 @@ def geo_panel_filename(
         if definition_version is None:
             raise ValueError("definition_version is required for geo_type='msa'")
         return msa_panel_filename(start_year, end_year, definition_version)
+    if geo_type == "augmented_msa":
+        if definition_version is None:
+            raise ValueError("definition_version is required for geo_type='augmented_msa'")
+        return augmented_msa_panel_filename(start_year, end_year, definition_version)
     if geo_type == "county":
         if boundary_vintage is None:
             raise ValueError("boundary_vintage is required for geo_type='county'")
@@ -278,6 +283,16 @@ def msa_panel_filename(
     """
     defn = _normalize_definition_version(definition_version)
     return f"panel__msa__Y{start_year}-{end_year}@M{defn}.parquet"
+
+
+def augmented_msa_panel_filename(
+    start_year: int,
+    end_year: int,
+    roster_version: str,
+) -> str:
+    """Generate filename for the frozen augmented-MSA area panel."""
+    version = _normalize_definition_version(roster_version)
+    return f"panel__augmented_msa__Y{start_year}-{end_year}@A{version}.parquet"
 
 def panel_filename(
     start_year: int,

@@ -267,11 +267,13 @@ def finalize_panel(
         geo_col = "metro_id"
     elif geo_type == GEO_TYPE_MSA:
         geo_col = "msa_id"
+    elif geo_type == "augmented_msa":
+        geo_col = "area_id"
     else:
         geo_col = "coc_id"
     vintage_col = (
         "definition_version_used"
-        if geo_type in {GEO_TYPE_METRO, GEO_TYPE_MSA}
+        if geo_type in {GEO_TYPE_METRO, GEO_TYPE_MSA, "augmented_msa"}
         else "boundary_vintage_used"
     )
 

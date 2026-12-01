@@ -1,0 +1,279 @@
+"""Named fixture rows exercise endpoint lineage and adjacent-pair dispositions."""
+
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from hhplab.sources.augmented_msa_counts import (
+    build_augmented_msa_endpoints,
+    build_augmented_msa_pair_ledger,
+    inherit_matching_legacy_endpoint_overrides,
+)
+
+PIT_ROWS = pd.DataFrame(
+    {
+        "pit_year": [2024, 2025, 2024, 2025],
+        "coc_id": ["CO-503", "CO-503", "NY-508", "NY-508"],
+        "pit_total": [100, 120, 50, 55],
+        "pit_sheltered": [60, 70, 30, 35],
+        "pit_unsheltered": [40, 50, 20, 20],
+        "count_types": ["Sheltered and Unsheltered Count"] * 4,
+        "unsheltered_count_observed": [True, True, True, True],
+        "unsheltered_count_carried_forward": [False, False, False, False],
+        "unsheltered_count_partial": [False, False, False, False],
+        "source_ref": ["pit-24", "pit-25", "pit-24", "pit-25"],
+    }
+)
+HIC_ROWS = pd.DataFrame(
+    {
+        "hic_year": [2024, 2025, 2024, 2025],
+        "coc_id": ["CO-503", "CO-503", "NY-508", "NY-508"],
+        "hic_shelter_year_round_beds": [80, 90, 40, 45],
+        "hic_th_year_round_beds": [10, 10, 5, 5],
+        "hic_sh_year_round_beds": [2, 2, 1, 1],
+        "source_ref": ["hic-24", "hic-25", "hic-24", "hic-25"],
+    }
+)
+ROSTER = pd.DataFrame(
+    {
+        "area_id": ["augmented-19740", "augmented-15380"],
+        "anchor_cbsa": ["19740", "15380"],
+    }
+)
+MEMBERSHIPS = pd.DataFrame(
+    {
+        "area_id": ["augmented-19740", "augmented-15380"],
+        "anchor_cbsa": ["19740", "15380"],
+        "coc_id": ["CO-503", "NY-508"],
+    }
+)
+
+
+@pytest.fixture
+def endpoints_and_detail() -> tuple[pd.DataFrame, pd.DataFrame]:
+    return build_augmented_msa_endpoints(ROSTER, MEMBERSHIPS, PIT_ROWS, HIC_ROWS)
+
+
+def test_endpoint_uses_whole_coc_counts_and_combined_hic_beds(endpoints_and_detail):
+    endpoints, detail = endpoints_and_detail
+    denver_2025 = endpoints.loc[
+        endpoints["area_id"].eq("augmented-19740") & endpoints["year"].eq(2025)
+    ].iloc[0]
+
+    assert denver_2025["pit_total"] == 120
+    assert denver_2025["pit_sheltered"] == 70
+    assert denver_2025["pit_unsheltered"] == 50
+    assert denver_2025["shelter_beds"] == 90
+    assert denver_2025["roster_version"] == "augmented_msa_v1"
+    assert denver_2025["flags"] == ""
+    assert detail.loc[detail["year"].eq(2025), "pit_source_coc_ids"].tolist() == [
+        "CO-503",
+        "NY-508",
+    ]
+
+
+def test_pair_ledger_masks_2021_and_holds_material_archive_change(endpoints_and_detail):
+    complete = pd.DataFrame(
+        [
+            {
+                "area_id": row.area_id,
+                "anchor_cbsa": row.anchor_cbsa,
+                "year": year,
+                "pit_status": "observed",
+                "hic_status": "observed",
+            }
+            for row in MEMBERSHIPS.itertuples(index=False)
+            for year in range(2010, 2026)
+        ]
+    )
+    archive = pd.DataFrame(
+        {
+            "coc_id": ["NY-508"],
+            "old_year": [2012],
+            "new_year": [2013],
+            "review_ge_1pct_and_1km2": [True],
+        }
+    )
+    pairs = build_augmented_msa_pair_ledger(complete, MEMBERSHIPS, archive_comparisons=archive)
+
+    masked = pairs.loc[pairs["first_year"].eq(2020)]
+    assert masked["disposition"].eq("unavailable").all()
+    assert masked["flags"].eq("masked_2021").all()
+    held = pairs.loc[
+        pairs["area_id"].eq("augmented-15380")
+        & pairs["first_year"].eq(2012)
+        & pairs["last_year"].eq(2013)
+    ].iloc[0]
+    assert held["disposition"] == "held"
+    assert held["archive_review_threshold_met"]
+
+
+def test_accepted_scope_review_does_not_override_missing_hic(endpoints_and_detail):
+    endpoints, _ = endpoints_and_detail
+    complete = endpoints.loc[endpoints["year"].isin([2024, 2025])].copy()
+    missing_hic = complete["year"].eq(2025) & complete["area_id"].eq("augmented-19740")
+    complete.loc[missing_hic, "hic_status"] = "unavailable"
+    curation = pd.DataFrame(
+        {
+            "area_id": ["augmented-19740"],
+            "first_year": [2024],
+            "last_year": [2025],
+            "disposition": ["accepted"],
+            "pit_disposition": ["accepted"],
+            "reason": ["Scope reviewed."],
+            "evidence": ["https://example.org/source"],
+        }
+    )
+
+    pair = (
+        build_augmented_msa_pair_ledger(complete, MEMBERSHIPS, pair_curation=curation)
+        .query("area_id == 'augmented-19740' and first_year == 2024")
+        .iloc[0]
+    )
+
+    assert pair["disposition"] == "unavailable"
+    assert pair["pit_disposition"] == "accepted"
+
+
+@pytest.mark.parametrize(
+    ("reviewed_members", "expected"),
+    [("CO-503", "accepted"), ("CO-503 | CO-500", "held")],
+)
+def test_legacy_review_resolves_geometry_warning_for_exact_membership(
+    endpoints_and_detail, reviewed_members, expected
+):
+    endpoints, _ = endpoints_and_detail
+    archive = pd.DataFrame(
+        {
+            "coc_id": ["CO-503"],
+            "old_year": [2024],
+            "new_year": [2025],
+            "review_ge_1pct_and_1km2": [True],
+        }
+    )
+    legacy = pd.DataFrame(
+        {
+            "msa_id": ["19740"],
+            "first_year": [2024],
+            "last_year": [2025],
+            "working_scope_status": ["accepted_with_map_uncertainty"],
+            "frozen_coc_ids": [reviewed_members],
+            "count_method_change": ["Volunteers canvassed a greater share of the service area."],
+        }
+    )
+
+    row = build_augmented_msa_pair_ledger(
+        endpoints, MEMBERSHIPS, archive_comparisons=archive, legacy_pair_decisions=legacy
+    ).query("area_id == 'augmented-19740' and first_year == 2024").iloc[0]
+
+    assert row["disposition"] == expected
+    assert row["archive_review_threshold_met"]
+    if expected == "accepted":
+        assert set(row["flags"].split("|")) == {
+            "count_method_change", "reviewed_material_geometry_change"
+        }
+
+
+def test_material_transition_holds_pre_change_pair_and_missing_archive_pair():
+    endpoints = pd.DataFrame(
+        [
+            {
+                "area_id": row.area_id,
+                "anchor_cbsa": row.anchor_cbsa,
+                "year": year,
+                "pit_status": "observed",
+                "hic_status": "observed",
+            }
+            for row in MEMBERSHIPS.itertuples(index=False)
+            for year in range(2010, 2026)
+        ]
+    )
+    archive = pd.DataFrame(
+        {
+            "coc_id": ["NY-508"],
+            "old_year": [2012],
+            "new_year": [2013],
+            "review_ge_1pct_and_1km2": [True],
+        }
+    )
+
+    pairs = build_augmented_msa_pair_ledger(endpoints, MEMBERSHIPS, archive_comparisons=archive)
+
+    pre_change = pairs.query("area_id == 'augmented-15380' and first_year == 2010").iloc[0]
+    no_archive = pairs.query("area_id == 'augmented-19740' and first_year == 2010").iloc[0]
+    assert pre_change["disposition"] == "held"
+    assert pre_change["flags"] == "pre_current_boundary_regime"
+    assert no_archive["disposition"] == "held"
+    assert no_archive["flags"] == "missing_annual_scope_evidence"
+
+
+def test_invalid_pit_identity_or_partial_count_is_unavailable():
+    pit_rows = PIT_ROWS.copy()
+    pit_rows.loc[0, "pit_total"] = 99
+    pit_rows.loc[1, "unsheltered_count_partial"] = True
+
+    endpoints, _ = build_augmented_msa_endpoints(ROSTER, MEMBERSHIPS, pit_rows, HIC_ROWS)
+
+    historic = endpoints.query("anchor_cbsa == '19740' and year == 2024").iloc[0]
+    recent = endpoints.query("anchor_cbsa == '19740' and year == 2025").iloc[0]
+    assert historic["pit_status"] == "unavailable"
+    assert recent["pit_status"] == "unavailable"
+
+
+def test_source_coc_cannot_be_counted_for_two_members_of_same_area():
+    roster = pd.DataFrame({"area_id": ["augmented-19740"], "anchor_cbsa": ["19740"]})
+    memberships = pd.DataFrame(
+        {
+            "area_id": ["augmented-19740", "augmented-19740"],
+            "anchor_cbsa": ["19740", "19740"],
+            "coc_id": ["CO-503", "CO-504"],
+        }
+    )
+    scopes = pd.DataFrame(
+        {
+            "coc_id": ["CO-503", "CO-504"],
+            "year": [2024, 2024],
+            "pit_source_coc_ids": ["CO-503", "CO-503"],
+        }
+    )
+
+    with pytest.raises(ValueError, match="counted more than once"):
+        build_augmented_msa_endpoints(roster, memberships, PIT_ROWS, HIC_ROWS, scopes)
+
+
+def test_legacy_endpoint_overrides_require_exact_membership():
+    roster = pd.DataFrame({"area_id": ["augmented-18880"], "anchor_cbsa": ["18880"]})
+    exact_membership = pd.DataFrame(
+        {
+            "area_id": ["augmented-18880"],
+            "anchor_cbsa": ["18880"],
+            "coc_id": ["FL-505"],
+        }
+    )
+    reviews = [
+        {
+            "msa_id": "18880",
+            "members": {"FL-505": {}},
+            "pit_count_override": {
+                "coc_id": "FL-505",
+                "year": 2025,
+                "pit_total": 402,
+                "pit_unsheltered": 251,
+                "hud_pit_total": 384,
+                "hud_pit_unsheltered": 241,
+                "source_ref": "local-pit-report",
+            },
+        }
+    ]
+
+    inherited = inherit_matching_legacy_endpoint_overrides(roster, exact_membership, reviews)
+    mismatched = inherit_matching_legacy_endpoint_overrides(
+        roster,
+        exact_membership.assign(coc_id="FL-503"),
+        reviews,
+    )
+
+    assert inherited.iloc[0]["pit_sheltered"] == 151
+    assert inherited.iloc[0]["pit_sensitivity_total"] == 384
+    assert mismatched.empty

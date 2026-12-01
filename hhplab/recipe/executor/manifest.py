@@ -104,7 +104,11 @@ def _target_geometry_metadata(
     """Return target geometry metadata for naming and panel provenance."""
     geo_type = target_geometry.type
     boundary_vintage = str(target_geometry.vintage) if target_geometry.vintage is not None else None
-    definition_version = target_geometry.source if geo_type in {"metro", "msa"} else None
+    definition_version = (
+        target_geometry.source
+        if geo_type in {"metro", "msa", "augmented_msa"}
+        else None
+    )
     profile_definition_version = (
         target_geometry.subset_profile_definition_version if geo_type == "metro" else None
     )
@@ -180,7 +184,7 @@ def _resolve_panel_output_file(
         profile_definition_version,
     ) = _target_geometry_metadata(target.geometry)
 
-    if target_geo_type in {"metro", "msa"} and definition_version is None:
+    if target_geo_type in {"metro", "msa", "augmented_msa"} and definition_version is None:
         raise ExecutorError(
             f"{target_geo_type.upper()} recipe targets must set geometry.source "
             "to the geography definition version so panel outputs can be named."

@@ -103,6 +103,27 @@ def _validate_msa(ref: GeometryRef) -> list[ValidationDiagnostic]:
     return diags
 
 
+def _validate_augmented_msa(ref: GeometryRef) -> list[ValidationDiagnostic]:
+    """Validate the frozen, curated augmented-MSA geography identity."""
+    if ref.source != "augmented_msa_v1":
+        return [
+            ValidationDiagnostic(
+                "error",
+                "augmented_msa geometry must set source to 'augmented_msa_v1' "
+                "to pin its roster definition.",
+            )
+        ]
+    if ref.vintage is not None:
+        return [
+            ValidationDiagnostic(
+                "error",
+                "augmented_msa geometry uses source for its roster version and "
+                "does not accept vintage.",
+            )
+        ]
+    return []
+
+
 def register_geometry_defaults(registry: GeometryAdapterRegistry) -> None:
     """Register built-in geometry adapters."""
     registry.register("coc", _validate_coc)
@@ -110,3 +131,4 @@ def register_geometry_defaults(registry: GeometryAdapterRegistry) -> None:
     registry.register("county", _validate_county)
     registry.register("metro", _validate_metro)
     registry.register("msa", _validate_msa)
+    registry.register("augmented_msa", _validate_augmented_msa)

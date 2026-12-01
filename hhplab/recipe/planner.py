@@ -66,6 +66,7 @@ class ResampleTask:
     weighting_variety: str | None = None
     weight_column: str | None = None
     weighting_variety_count: int = 1
+    preserve_metadata: bool = False
 
 
 @dataclass
@@ -153,6 +154,7 @@ class ExecutionPlan:
                     "weighting_variety": t.weighting_variety,
                     "weight_column": t.weight_column,
                     "weighting_variety_count": t.weighting_variety_count,
+                    "preserve_metadata": t.preserve_metadata,
                 }
                 for t in self.resample_tasks
             ],
@@ -583,6 +585,10 @@ def resolve_plan(recipe: RecipeV1, pipeline_id: str) -> ExecutionPlan:
                             weighting_variety=weighting_variety,
                             weight_column=_weight_column_for_variety(weighting_variety),
                             weighting_variety_count=len(weighting_varieties),
+                            preserve_metadata=(
+                                ds.provider == "hhplab"
+                                and ds.product == "augmented_msa_panel"
+                            ),
                         )
                     )
 
