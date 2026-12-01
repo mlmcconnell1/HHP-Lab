@@ -16,6 +16,7 @@ import yaml
 from hhplab.recipe.loader import load_recipe
 from hhplab.results.runner import run_results
 from hhplab.results.verify import verify_bundle
+from hhplab.sources.augmented_msa_counts import FIRST_YEAR_COUNT_EXCLUSIONS
 from hhplab.storage.provenance import ProvenanceBlock, write_parquet_with_provenance
 
 OUTPUT_ROOT = Path.home() / "HHP-Output"
@@ -83,6 +84,13 @@ def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
     required_ledger = {"disposition", "reason", "flags"}
     if missing := required_ledger - set(pairs.columns):
         raise ValueError(f"Pair ledger is missing {sorted(missing)}.")
+    # Keep the published panel counts available to other pairs using the same year.
+    for field, count_columns in FIRST_YEAR_COUNT_EXCLUSIONS.items():
+        if field not in pairs or not pairs[field].notna().any():
+            continue
+        exclusion = pairs[field].fillna(0).astype(int)
+        for column in count_columns:
+            pairs[f"first_{column}"] = pairs[f"first_{column}"] - exclusion
     pairs["year"] = pairs["last_year"].astype(int)
     pairs["msa_id"] = pairs["anchor_cbsa"].astype(str)
     pairs["d_unsheltered"] = pairs["last_pit_unsheltered"] - pairs["first_pit_unsheltered"]

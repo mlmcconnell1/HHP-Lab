@@ -20,6 +20,10 @@ MASKED_YEARS = frozenset({2021})
 PIT_2024_SOURCE = "data/curated/pit/pit_vintage__P2024.parquet"
 PIT_2025_SOURCE = "data/curated/pit/pit_vintage__P2025.parquet"
 HIC_SOURCE_PATTERN = "data/curated/hic/hic__H{year}.parquet"
+FIRST_YEAR_COUNT_EXCLUSIONS = {
+    "first_year_pit_sheltered_exclusion": ("pit_sheltered", "pit_total"),
+    "first_year_shelter_beds_exclusion": ("shelter_beds",),
+}
 
 
 def _split_ids(value: object, fallback: str) -> list[str]:
@@ -456,6 +460,8 @@ def build_augmented_msa_pair_ledger(
 
     Pair curation rows can contain `area_id`, `first_year`, `last_year`,
     `disposition`, `reason`, `flags`, `evidence`, and `pit_disposition`.
+    First-year count exclusions record sourced removals for one pair without
+    altering the shared annual panel. The sheltered exclusion also reduces PIT total.
     A pair meeting the archive's 1% and 1 km² review thresholds is held
     unless a dated curation record resolves it for the selected membership.
     """
@@ -759,6 +765,27 @@ def build_augmented_msa_pair_ledger(
                 )
             )
             combined_flags = "|".join(value for value in (_text(flags), endpoint_flags) if value)
+            # Normalize a count definition for one comparison of shared endpoints.
+            count_exclusions = {}
+            for field, count_columns in FIRST_YEAR_COUNT_EXCLUSIONS.items():
+                exclusion = custom.get(field)
+                if pd.isna(exclusion):
+                    continue
+                if (
+                    not _valid_nonnegative_integer(exclusion)
+                    or not _text(evidence).strip()
+                    or first is None
+                    or any(
+                        not _valid_nonnegative_integer(first.get(column))
+                        or int(exclusion) > first[column]
+                        for column in count_columns
+                    )
+                ):
+                    raise ValueError(
+                        f"Invalid {field} for {base['area_id']} {first_year}–{last_year}. "
+                        "Provide a source and an integer exclusion within the observed count."
+                    )
+                count_exclusions[field] = int(exclusion)
             result.append(
                 {
                     **base,
@@ -771,9 +798,13 @@ def build_augmented_msa_pair_ledger(
                     "hic_complete": bool(hic_complete),
                     "archive_review_threshold_met": bool(material_geometry_review),
                     "evidence_based_pair_resolution": cited_transition or inherited_review,
+                    **count_exclusions,
                 }
             )
-    return pd.DataFrame(result)
+    ledger = pd.DataFrame(result)
+    for field in FIRST_YEAR_COUNT_EXCLUSIONS:
+        ledger[field] = pd.array(ledger.get(field, [None] * len(ledger)), dtype="Int64")
+    return ledger
 
 
 def read_augmented_count_curation(path: Path | str) -> tuple[pd.DataFrame, pd.DataFrame]:

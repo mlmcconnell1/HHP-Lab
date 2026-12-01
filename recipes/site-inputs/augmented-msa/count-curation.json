@@ -2161,49 +2161,49 @@
       "last_year": 2011,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The historical PIT/HIC submissions use the same two identifiers, but the dated local documents located for the PA-600 and PA-603 pair are from later years. The older joint field and provider coverage have not been corroborated.",
-      "flags": "joint_scope_review|historic_reporting_scope_unresolved",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Allegheny County documents a change from counting severe-weather shelter guests as unsheltered to counting them as sheltered. January 2011 is the likely first count under the new convention. Emergency-sheltered PIT rose from 297 to 539 and unsheltered PIT fell from 119 to 57 while Operation Safety Net listed 100 seasonal beds in both years. Year-round emergency capacity also rose, and the county report gives no effective date for the classification change. Hold this comparison because the likely break and its effect cannot be isolated.",
+      "flags": "likely_count_coverage_change|pit_severe_weather_shelter_reclassification",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2016/05/Data-Brief-Allegheny-CountyPoint-in-Time-Homelessness-Data-2010-through-2014-7.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-600-2010_PA_2010.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-600-2011_PA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2010_PA_2010.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2011_PA_2011.pdf#page=2"
     },
     {
       "area_id": "augmented-38300",
       "first_year": 2011,
       "last_year": 2012,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The historical PIT/HIC submissions use the same two identifiers, but the dated local documents located for the PA-600 and PA-603 pair are from later years. The older joint field and provider coverage have not been corroborated.",
-      "flags": "joint_scope_review|historic_reporting_scope_unresolved",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both counts follow the inferred January 2011 change to Allegheny's severe-weather classification. Its Operation Safety Net inventory lists 100 seasonal beds in both years. Dated PA-603 inventories identify the same core Beaver County providers and list ten seasonal Crossroads beds in both years. Keep the local classification assumption visible.",
+      "flags": "pit_severe_weather_classification_inferred",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2016/05/Data-Brief-Allegheny-CountyPoint-in-Time-Homelessness-Data-2010-through-2014-7.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2011_PA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2012_PA_2012.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2011_PA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2012_PA_2012.pdf"
     },
     {
       "area_id": "augmented-38300",
       "first_year": 2012,
       "last_year": 2013,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The historical PIT/HIC submissions use the same two identifiers, but the dated local documents located for the PA-600 and PA-603 pair are from later years. The older joint field and provider coverage have not been corroborated.",
-      "flags": "joint_scope_review|historic_reporting_scope_unresolved",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The dated HUD reports cover the same Allegheny and Beaver County CoCs and identify recurring core providers. Operation Safety Net seasonal beds fall from 100 to 60. The 2013 Allegheny PIT reports 91 unsheltered people. Retain the seasonal inventory change and inferred severe-weather PIT classification as caveats.",
+      "flags": "pit_severe_weather_classification_inferred|seasonal_shelter_capacity_change",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2016/05/Data-Brief-Allegheny-CountyPoint-in-Time-Homelessness-Data-2010-through-2014-7.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2012_PA_2012.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2012_PA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-600-2012_PA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2012_PA_2012.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2012_PA_2013.pdf"
     },
     {
       "area_id": "augmented-38300",
       "first_year": 2013,
       "last_year": 2014,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The historical PIT/HIC submissions use the same two identifiers, but the dated local documents located for the PA-600 and PA-603 pair are from later years. The older joint field and provider coverage have not been corroborated.",
-      "flags": "joint_scope_review|historic_reporting_scope_unresolved",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Dated HUD reports cover the same Allegheny and Beaver County CoCs, with recurring core providers. Operation Safety Net seasonal beds rise from 60 to 100. Beaver's separate ten-bed Crossroads seasonal entry disappears, and a 12-bed Crossroads men's shelter appears among the year-round listings. The records do not establish whether the Crossroads entries represent the same beds.",
+      "flags": "pit_severe_weather_classification_inferred|seasonal_shelter_capacity_change|bed_count_sensitivity",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2016/05/Data-Brief-Allegheny-CountyPoint-in-Time-Homelessness-Data-2010-through-2014-7.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2012_PA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2014_PA_2014.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2012_PA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2014_PA_2014.pdf"
     },
     {
       "area_id": "augmented-38300",
       "first_year": 2014,
       "last_year": 2015,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The historical PIT/HIC submissions use the same two identifiers, but the dated local documents located for the PA-600 and PA-603 pair are from later years. The older joint field and provider coverage have not been corroborated.",
-      "flags": "joint_scope_review|historic_reporting_scope_unresolved",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The annual inventories and county PIT reports identify continuing coverage for the two CoCs. In Allegheny, 86 severe-weather shelter guests were included in the 440 emergency-sheltered count in 2015. The PIT reports 38 unsheltered people separately. Use the published counts for both years, including the VA domiciliary program under the pre-2016 definition.",
+      "flags": "pit_severe_weather_classification_inferred|count_night_weather_capacity",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2016/05/Data-Brief-Allegheny-CountyPoint-in-Time-Homelessness-Data-2010-through-2014-7.pdf#page=3 | https://analytics.alleghenycounty.us/wp-content/uploads/2025/02/Data-Brief-Allegheny-County-2015-Point-in-Time-Homelessness-Data.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2014_PA_2014.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2015_PA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2014_PA_2014.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-603-2015_PA_2015.pdf"
     },
     {
       "area_id": "augmented-38300",
@@ -2211,8 +2211,11 @@
       "last_year": 2016,
       "disposition": "accepted",
       "pit_disposition": "accepted",
-      "reason": "The Allegheny and Beaver County countywide CoCs are the same dated administrative reporting areas. Federal performance reports identify PA-600 and PA-603 separately in the 2016–20 paired PIT/HIC series, with the earlier annual data and the Allegheny plan supporting the historical scope.",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://analytics.alleghenycounty.us/wp-content/uploads/2020/08/20-ACDHS-13-Homeless_PIT2020_Brief_v3.pdf#page=1 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "first_year_pit_sheltered_exclusion": 40,
+      "first_year_shelter_beds_exclusion": 50,
+      "reason": "HUD excluded VA Domiciliary Care for Homeless Veterans from PIT and HIC starting in 2016. Match that definition for this pair by removing the PA-600 program's 40 sheltered people from 2015 sheltered and total PIT and 50 year-round beds from 2015 HIC. The 2015 unsheltered PIT remains 38 for PA-600. Allegheny also reports more street-count staff in 2016, including Penn Hills, where four people were counted.",
+      "flags": "local_hic_count_override|local_pit_count_override|va_domiciliary_scope_harmonized|pit_street_outreach_coverage_changed|bed_count_sensitivity",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2015_PA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2015_PA_2016.pdf | https://www.hud.gov/sites/documents/15-10cpdn.pdf#page=13 | https://analytics.alleghenycounty.us/wp-content/uploads/2016/12/16-ACDHS-21_PIT_Brief_110916.pdf#page=1"
     },
     {
       "area_id": "augmented-38300",
@@ -2220,18 +2223,19 @@
       "last_year": 2017,
       "disposition": "accepted",
       "pit_disposition": "accepted",
-      "reason": "The Allegheny and Beaver County countywide CoCs are the same dated administrative reporting areas. Federal performance reports identify PA-600 and PA-603 separately in the 2016–20 paired PIT/HIC series, with the earlier annual data and the Allegheny plan supporting the historical scope.",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://analytics.alleghenycounty.us/wp-content/uploads/2020/08/20-ACDHS-13-Homeless_PIT2020_Brief_v3.pdf#page=1 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Both CoCs report on the same geography and both years use HUD's 2016 VA definition. Allegheny documents that its winter shelter began continuous nightly operation in November 2016. Operation Safety Net seasonal beds rose from 100 to 194. Those beds remain outside the year-round exposure. The county also reports wider street-count coverage and warmer conditions in 2017.",
+      "flags": "seasonal_shelter_capacity_change|count_night_weather_capacity|pit_street_outreach_coverage_changed",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2018/06/18-ACDHS-12-Homeless_PIT_Brief_v5.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2015_PA_2016.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-600-2017_PA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf"
     },
     {
       "area_id": "augmented-38300",
       "first_year": 2017,
       "last_year": 2018,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The Allegheny/Beaver geography is documented. PA-600 year-round shelter inventory declines from 1,092 to 701 in 2018. The county's plan and the available CoC reports do not explain the program-level change. Confirm whether the decrease reflects closures, reclassification or provider reporting.",
-      "flags": "joint_scope_review|bed_count_sensitivity",
-      "evidence": "https://www.alleghenycounty.us/files/assets/county/v/1/government/economic-development/documents/allegheny-county-2020-2024-consolidated-plan_final.pdf#page=48 | https://beavercountypa.gov/departments/community-development/consolidated-plans-and-end-of-year-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Allegheny's year-round inventory fell by 391 beds, including 345 transitional housing, 34 Safe Haven, and 12 emergency beds. The county documents a shift in funding from transitional housing to rapid rehousing and permanent housing, plus the closure of HUD-funded Safe Haven programs. It also reports expanded street-count coverage in 2018. Keep the published changes and carry the policy and coverage caveats.",
+      "flags": "transitional_housing_policy_shift|safe_haven_closures|pit_street_outreach_coverage_changed|bed_count_sensitivity",
+      "evidence": "https://analytics.alleghenycounty.us/wp-content/uploads/2019/02/19-ACDHS-04-Homeless_PIT2018_Brief_v5b.pdf#page=3 | https://analytics.alleghenycounty.us/wp-content/uploads/2019/02/19-ACDHS-04-Homeless_PIT2018_Brief_v5b.pdf#page=5 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-600-2018_PA_2018.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_PA-603-2020_PA_2020.pdf"
     },
     {
       "area_id": "augmented-38300",
