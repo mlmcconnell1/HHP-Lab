@@ -226,10 +226,14 @@
       "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2024_FL_2024.pdf"
     ],
     "bed_count_sensitivity": {
-      "note": "Caring and Sharing of South Walton has 22 year-round beds listed in 2024 and its line is absent in 2025, while Opportunity Place rises from 21 to 32. Test sensitivity to inventory coverage despite a small net decline of eight beds.",
+      "note": "HUD reports 150 to 142 year-round beds. Caring & Sharing's 22 beds in 2024 were likely hotel or motel voucher placements. The January 2022 inventory names an emergency shelter voucher project, but the 2023 inventory omits it during the expected term of the county's November 2022 hotel-placement agreement. The agency was unable to issue hotel vouchers by April 20, 2024, and has no 2025 inventory entry. Counting 128 rather than 150 in 2024 would reverse both adjacent bed changes. Retain the published figures and test omission because January 2024 year-round availability is unverified.",
       "sources": [
         "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2024_FL_2024.pdf",
-        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2025_FL_2025.pdf"
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2025_FL_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2022_FL_2022.pdf#page=2",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2023_FL_2023.pdf#page=2",
+        "https://walton.civicweb.net/document/149212/Request%20to%20approve%20and%20authorize%20the%20Chairman%20t.pdf?handle=B8D27059CFAD441296C9DA68545ABBD3#page=6",
+        "https://web.archive.org/web/20240420032036id_/https://caringandsharingsowal.org/assistance"
       ]
     },
     "pit_count_override": {
