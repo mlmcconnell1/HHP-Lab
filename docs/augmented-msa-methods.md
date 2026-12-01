@@ -165,6 +165,10 @@ Curated observations retain source/scope flags and curation dispositions.
 These decisions support the two reviewed pilot designs; they do not certify
 all historical CoC reporting scopes as comparable.
 
+The [December 2026 reporting-scope review](augmented-msa-reporting-scope-review.md)
+records the later curation of 277 pairs with complete PIT and HIC. It includes
+the documented reporting changes and the questions still open for joint review.
+
 The county-control release is under
 `~/HHP-Output/augmented-msa-v1-20261201/controls-release/`. It uses county
 population from January PEP estimates, USDA ERS republications of BLS LAUS
