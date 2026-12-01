@@ -2,6 +2,8 @@
 
 The November 29, 2026 review for `subst_fd`, the primary first-difference analysis, resolved all 563 candidate adjacent-year pairs. The ledger records **542 accepted and 21 excluded by study decision**. The 2024–25 group has **46 accepted and two excluded**. The stricter boundary sensitivity subset contains **101** accepted pairs. The production example currently ends in 2024, and this ledger documents the extended working sample before a production model fit.
 
+For a reader-facing explanation of the input sources, how we match the geographies, and how we build comparisons across years, see [Data and methods for the shelter-capacity studies](../../../docs/shelter-capacity-data-and-methods.md).
+
 ## Find a decision
 
 | File | What to look up |
