@@ -26,6 +26,33 @@
       "local_pit_unsheltered": 2149,
       "local_pit_scope_note": "The local 2025 report and federal HUD row both report 2,149 unsheltered people. Retain HUD as the baseline.",
       "evidence": "https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area-g5asr | https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-PIT-Counts-by-CoC.xlsb"
+    },
+    {
+      "coc_id": "MN-500",
+      "year": 2023,
+      "flag": "",
+      "local_pit_scope_note": "",
+      "hic_sensitivity_shelter_beds": 3252,
+      "sensitivity_note": "MN-500 only. Count all HIC shelter columns for sensitivity: 2,452 year-round ES/TH/SH, 50 seasonal, and 750 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2023_MN_2023.pdf#page=1"
+    },
+    {
+      "coc_id": "MN-500",
+      "year": 2024,
+      "flag": "",
+      "local_pit_scope_note": "",
+      "hic_sensitivity_shelter_beds": 3795,
+      "sensitivity_note": "MN-500 only. Count all HIC shelter columns for sensitivity: 3,492 year-round ES/TH/SH, 90 seasonal, and 213 overflow/voucher beds. The two Family Overflow rows contribute 1,025 of the year-round beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2024_MN_2024.pdf#page=1"
+    },
+    {
+      "coc_id": "MN-500",
+      "year": 2025,
+      "flag": "",
+      "local_pit_scope_note": "",
+      "hic_sensitivity_shelter_beds": 3132,
+      "sensitivity_note": "MN-500 only. Count all HIC shelter columns for sensitivity: 2,373 year-round ES/TH/SH, 90 seasonal, and 669 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2025_MN_2025.pdf#page=1"
     }
   ],
   "pairs": [
@@ -1702,9 +1729,19 @@
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Hennepin’s HIC recorded 472 beds on its Family Overflow line as overflow in 2023. Two County Family Overflow lines list 575 and 450 beds as year-round family inventory in 2024. Verify how much of that apparent increase is a capacity addition versus a classification change. The PIT application documents use of aggregate reports for the 2023 facilities.",
-      "flags": "joint_scope_review|bed_count_sensitivity|overflow_bed_classification_change",
-      "evidence": "https://www.hennepinattorney.org/-/media/hennepinus/your-government/projects-initiatives/documents/CoC-FY2023-NOFO-CA-9-19-23.pdf#page=57 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2023_MN_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2024_MN_2024.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "In 2023, three MN-500 county family program rows reported 734 beds as overflow. In 2024, two County Family Overflow rows reported 1,025 year-round beds, plus 200 overflow beds on the separate Federal Plaza row. County records document expansion of contracted overflow. Reported year-round emergency beds rose by 1,047 and beds across all emergency shelter columns rose by 550. Material reclassification and real capacity change both contributed. Project continuity and the fraction reclassified cannot be verified by site. Preserve the published year-round counts and use the all-columns series for sensitivity. The 2023 PIT application documents aggregate reporting outside HMIS for the overflow program. This review resolves the bed classification question and makes no separate PIT scope determination.",
+      "flags": "bed_count_sensitivity|overflow_bed_classification_change",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2023_MN_2023.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2024_MN_2024.pdf#page=2 | https://hennepinmn.legistar.com/LegislationDetail.aspx?GUID=EE81BC82-470D-47B5-AA53-EAA2953C0BDA&ID=6570409 | https://www.hennepinattorney.org/-/media/hennepinus/your-government/projects-initiatives/documents/CoC-FY2023-NOFO-CA-9-19-23.pdf#page=57"
+    },
+    {
+      "area_id": "augmented-33460",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "In 2025, the MN-500 Hennepin County Family Shelter Team reported 611 overflow beds and 50 year-round beds. In 2024, County Family Overflow reported 1,025 year-round beds and Federal Plaza reported 200 overflow beds. The 973-bed decrease in year-round emergency shelter combines a material classification change with reduced capacity. Project-level continuity across the files is uncertain. Preserve published year-round counts and use the all-columns series for sensitivity. This review makes no separate PIT scope determination.",
+      "flags": "bed_count_sensitivity|overflow_bed_classification_change",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2024_MN_2024.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2025_MN_2025.pdf#page=2 | https://hennepinmn.legistar.com/LegislationDetail.aspx?FullText=1&GUID=55EE49F7-B009-4258-9090-499889D5EF67&ID=6856368"
     },
     {
       "area_id": "augmented-34980",
