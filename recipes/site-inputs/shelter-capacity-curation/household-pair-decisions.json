@@ -1,0 +1,1556 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "analysis": "household shelter capacity",
+    "reviewed_on": "2026-12-01",
+    "earliest_endpoint": 2013,
+    "latest_endpoint": 2025,
+    "masked_years": [
+      2021
+    ],
+    "min_two_way_population_overlap": 0.99,
+    "candidate_pairs": 458,
+    "candidate_triplets": 345,
+    "reviewed_pairs": 102
+  },
+  "baseline": {
+    "source_manifest": "source-manifest.json",
+    "pair_ledger": "pair-decisions.csv",
+    "hud_download_page": "https://www.huduser.gov/portal/datasets/ahar.html",
+    "input_sha256": {
+      "accepted_pairs": "c98cf05ddb7ea3a6a4ec908e4d9c7e9bb1cf92ae506da82a958939c6bcd92040",
+      "accepted_ledger": "5dcf831e3c9775a5001a0831212e4c5ab2798b91b25ff7c177ed814154255782",
+      "hic": "d4dd3a9dc84384976fa2efcde2d89081a4deeea57be43c73eb587c77ed527bc1",
+      "pit_2024": "ae88fbb58dadfbfccc254619b714d37e0720bd9854a31a16ad0e381fa14959ed",
+      "pit_2025": "8deeb058001d6ecc0dfba0587baafc5e82eb46354e724c7e83a2a75eaa86e2f3"
+    }
+  },
+  "reviews": [
+    {
+      "pair_id": "11460/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 68/105/50 in 2019 and 139/103/40 in 2020. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 179/174, unsheltered adults-only 12/17, sheltered family persons 80/81, unsheltered family persons 0/0 (2019/2020). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-509-2019_MI_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-509-2019_MI_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-509-2020_MI_2020.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-509-2020_MI_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "11460/2023-2024",
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Hold the 2023–24 year-round capacity comparison pending review of the category shift. HUD’s 2023 HIC reports 216 year-round beds plus 110 seasonal and 4 overflow beds; the 2024 HIC reports 392 year-round beds and zero seasonal/overflow. The 2023 project table identifies Delonis rotating shelter and warming-center capacity in temporary categories, while the 2024 HIC reports the inventory under different SAWC parent-level project rows. The local 2023 winter task force planned a 14–17% nightly single-adult increase, which does not explain the 81% year-round jump. This is unresolved inventory comparability; retain HUD values as baseline with the hold.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 191/188, unsheltered adults-only 16/13, sheltered family persons 59/129, unsheltered family persons 0/0 (2023/2024). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-509-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-509-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-509-2024_MI_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-509-2024_MI_2024.pdf",
+        "https://static1.squarespace.com/static/570d4931a3360c5ccf2c4652/t/6538493ebf41136754399927/2023%2BCoC%2BWinter%2BShelter%2BTask%2BForce%2BUpdate_10.18.23.pdf#page=14",
+        "https://www.housingaccess.net/uploads/5/2/8/4/52846659/2024_pit_count_debrief.pdf#page=8"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2024,
+          "role": "inventory",
+          "note": "HUD’s 2024 HIC moves from 110 seasonal/4 overflow beds in 2023 to zero temporary beds while year-round inventory rises from 216 to 392; provider rows are regrouped under parent-level entries. The local winter plan documents a smaller planned seasonal capacity rise. Category/coverage comparability at the 2024 endpoint remains unresolved."
+        }
+      ]
+    },
+    {
+      "pair_id": "12980/2013-2014",
+      "inventory_status": "accept_hud",
+      "outcome_status": "hold",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 48/75/131 in 2013 and 48/75/164 in 2014. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "Hold household sheltered outcomes because the shared 2014 endpoint has an unresolved source discrepancy: Battle Creek’s January 29 table reports 225 sheltered people while HUD reports 230. Both report 54 unsheltered. This is a verified common-endpoint issue affecting both adjacent pairs; do not infer household allocations for 2014 from the aggregate discrepancy. HUD remains the baseline pending review.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=29",
+        "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=116",
+        "https://bcparks.org/Archive/ViewFile/Item/65"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2014,
+          "role": "outcome",
+          "note": "Common endpoint: Battle Creek’s January 29 local report gives 225 sheltered people while HUD gives 230; both give 54 unsheltered. The five-person sheltered discrepancy remains unexplained and affects household sheltered categories. The hold applies to this endpoint in both adjacent pairs."
+        }
+      ]
+    },
+    {
+      "pair_id": "12980/2014-2015",
+      "inventory_status": "accept_hud",
+      "outcome_status": "hold",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 48/75/164 in 2014 and 66/81/96 in 2015. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "Hold household sheltered outcomes because the shared 2014 endpoint has an unresolved source discrepancy: Battle Creek’s January 29 table reports 225 sheltered people while HUD reports 230. Both report 54 unsheltered. This is a verified common-endpoint issue affecting both adjacent pairs; do not infer household allocations for 2014 from the aggregate discrepancy. HUD remains the baseline pending review.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://www.battlecreekmi.gov/ArchiveCenter/ViewFile/Item/63#page=116",
+        "https://battlecreekmi.gov/ArchiveCenter/ViewFile/Item/64",
+        "https://skilledwork.org/wp-content/uploads/2017/08/Calhoun-County_Community-Report-Card_02_15_2017.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_Perf_CoC_MI-514-2018_MI_2018.pdf"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2014,
+          "role": "outcome",
+          "note": "Common endpoint: Battle Creek’s January 29 local report gives 225 sheltered people while HUD gives 230; both give 54 unsheltered. The five-person sheltered discrepancy remains unexplained and affects household sheltered categories. The hold applies to this endpoint in both adjacent pairs."
+        }
+      ]
+    },
+    {
+      "pair_id": "12980/2024-2025",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 143/77/47 in 2024 and 89/73/76 in 2025. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 167/128, unsheltered adults-only 28/37, sheltered family persons 56/47, unsheltered family persons 0/0 (2024/2025). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://unitedforscmi.org/wp-content/uploads/2025/08/Calhoun-County-2025-PIT-and-HIC-results.pdf",
+        "https://www.battlecreekmi.gov/DocumentCenter/View/15958/2025--2029-Consolidated-Plan---Final-Version---July-31-2025#page=80",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-PIT-Counts-by-CoC.xlsb",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-514-2024_MI_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-514-2024_MI_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-514-2025_MI_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-514-2025_MI_2025.pdf"
+      ]
+    },
+    {
+      "pair_id": "13460/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 162/64/51 in 2018 and 197/98/82 in 2019. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 190/203, unsheltered adults-only 383/414, sheltered family persons 34/54, unsheltered family persons 165/189 (2018/2019). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-503-2018_OR_2018.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-503-2019_OR_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-503-2019_OR_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "13460/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "The large 2022–23 increase has project-level corroboration in HUD’s HIC: Bethlehem Inn’s Bend shelter rises from 61 to 145 beds, its Redmond facility from 5 to 25, and Central Oregon Villages from 1 to 20; the local CoC also documents 2023 openings including Shepherd’s House Redmond and Central Oregon Villages. These entries support a genuine capacity expansion, although not every added bed in the aggregate is tied to a named opening. Retain HUD inventory and flag the reported change for interpretation.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 281/376, unsheltered adults-only 682/937, sheltered family persons 51/79, unsheltered family persons 322/232 (2022/2023). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-503-2022_OR_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-503-2022_OR_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-503-2023_OR_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-503-2023_OR_2023.pdf",
+        "https://www.cohomelessnessalliance.org/post/the-growth-of-shelter-options-in-central-oregon"
+      ]
+    },
+    {
+      "pair_id": "13460/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports year-round inventory increasing from 503 to 719. The 2023–24 HUD project tables list provider-level beds, but the City of Bend’s August 2024 accomplishment sheet gives a city-only total of 523 beds rather than a comparable prior-year CoC project bridge. Evidence that specific prior-year projects opened does not explain this pair’s full +216 CoC inventory change. Record this as aggregate HIC change with no complete project-level corroboration located; no specific incompatible scope or reporting error is established, so retain HUD values and flag the scale for interpretation.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 376/450, unsheltered adults-only 937/953, sheltered family persons 79/96, unsheltered family persons 232/269 (2023/2024). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-503-2023_OR_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-503-2023_OR_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-503-2024_OR_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-503-2024_OR_2024.pdf",
+        "https://bendoregon.gov/wp-content/uploads/2025/12/2024-Shelter-Accomplishments.pdf#page=2"
+      ]
+    },
+    {
+      "pair_id": "15980/2014-2015",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 158/115/203 in 2014 and 119/125/85 in 2015. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 319/226, unsheltered adults-only 369/284, sheltered family persons 98/64, unsheltered family persons 73/30 (2014/2015). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "15980/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 101/120/55 in 2018 and 101/120/16 in 2019. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 240/118, unsheltered adults-only 173/128, sheltered family persons 274/81, unsheltered family persons 31/34 (2018/2019). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-603-2018_FL_2018.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-603-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-603-2019_FL_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "15980/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 101/120/16 in 2019 and 114/120/4 in 2020. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 118/105, unsheltered adults-only 128/193, sheltered family persons 81/118, unsheltered family persons 34/18 (2019/2020). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-603-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-603-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-603-2020_FL_2020.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-603-2020_FL_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "15980/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 85/147/0 in 2022 and 197/147/0 in 2023. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 78/146, unsheltered adults-only 321/524, sheltered family persons 69/105, unsheltered family persons 80/74 (2022/2023). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-603-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-603-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-603-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-603-2023_FL_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "17020/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 280/55/278 in 2022 and 429/68/239 in 2023. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 272/517, unsheltered adults-only 585/564, sheltered family persons 144/140, unsheltered family persons 0/13 (2022/2023). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-519-2022_CA_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-519-2022_CA_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-519-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-519-2023_CA_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "18880/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 22/38/74 in 2018 and 34/50/0 in 2019. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 22/114, unsheltered adults-only 326/205, sheltered family persons 61/51, unsheltered family persons 86/29 (2018/2019). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2018_FL_2018.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2019_FL_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "18880/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 34/50/0 in 2019 and 60/52/0 in 2020. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 114/44, unsheltered adults-only 205/251, sheltered family persons 51/52, unsheltered family persons 29/4 (2019/2020). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2020_FL_2020.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2020_FL_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "18880/2024-2025",
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Hold inventory comparability pending review of project coverage: HUD lists Caring and Sharing of South Walton with 22 year-round beds in 2024 but no line in 2025, while Opportunity Place rises from 21 to 32; total year-round capacity declines only 8. The local utilization chart shows 143 against 142 HUD year-round beds; retain the reported crib caveat. This is an unresolved coverage/comparability signal, not evidence that the household PIT is wrong. Apply omission sensitivity to the flagged facility inventory.",
+      "outcome_note": "Accept the complete 2025 HUD household split for household models: sheltered/unsheltered adults-only 90/222; family persons 53/18; child-only 0/1. Retain the separately approved January 31 local aggregate outside household models (151 sheltered, 251 unsheltered; local unsheltered decomposition 233 individuals plus 18 family persons). The local aggregate does not establish the missing sheltered household split. Use the HUD split as the approved fallback and report omission sensitivity for household models.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://www.myflfamilies.com/documents/64946.pdf",
+        "https://hhalliance.org/wp-content/uploads/2025/12/2025-Housing-Needs-Assessment-and-Analysis_Final-3.pdf",
+        "https://hhalliance.org/community-data/",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-PIT-Counts-by-CoC.xlsb",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2025_FL_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-505-2025_FL_2025.pdf"
+      ]
+    },
+    {
+      "pair_id": "19500/2013-2014",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 52/55/101 in 2013 and 121/39/82 in 2014. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 94/98, unsheltered adults-only 48/52, sheltered family persons 95/91, unsheltered family persons 8/14 (2013/2014). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "19500/2014-2015",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 121/39/82 in 2014 and 73/48/195 in 2015. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 98/134, unsheltered adults-only 52/36, sheltered family persons 91/65, unsheltered family persons 14/3 (2014/2015). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "19500/2016-2017",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 44/32/166 in 2016 and 57/32/47 in 2017. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 103/90, unsheltered adults-only 7/16, sheltered family persons 47/23, unsheltered family persons 0/0 (2016/2017). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "19500/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 55/19/14 in 2022 and 63/39/11 in 2023. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 69/63, unsheltered adults-only 7/22, sheltered family persons 15/25, unsheltered family persons 2/0 (2022/2023). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_IL-516-2022_IL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-516-2022_IL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_IL-516-2023_IL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-516-2023_IL_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "19500/2023-2024",
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Hold the capacity comparison at the shared 2024/2025 endpoint(s) for further review. The HUD year-round inventory plus seasonal/overflow total is below the sheltered PIT by 6 people in 2024 and 2 in 2025; Decatur’s 2024 CAPER gives emergency capacity of 83 and 92 versus HUD emergency-only year-round counts of 73 and 79. These are competing capacity definitions/coverage signals, so the published HUD count remains the baseline but comparability is unresolved. The 2024 endpoint issue is shared by both pairs.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 63/83, unsheltered adults-only 22/27, sheltered family persons 25/30, unsheltered family persons 0/0 (2023/2024). No count-method or household-classification flag is recorded for this pair. The identified issue concerns inventory definition/coverage, not a demonstrated PIT household reporting error.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://decaturil.gov/DocumentCenter/View/539231/2024-CAPER-Final",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_IL-516-2023_IL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-516-2023_IL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_IL-516-2024_IL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-516-2024_IL_2024.pdf",
+        "https://www.decaturil.gov/583/Public-Notices",
+        "https://decaturil.gov/DocumentCenter/View/539231/2024-CAPER-Final#page=15"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2024,
+          "role": "inventory",
+          "note": "Common endpoint: reported sheltered PIT exceeds year-round plus seasonal/overflow beds by 6 people in 2024 and 2 in 2025. Decatur’s CAPER reports emergency capacity 83/92 versus HUD emergency-only 73/79. The competing capacity definitions remain unresolved; the hold applies to this endpoint in each adjacent pair."
+        }
+      ]
+    },
+    {
+      "pair_id": "19500/2024-2025",
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Hold the capacity comparison at the shared 2024/2025 endpoint(s) for further review. The HUD year-round inventory plus seasonal/overflow total is below the sheltered PIT by 6 people in 2024 and 2 in 2025; Decatur’s 2024 CAPER gives emergency capacity of 83 and 92 versus HUD emergency-only year-round counts of 73 and 79. These are competing capacity definitions/coverage signals, so the published HUD count remains the baseline but comparability is unresolved. The 2024 endpoint issue is shared by both pairs.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 83/74, unsheltered adults-only 27/39, sheltered family persons 30/42, unsheltered family persons 0/0 (2024/2025). No count-method or household-classification flag is recorded for this pair. The identified issue concerns inventory definition/coverage, not a demonstrated PIT household reporting error.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://decaturil.gov/DocumentCenter/View/539231/2024-CAPER-Final",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-PIT-Counts-by-CoC.xlsb",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_IL-516-2024_IL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-516-2024_IL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_IL-516-2025_IL_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-516-2025_IL_2025.pdf",
+        "https://www.decaturil.gov/583/Public-Notices",
+        "https://decaturil.gov/DocumentCenter/View/539231/2024-CAPER-Final#page=15"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2024,
+          "role": "inventory",
+          "note": "Common endpoint: reported sheltered PIT exceeds year-round plus seasonal/overflow beds by 6 people in 2024 and 2 in 2025. Decatur’s CAPER reports emergency capacity 83/92 versus HUD emergency-only 73/79. The competing capacity definitions remain unresolved; the hold applies to this endpoint in each adjacent pair."
+        },
+        {
+          "year": 2025,
+          "role": "inventory",
+          "note": "Common endpoint: reported sheltered PIT exceeds year-round plus seasonal/overflow beds by 6 people in 2024 and 2 in 2025. Decatur’s CAPER reports emergency capacity 83/92 versus HUD emergency-only 73/79. The competing capacity definitions remain unresolved; the hold applies to this endpoint in each adjacent pair."
+        }
+      ]
+    },
+    {
+      "pair_id": "19660/2013-2014",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 54/51/542 in 2013 and 70/80/444 in 2014. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 304/321, unsheltered adults-only 1426/822, sheltered family persons 367/272, unsheltered family persons 30/190 (2013/2014). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30",
+        "https://vfcchdb.duckdns.org/docs/reports/pit/2013%20PIT%20Report.pdf",
+        "https://vfcchdb.duckdns.org/docs/reports/pit/2014%20Total%20Persons%20PIT%20Report.pdf",
+        "https://vfcchdb.duckdns.org/docs/reports/housinginventorychartreports/2013HICReportPDF.pdf",
+        "https://vfcchdb.duckdns.org/docs/reports/housinginventorychartreports/2014HICReportPDF.pdf"
+      ]
+    },
+    {
+      "pair_id": "19660/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 57/79/279 in 2018 and 45/182/270 in 2019. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 99/103, unsheltered adults-only 385/471, sheltered family persons 178/265, unsheltered family persons 21/36 (2018/2019). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-504-2018_FL_2018.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-504-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-504-2019_FL_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "19660/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 45/182/270 in 2019 and 87/194/276 in 2020. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 103/172, unsheltered adults-only 471/431, sheltered family persons 265/278, unsheltered family persons 36/22 (2019/2020). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-504-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-504-2019_FL_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-504-2020_FL_2020.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-504-2020_FL_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "20940/2016-2017",
+      "inventory_status": "accept_hud",
+      "outcome_status": "hold",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 50/76/56 in 2016 and 50/44/88 in 2017. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "Hold the 2016–17 change in unsheltered household outcomes for further review because the local 2017 PIT report documents a material Slab City method change and far more count volunteers, and its initial local total (943 unsheltered) differs from HUD. A later 2019 CoC competition submission agrees with HUD’s 1,026 unsheltered total and compares both 2017 and 2018, but that does not remove the within-pair methodology break. Do not mark the 2017 endpoint itself as unusable; hold the 2016–17 comparison.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://alliancehf.org/wp-content/uploads/2017/05/Imperial-County-Point-In-Time-Report.pdf#page=4",
+        "https://www.imperialvalleycontinuumofcare.org/_files/ugd/2e55db_ce3f7bfbbf0b48438d6dd6c808e9f2ef.pdf#page=55"
+      ]
+    },
+    {
+      "pair_id": "20940/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 50/44/98 in 2018 and 50/44/154 in 2019. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 28/96, unsheltered adults-only 1271/1024, sheltered family persons 120/92, unsheltered family persons 62/201 (2018/2019). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-613-2018_CA_2018.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-613-2019_CA_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-613-2019_CA_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "20940/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 50/44/154 in 2019 and 90/59/154 in 2020. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 96/114, unsheltered adults-only 1024/1250, sheltered family persons 92/79, unsheltered family persons 201/84 (2019/2020). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-613-2019_CA_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-613-2019_CA_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-613-2020_CA_2020.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-613-2020_CA_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "20940/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "A second HUD aggregation in the longitudinal CoC performance profile reports emergency shelter capacity rising 131→325 and transitional housing 95→112 from 2023 to 2024, corroborating the reported counts. This aggregate source does not establish that new physical facilities opened. No project/local evidence located here identifies the openings or explains all of the increase. Keep the distinction explicit: the HUD totals are independently corroborated; the physical cause remains project-level unverified. Retain HUD inventory with the observed-change flag.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 112/77, unsheltered adults-only 1106/1323, sheltered family persons 45/56, unsheltered family persons 40/52 (2023/2024). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_Perf_CoC_CA-613-2024_CA_2024.pdf#page=3",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-613-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-613-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-613-2024_CA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-613-2024_CA_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "21340/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports year-round ES+TH+SH increasing from 656 to 1,348. The 2023 local El Paso CoC snapshot independently corroborates the 493 family emergency-shelter beds (and reports 614 single-adult ES beds, including hotel or motel vouchers under its ES definition, versus HUD’s 584 year-round adult-only ES beds). HUD’s 2023 project table lists facility-level counts, and Annunciation House confirms Casa Papa Francisco opened in November 2022, but the local sources located do not provide a project-level before/after bridge that explains the full +692 inventory change. Treat the change as confirmed at aggregate HIC level with partial project-level corroboration; no identified evidence shows a reporting error or non-comparable CoC scope, so retain HUD values and flag the size for interpretation.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 354/497, unsheltered adults-only 179/161, sheltered family persons 295/442, unsheltered family persons 0/7 (2022/2023). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_TX-603-2022_TX_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TX-603-2022_TX_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_TX-603-2023_TX_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TX-603-2023_TX_2023.pdf",
+        "https://www.epchomeless.org/wp-content/uploads/2023/06/2023-On-any-given-day-Snapshot-3.pdf#page=1",
+        "https://annunciationhouse.org/about/"
+      ]
+    },
+    {
+      "pair_id": "21660/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC inputs report year-round adult-only ES/family ES/TH+SH 335/63/96 in 2018 and 349/132/128 in 2019. The flagged change is a published inventory-category change; this review found no independent evidence that either endpoint is misreported. Retain HUD values and keep the component-change flag as sensitivity context.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 356/362, unsheltered adults-only 1009/1520, sheltered family persons 138/158, unsheltered family persons 113/99 (2018/2019). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-500-2018_OR_2018.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-500-2019_OR_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-500-2019_OR_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "23420/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports the combined year-round inventory increasing from 525 to 1,046. There is project-level local corroboration for part of the change: the Fresno-Madera CoC reports three navigation/triage centers opened in June–July 2019, adding 90 low-barrier 24-hour ES beds, plus 33 bridge TH beds. That does not account for the full 521-bed HIC increase; the remaining comparison is supported at aggregate HIC level only. The 2020 CoC PIT report independently records 521 more sheltered people than in 2019. No separate evidence indicates a reporting error or incompatible geography, so retain HUD counts and flag the inventory jump for interpretation.",
+      "outcome_note": "HUD PIT inputs retain the published household categories: sheltered adults-only 208/491, unsheltered adults-only 2053/2598, sheltered family persons 225/464, unsheltered family persons 16/83 (2019/2020). No count-method or household-classification flag is recorded for this pair.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-514-2019_CA_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-514-2019_CA_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-514-2020_CA_2020.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-514-2020_CA_2020.pdf",
+        "https://bcsh.ca.gov/calich/documents/heap_annual_reports/coc/fresno_city_madera.pdf#page=15",
+        "https://static1.squarespace.com/static/5cc7bc02e8ba44aa938ccd4f/t/5fac1ee5d3284066720aecc1/1605115621901/PIT%2B2020%2BTotal%2BHomeless%2BCount.pdf#page=1"
+      ]
+    },
+    {
+      "pair_id": "27060/2014-2015",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2014–2015. The household pair inputs report Adult-only ES 6 → 15 (+150%) | Family ES 13 → 29 (+123%) | Year-round ES + TH + safe haven 45 → 75 (+67%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2014_NY_2014.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2015_NY_2015.pdf"
+      ]
+    },
+    {
+      "pair_id": "27060/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2018–2019. The household pair inputs report Adult-only ES 9 → 27 (+200%) | Family ES 12 → 2 (-83%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2019_NY_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "27060/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2019–2020. The household pair inputs report Family ES 2 → 4 (+100%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2019_NY_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2020_NY_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "27060/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2022–2023. The household pair inputs report TH + safe haven 21 → 45 (+114%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2022_NY_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2023_NY_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "27060/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2023–2024. The household pair inputs report Adult-only ES 97 → 152 (+57%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2023_NY_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2024_NY_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "27060/2024-2025",
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Hold inventory comparison involving 2025. The published HIC shifts from 221 year-round beds in 2024 to 152 in 2025 while 80 overflow beds appear; the dated Tompkins County report documents Saint John’s ending shelter operations in November 2024 and the County taking over shelter and Code Blue services. This is a substantive provider/category and coverage transition, but the evidence does not support a complete bed-category reallocation. Do not apply an inferred correction. The hold applies to comparisons using this 2025 inventory endpoint.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2024_NY_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-510-2025_NY_2025.pdf",
+        "https://www.tompkinscountyny.gov/files/assets/county/v/1/whole-health-admin/documents/health-promotion/csb-agenda-amp-minutes/annual-lgu-csb-report-2024.pdf",
+        "https://www.tompkinscountyny.gov/News-articles/Tompkins-County-Emergency-Shelter-System-Updates",
+        "https://www.tompkinscountyny.gov/files/assets/county/v/4/whole-health-admin/documents/health-promotion/csb-agenda-amp-minutes/annual-lgu-report-of-state-and-locally-funded-agencies-2024.pdf#page=18"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2025,
+          "role": "inventory"
+        }
+      ]
+    },
+    {
+      "pair_id": "27100/2017-2018",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC, with the project-history limit recorded. HUD’s 2017 project table lists 88 TH beds across AWARE, Community Action Agency GS, and CAA HAP. The published 2018 CoC aggregate reports zero TH, and the FY2018 CoC award list names no TH grant project; a later Jackson CoC application says it had previously reallocated TH. Together these support a real portfolio transition, but they do not identify the specific closure/reallocation date or project-level bed disposition. No same-vintage 2018 project table was located. This is not evidence that HUD’s 2018 zero is erroneous, so no correction or hold is applied.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-517-2017_MI_2017.pdf",
+        "https://www.hud.gov/sites/dfiles/CPD/documents/FY-2018-All-CoC-Grants.pdf#page=150",
+        "https://www.caajlh.org/~documents/route%3A/download/7969#page=38"
+      ]
+    },
+    {
+      "pair_id": "27100/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2022–2023. The household pair inputs report Family ES 24 → 51 (+112%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-517-2022_MI_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-517-2023_MI_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "28020/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2023–2024. The household pair inputs report TH + safe haven 81 → 122 (+51%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-507-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-507-2024_MI_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "28740/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2018–2019. The household pair inputs report TH + safe haven 30 → 12 (-60%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-608-2019_NY_2019.pdf"
+      ]
+    },
+    {
+      "pair_id": "29460/2015-2016",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2015–2016. The household pair inputs report Family ES 84 → 150 (+79%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-503-2015_FL_2015.pdf"
+      ]
+    },
+    {
+      "pair_id": "29460/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2023–2024. The household pair inputs report Adult-only ES 125 → 237 (+90%) | Family ES 150 → 232 (+55%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-503-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-503-2024_FL_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "29540/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2022–2023. The household pair inputs report TH + safe haven 136 → 307 (+126%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-510-2022_PA_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-510-2023_PA_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "29820/2013-2014",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2013–2014. The household pair inputs report Family ES 383 → 884 (+131%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NV-500-2014_NV_2014.pdf"
+      ]
+    },
+    {
+      "pair_id": "29820/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2023–2024. HUD publishes the increase in family ES and year-round beds. Clark County’s CAPER reports 3,676 shelter beds for its reporting period, corroborating increased capacity while differing from the HUD year-specific category total; it does not establish an exact category correction. The numerical flag alone does not establish an error.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NV-500-2023_NV_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NV-500-2024_NV_2024.pdf",
+        "https://webfiles.clarkcountynv.gov/CAPER%202023%20Draft-combined.pdf#page=23",
+        "https://nic.unlv.edu/nvecac_na/southern-nevada-homelessness-continuum-of-care-census-report/"
+      ]
+    },
+    {
+      "pair_id": "31340/2016-2017",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2016–2017. The household pair inputs report TH + safe haven 71 → 26 (-63%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_VA-508-2017_VA_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "31340/2017-2018",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2017–2018. The household pair inputs report TH + safe haven 26 → 0 (-100%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_VA-508-2017_VA_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "31340/2022-2023",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2022–2023. The household pair inputs report Family ES 92 → 40 (-57%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_VA-508-2022_VA_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_VA-508-2023_VA_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "32780/2014-2015",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2014–2015. The household pair inputs report Family ES 35 → 89 (+154%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-502-2014_OR_2014.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-502-2015_OR_2015.pdf"
+      ]
+    },
+    {
+      "pair_id": "32780/2016-2017",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2016–2017. The household pair inputs report Family ES 49 → 102 (+108%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-502-2017_OR_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "32780/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC with the project archive limitation recorded. Oregon’s 2018 statewide shelter study reports 171 Emergency Shelter beds for OR-502; the 2018 local project-level CoC PDF was unavailable. HUD’s 2019 project table reports 32 year-round adult ES beds and 84 seasonal beds, including 50 seasonal Kelly Shelter beds and 15 seasonal Maslow beds. Medford’s 2020 action plan documents the subsequent service model: Kelly is the first year-round low-barrier shelter while Maslow remains seasonal. This supports real operational and category changes across vintages, but does not establish a 2018 project-level misclassification. Preserve HUD’s annual values; no correction or hold is warranted.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-502-2019_OR_2019.pdf",
+        "https://www.medfordoregon.gov/files/assets/public/planning/hcd/plans-policies/homeless-system-action-plan_final-rev-june-2020.pdf#page=5",
+        "https://www.medfordoregon.gov/files/assets/public/v/1/planning/hcd/plans-policies/action-plan/second_substantial_amendment_2020_action_plan_final.pdf#page=229",
+        "https://www.umc.org/content/all-in-a-winters-work-wsf",
+        "https://www.forestgrove-or.gov/ArchiveCenter/ViewFile/Item/291#page=67"
+      ]
+    },
+    {
+      "pair_id": "32780/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC. The 2019 project table records Kelly Shelter as 50 seasonal beds and Medford Gospel Mission adult beds as 10; the 2020 HUD table records Kelly as 54 year-round adult beds, Medford Gospel Mission as 50 year-round adult beds, and 60 seasonal beds overall. Medford’s 2020 Action Plan explicitly describes Kelly as its first year-round low-barrier shelter and Maslow as seasonal. The 32→119 adult ES increase is therefore supported by documented program/category changes (Kelly’s seasonal-to-year-round change and expanded Mission capacity); exact net attribution is not a correction to the complete HUD inventory. No same-vintage local project reconciliation beyond these records was located.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-502-2019_OR_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-502-2020_OR_2020.pdf",
+        "https://www.medfordoregon.gov/files/assets/public/v/1/planning/hcd/plans-policies/action-plan/second_substantial_amendment_2020_action_plan_final.pdf#page=230"
+      ]
+    },
+    {
+      "pair_id": "32900/2015-2016",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2015–2016. The household pair inputs report Family ES 8 → 20 (+150%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-520-2015_CA_2015.pdf"
+      ]
+    },
+    {
+      "pair_id": "32900/2016-2017",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2016–2017. The household pair inputs report Family ES 20 → 8 (-60%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-520-2017_CA_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "32900/2017-2018",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2017–2018. The household pair inputs report Family ES 8 → 41 (+412%) | TH + safe haven 72 → 112 (+56%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-520-2017_CA_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "32900/2018-2019",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC with project archive limitation recorded. The 2019 Merced CoC HIC reports 179 family ES beds; Merced’s 2019 Consolidated Plan reproduces this CoC-supplied table. At the January 2020 Board meeting, the County reported 66 shelter beds had been added during 2019 through CoC and County funding. This corroborates genuine capacity growth, though the documented 66 beds do not fully explain the family ES increase from 41 to 179. The 2018 same-vintage project-level CoC PDF was unavailable and no local project roster establishing a full category reconciliation was found. The remaining difference is not proof of an error in HUD’s 2019 total; retain HUD counts without inferred correction.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-520-2019_CA_2019.pdf",
+        "https://www.cityofmerced.gov/home/showpublisheddocument/15059/637654911015170000#page=107",
+        "https://mercedcountyca.new.swagit.com/videos/39477"
+      ]
+    },
+    {
+      "pair_id": "33700/2013-2014",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2013–2014. The household pair inputs report Family ES 84 → 140 (+67%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-510-2014_CA_2014.pdf"
+      ]
+    },
+    {
+      "pair_id": "33700/2015-2016",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2015–2016. The household pair inputs report Family ES 109 → 165 (+51%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-510-2015_CA_2015.pdf"
+      ]
+    },
+    {
+      "pair_id": "33700/2016-2017",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2016–2017. The household pair inputs report Adult-only ES 144 → 272 (+89%) | Family ES 165 → 285 (+73%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-510-2017_CA_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "33700/2019-2020",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC. The year-round adult ES increase (357→643) is supported by a documented program opening and project-table changes. The Salvation Army Access Center/ACES 182-bed shelter opened in November 2019; HUD lists that 182-bed adult project in 2020 and not in its 2019 project table. HUD also changes Berberian from 120 to 149 adult beds and reports other provider/category adjustments; seasonal inventory falls from 133 to 73, including Empire Camp ES 74→73. This establishes both real added capacity and component reporting changes, but not an error in the published total or a full local reallocation. Keep HUD values; no correction or hold.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-510-2019_CA_2019.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-510-2020_CA_2020.pdf",
+        "https://www.stancounty.com/newsfeed/?storyid=20191119-moes",
+        "https://csocstan.com/wp-content/uploads/2021/11/Regional-Homeless-Strategic-Plan-Final.pdf#page=43",
+        "https://www.modestogov.com/2784/Housing-Continuum"
+      ]
+    },
+    {
+      "pair_id": "33780/2017-2018",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2017–2018. The household pair inputs report Adult-only ES 37 → 85 (+130%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-515-2017_MI_2017.pdf"
+      ]
+    },
+    {
+      "pair_id": "33780/2023-2024",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC. The same-vintage 2023 and 2024 CoC project tables document the category totals and itemize the changes: year-round ES falls from 165 to 116, including Oaks Warming Center 72→40, Philadelphia House 32→15, Salvation Army Family Manor 43→38, and Sunrise House’s 18 beds absent in 2024, while Monroe DV 2024 adds 13 beds. TH falls from 66 to 19 (Fairview 36→13; Paula’s House II 30→6, with the latter also appearing as 10 ES beds in the 2024 report). These are reported project/category changes, not a numerical flag alone. No dated local record was found explaining the reductions or whether each reflects capacity versus reporting coverage; HUD’s same-vintage project tables do not show an exact complete local correction. Retain HUD counts without inferred reallocation.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-515-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-515-2024_MI_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "33780/2024-2025",
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "Accept HUD HIC inventory for 2024–2025. The household pair inputs report TH + safe haven 19 → 29 (+53%); the component values are published counts, and the percentage/zero-transition flag alone does not establish an inventory error. No documented local correction for this pair was identified.",
+      "outcome_note": "Accept HUD PIT household outcomes. This pair has no outcome source discrepancy or household-split correction documented in the review queue; retain the adult-only and family outcomes and keep child-only separate.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-515-2024_MI_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-515-2025_MI_2025.pdf"
+      ]
+    },
+    {
+      "pair_id": "34740/2016-2017",
+      "msa_id": "34740",
+      "msa_name": "Muskegon-Norton Shores, MI",
+      "first_year": 2016,
+      "last_year": 2017,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 49→17 and total year-round inventory 205→144. The smaller component change is directly reflected in annual HIC; no contradictory evidence or scope issue identified. Retain values with the component flag.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "34740/2018-2019",
+      "msa_id": "34740",
+      "msa_name": "Muskegon-Norton Shores, MI",
+      "first_year": 2018,
+      "last_year": 2019,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 17→0, with year-round inventory 166→149. The component reaches zero in the published HIC; no local evidence identified that it was omitted from the CoC. Retain HUD values and flag the transition.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "34740/2022-2023",
+      "msa_id": "34740",
+      "msa_name": "Muskegon-Norton Shores, MI",
+      "first_year": 2022,
+      "last_year": 2023,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 45→78 and family ES 54→93 (year-round total 99→171). Retain the annual HUD inventory and flag the reported increase; a magnitude flag alone does not establish a reporting problem.",
+      "outcome_note": "HUD PIT outcome remains the published pair; no outcome-specific category or date discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-516-2022_MI_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-516-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-516-2022_MI_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-516-2023_MI_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "34740/2023-2024",
+      "msa_id": "34740",
+      "msa_name": "Muskegon-Norton Shores, MI",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 0→36, while adult/family ES also rise and total year-round beds increase 171→245. Retain published values; this is a component-level start at zero and no reporting error evidence was identified.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-516-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MI-516-2024_MI_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-516-2023_MI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MI-516-2024_MI_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "34900/2017-2018",
+      "msa_id": "34900",
+      "msa_name": "Napa, CA",
+      "first_year": 2017,
+      "last_year": 2018,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 39→10. Retain published annual figures; no independent evidence of a reporting error or CoC coverage change identified.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "34900/2018-2019",
+      "msa_id": "34900",
+      "msa_name": "Napa, CA",
+      "first_year": 2018,
+      "last_year": 2019,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 10→25. Retain published annual figures; no independent evidence of a reporting error or CoC coverage change identified.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "34900/2019-2020",
+      "msa_id": "34900",
+      "msa_name": "Napa, CA",
+      "first_year": 2019,
+      "last_year": 2020,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 25→39 and TH+SH 65→22. Retain the published category values and component flags; no identified source or scope discrepancy.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-517-2020_CA_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "34900/2023-2024",
+      "msa_id": "34900",
+      "msa_name": "Napa, CA",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "2023 and 2024 HIC tables report the listed adult-only ES increase 112→187 and family ES increase 23→43, with total year-round ES+TH+SH 176→266. Accept published HIC values; retain the magnitude flag as reported capacity change.",
+      "outcome_note": "HUD PIT endpoint counts retained; no distinct PIT discrepancy is flagged for this pair.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-517-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-517-2024_CA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-517-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-517-2024_CA_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "34940/2013-2014",
+      "msa_id": "34940",
+      "msa_name": "Naples-Marco Island, FL",
+      "first_year": 2013,
+      "last_year": 2014,
+      "inventory_status": "accept_hud",
+      "outcome_status": "hold",
+      "inventory_note": "2013 and 2014 HUD HIC totals are 401 and 427 year-round beds; no inventory correction identified.",
+      "outcome_note": "Hold the household outcome comparison pending a comparable split for the 2013 endpoint. HUD reports 396 total, 342 sheltered and 54 unsheltered in 2013; Florida reports 375 total without a sheltered/unsheltered split, so the 21-person gap cannot be allocated to adult, family or child outcomes. Both sources report 361 total in 2014, and the existing analysis uses HUD unsheltered counts of 54 and 35. Preserve the prior sensitivity exclusion until an alternate comparable unsheltered split is available.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30",
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2013,
+          "role": "outcome",
+          "note": "The state-vs-HUD total difference is not assigned to sheltered/unsheltered or household categories. Apply this hold to any outcome comparison using the 2013 endpoint until a comparable household split is available."
+        }
+      ]
+    },
+    {
+      "pair_id": "34940/2022-2023",
+      "msa_id": "34940",
+      "msa_name": "Naples-Marco Island, FL",
+      "first_year": 2022,
+      "last_year": 2023,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 31→220 and family ES 131→50, while TH+SH is 159→192 and total year-round beds rise 321→462. Retain the published endpoint inventory and flag the large reported category shift; no independent evidence establishes a reporting error.",
+      "outcome_note": "HUD household PIT fields retained; no separate outcome discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2023_FL_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "34940/2023-2024",
+      "msa_id": "34940",
+      "msa_name": "Naples-Marco Island, FL",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 220→90 and TH+SH 192→71, while family ES is 50→30 and child-only ES is 72 in 2024. Retain the published annual inventory values and flag the reported shifts; no independent evidence establishes a reporting error.",
+      "outcome_note": "HUD household PIT fields retained. Preserve the existing 2024–25 separate PIT/inventory issue only on that pair.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2024_FL_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "34940/2024-2025",
+      "msa_id": "34940",
+      "msa_name": "Naples-Marco Island, FL",
+      "first_year": 2024,
+      "last_year": 2025,
+      "inventory_status": "accept_local",
+      "outcome_status": "hold",
+      "inventory_note": "HUD’s 2025 FL-606 HIC lists “St Matthew’s House Lee” with 68 family beds; FL-603 lists the same Fort Myers facility under Lee with 65 beds, and the provider identifies it as a Fort Myers shelter. Apply the approved correction: assign that facility to Lee and set Collier family ES to 195 (from 263), yielding 470 year-round ES+TH+SH beds. Preserve the original sensitivity annotation: test published 538 against the working 470 total.",
+      "outcome_note": "Hold the 2025 household PIT endpoint for reconciliation. HUD PopSub reports 756 total / 538 sheltered / 218 unsheltered, while Florida/Collier local reporting gives 816 total / 600 sheltered / 216 unsheltered. Local material attributes the increase to expanded shelter capacity, but does not connect people to the duplicate 68-bed facility or show a duplicated PIT count. Do not subtract 68 people or revise household splits without direct evidence.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2025_FL_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2025_FL_2025.pdf",
+        "https://www.myflfamilies.com/documents/64946.pdf",
+        "https://swfl-coalition.org/collier-county/collier-county-impact/",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-603-2025_FL_2025.pdf",
+        "https://stmatthewshouse.org/wp-content/uploads/2026/01/1-SMH-FM-Shelter-Anniversary-release-FINAL1.6.26.pdf",
+        "https://swfl-coalition.org/wp-content/uploads/2026/04/Florida-Council-on-Homelessness-Annual-Report-2025.pdf#page=25"
+      ],
+      "corrections": [
+        {
+          "year": 2025,
+          "source": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-606-2025_FL_2025.pdf",
+          "inventory": {
+            "adult_es": 0,
+            "family_es": 195,
+            "child_es": 80,
+            "th": 195,
+            "sh": 0,
+            "seasonal": 0,
+            "overflow": 0
+          }
+        }
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2025,
+          "role": "outcome",
+          "note": "HUD and local PIT sources disagree on total and sheltered counts, and no source allocates the difference to the repeated facility. Apply this hold to any comparison using the 2025 household PIT endpoint; no person-count correction is supported."
+        }
+      ]
+    },
+    {
+      "pair_id": "35840/2016-2017",
+      "msa_id": "35840",
+      "msa_name": "North Port-Bradenton-Sarasota, FL",
+      "first_year": 2016,
+      "last_year": 2017,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports the adult-only ES increase 280→454, while family ES, TH+SH and other reported categories remain separately tabulated. The 2017 inventory is a published category-level capacity change; no specific duplicate/misclassification evidence was found. Retain HUD values with the magnitude flag.",
+      "outcome_note": "HUD PIT endpoints retained; no pair-specific PIT discrepancy identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "36100/2019-2020",
+      "msa_id": "36100",
+      "msa_name": "Ocala, FL",
+      "first_year": 2019,
+      "last_year": 2020,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult ES 72→5 and family ES 97→179; total ES+TH+SH is 305→331. Retain the published household-category inventory values and flag the change; no evidence establishes a reporting error.",
+      "outcome_note": "Published PIT household outcomes retained; no separate count-date or classification discrepancy identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-514-2020_FL_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "36100/2024-2025",
+      "msa_id": "36100",
+      "msa_name": "Ocala, FL",
+      "first_year": 2024,
+      "last_year": 2025,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 55→117, total year-round ES+TH+SH 265→373. The repository’s targeted review documents Marion County’s permanent CASA DV shelter opening in November 2024 and a 92-bed CASA HIC increase, consistent with a genuine capacity expansion; retain published figures and the family-bed flag.",
+      "outcome_note": "The state/HUD targeted review supports continuing Marion County scope and agreement at 160 unsheltered in 2025; no household PIT discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-514-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-514-2025_FL_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-514-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-514-2025_FL_2025.pdf",
+        "https://marionfl.legistar.com/View.ashx?GUID=F3506070-42CB-4121-A2B7-951F99BC1B36&ID=13758829&M=F",
+        "https://www.marionfl.org/home/showpublisheddocument/26515/638670238782530000"
+      ]
+    },
+    {
+      "pair_id": "37100/2017-2018",
+      "msa_id": "37100",
+      "msa_name": "Oxnard-Thousand Oaks-Ventura, CA",
+      "first_year": 2017,
+      "last_year": 2018,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 49→76. Retain published annual figures; no category coverage error evidence identified.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "37100/2019-2020",
+      "msa_id": "37100",
+      "msa_name": "Oxnard-Thousand Oaks-Ventura, CA",
+      "first_year": 2019,
+      "last_year": 2020,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 99→231. This is a reported category increase; no contradictory project or scope evidence was identified in the reviewed material. Retain published figures with the change noted.",
+      "outcome_note": "HUD PIT household outcomes retained; no pair-specific count issue identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-611-2020_CA_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "37100/2023-2024",
+      "msa_id": "37100",
+      "msa_name": "Oxnard-Thousand Oaks-Ventura, CA",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 138→317 and total year-round inventory 1080→1308. Retain the published annual HIC values and flag the reported change; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcome retained; no separate PIT classification or coverage discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-611-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-611-2024_CA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-611-2023_CA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-611-2024_CA_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "37340/2022-2023",
+      "msa_id": "37340",
+      "msa_name": "Palm Bay-Melbourne-Titusville, FL",
+      "first_year": 2022,
+      "last_year": 2023,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 159→24, family ES 42→37 and total year-round beds 615→452. Retain the published inventory and flag the reported category change; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no pair-specific outcome discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-513-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-513-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-513-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-513-2023_FL_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "37860/2019-2020",
+      "msa_id": "37860",
+      "msa_name": "Pensacola-Ferry Pass-Brent, FL",
+      "first_year": 2019,
+      "last_year": 2020,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 439→200 and total year-round beds 707→486. Retain the published HIC values and flag the reported decline; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no separate outcome issue identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-511-2020_FL_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "37860/2022-2023",
+      "msa_id": "37860",
+      "msa_name": "Pensacola-Ferry Pass-Brent, FL",
+      "first_year": 2022,
+      "last_year": 2023,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 196→96 and TH+SH 230→354; total year-round beds rise 596→644. Retain published HIC values and flag the reported category shifts; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT outcomes retained; no separate household PIT discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-511-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-511-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-511-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-511-2023_FL_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "37860/2024-2025",
+      "msa_id": "37860",
+      "msa_name": "Pensacola-Ferry Pass-Brent, FL",
+      "first_year": 2024,
+      "last_year": 2025,
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 66→130 and total year-round inventory 601→696. Preserve the prior bed sensitivity annotation: year-round HIC rose amid REAP project changes and a changed family-bed inventory, and the available records do not establish comparable project coverage or count-night availability; hold inventory pending project reconciliation.",
+      "outcome_note": "Preserve the prior count-method annotation: the 2025 Opening Doors/HUD records document a delayed February 26–27 count after the snowstorm. Retain published HUD PIT household outcomes and flag the date shift.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-511-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-511-2025_FL_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-511-2024_FL_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-511-2025_FL_2025.pdf",
+        "https://openingdoorsnwfl.org/web/assets/download/Point-in-Time-Count-2025-Community-Planning-Meeting-2025-02-04.pdf?4="
+      ]
+    },
+    {
+      "pair_id": "39300/2023-2024",
+      "msa_id": "39300",
+      "msa_name": "Providence-Warwick, RI-MA",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC 2023 reports MA-505 and MA-519 as separate predecessors; the endpoint operation sums those rows. The 2024 HIC reports a single successor MA-505 row after their formal 2024 merger. The local Providence reconciliation audit documents this count operation and concludes both years represent the same administrative area; retain HUD values and flag the source-operation change as a merger transition, not a demonstrated coverage problem.",
+      "outcome_note": "The 2023 P2024 MA-505 PIT row is already preaggregated for the former MA-505+MA-519 area; the 2024 PIT uses the single merged MA-505 row. The local Providence reconciliation documents the 2024 merger and source-specific operations; independent raw-workbook verification confirms every 2022 and 2023 all/individual/family/child-only household PIT cell, for overall/sheltered/unsheltered populations, equals the exact sum of native P2025 predecessor rows. Retain HUD PIT household values; the operation labels change with the merger but do not indicate a coverage break.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-505-2023_MA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-505-2024_MA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-505-2023_MA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-505-2024_MA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-515-2023_MA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-515-2023_MA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-515-2024_MA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-515-2024_MA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_RI-500-2023_RI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_RI-500-2023_RI_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_RI-500-2024_RI_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_RI-500-2024_RI_2024.pdf",
+        "https://github.com/mlmcconnell1/HHP-Lab/blob/main/docs/providence-historical-reconciliation.md",
+        "https://www.bristolcountycoc.com/about-us/",
+        "https://www.bristolcountycoc.com/bristolcountycoc/wp-content/uploads/2024/07/STATEMENT-OF-INTENT-TO-MERGE-COCS.pdf",
+        "https://www.bristolcountycoc.com/nbhspn/wp-content/uploads/2024/10/2024-COC-APPROVED-CONSOLIDATED-APPLICATION.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-519-2023_MA_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "39460/2013-2014",
+      "msa_id": "39460",
+      "msa_name": "Punta Gorda, FL",
+      "first_year": 2013,
+      "last_year": 2014,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 20→40, with total year-round inventory 239→232. Retain published values; no direct evidence of a source error or category coverage issue.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "39460/2016-2017",
+      "msa_id": "39460",
+      "msa_name": "Punta Gorda, FL",
+      "first_year": 2016,
+      "last_year": 2017,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 77→24 and total year-round beds 143→90. Retain published HIC values and flag the reported decline; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no pair-specific outcome discrepancy identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "39460/2022-2023",
+      "msa_id": "39460",
+      "msa_name": "Punta Gorda, FL",
+      "first_year": 2022,
+      "last_year": 2023,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult ES 60→112, family ES 31→64 and total year-round beds 115→199. These are category-level changes in the published annual inventory; no specific error or scope break was found. Retain HUD figures and flag the change.",
+      "outcome_note": "HUD PIT household outcomes retained; no separate discrepancy identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-602-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-602-2023_FL_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-602-2022_FL_2022.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-602-2023_FL_2023.pdf"
+      ]
+    },
+    {
+      "pair_id": "41740/2013-2014",
+      "msa_id": "41740",
+      "msa_name": "San Diego-Chula Vista-Carlsbad, CA",
+      "first_year": 2013,
+      "last_year": 2014,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 222→338, with a total year-round inventory increase. The reported change is accepted as the annual HUD inventory; no evidence of a category/coverage error was identified.",
+      "outcome_note": "HUD PIT household outcomes retained; no pair-specific outcome issue identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "41740/2014-2015",
+      "msa_id": "41740",
+      "msa_name": "San Diego-Chula Vista-Carlsbad, CA",
+      "first_year": 2014,
+      "last_year": 2015,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 166→450. The reported increase is accepted as the published annual capacity change; no evidence of duplicate inventory or a scope change was found.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "41740/2015-2016",
+      "msa_id": "41740",
+      "msa_name": "San Diego-Chula Vista-Carlsbad, CA",
+      "first_year": 2015,
+      "last_year": 2016,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 286→749. Retain the published annual values; review found no direct evidence of a source error or reporting-area change.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "41740/2017-2018",
+      "msa_id": "41740",
+      "msa_name": "San Diego-Chula Vista-Carlsbad, CA",
+      "first_year": 2017,
+      "last_year": 2018,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 665→1,432. Retain published annual values; no specific reporting discrepancy identified.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "42200/2024-2025",
+      "msa_id": "42200",
+      "msa_name": "Santa Maria-Santa Barbara, CA",
+      "first_year": 2024,
+      "last_year": 2025,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 109→215. Retain the published annual inventory and flag the reported increase; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no separate PIT issue identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-603-2024_CA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-603-2025_CA_2025.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-603-2024_CA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-603-2025_CA_2025.pdf"
+      ]
+    },
+    {
+      "pair_id": "44140/2014-2015",
+      "msa_id": "44140",
+      "msa_name": "Springfield, MA",
+      "first_year": 2014,
+      "last_year": 2015,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 943→1,686 and total year-round beds 1,418→2,143. Retain the published annual inventory and flag the reported increase; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no pair-specific outcome discrepancy identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "45940/2023-2024",
+      "msa_id": "45940",
+      "msa_name": "Trenton-Princeton, NJ",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "hold",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 102→200 and total year-round inventory 317→494. Repository notes separately flag changing motel/Code Blue/shelter project rows; the available sources do not establish comparable project coverage. Hold inventory pending project reconciliation.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NJ-514-2023_NJ_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NJ-514-2024_NJ_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NJ-514-2023_NJ_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NJ-514-2024_NJ_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "48900/2019-2020",
+      "msa_id": "48900",
+      "msa_name": "Wilmington, NC",
+      "first_year": 2019,
+      "last_year": 2020,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports TH+SH 126→60 and total year-round beds 350→294. Retain the published HIC values and flag the reported decline; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no separate outcome discrepancy identified.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-506-2020_NC_2020.pdf"
+      ]
+    },
+    {
+      "pair_id": "49340/2018-2019",
+      "msa_id": "49340",
+      "msa_name": "Worcester, MA",
+      "first_year": 2018,
+      "last_year": 2019,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports adult-only ES 84→133. Retain published values with the component flag; no specific coverage/reporting problem identified.",
+      "outcome_note": "HUD PIT household outcomes retained.",
+      "sources": [
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-HIC-Counts-by-CoC.xlsx"
+      ]
+    },
+    {
+      "pair_id": "49340/2023-2024",
+      "msa_id": "49340",
+      "msa_name": "Worcester, MA",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "accept_hud",
+      "inventory_note": "HUD HIC reports family ES 971→1,495 and TH+SH 389→171 (including 13 safe-haven beds in each year), with year-round total 1,651→1,899. Retain published HIC values and flag the reported category shifts; no evidence establishes a reporting error.",
+      "outcome_note": "HUD PIT household outcomes retained; no distinct outcome issue identified.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2023_MA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2024_MA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-506-2023_MA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-506-2024_MA_2024.pdf"
+      ]
+    },
+    {
+      "pair_id": "49620/2023-2024",
+      "msa_id": "49620",
+      "msa_name": "York-Hanover, PA",
+      "first_year": 2023,
+      "last_year": 2024,
+      "inventory_status": "accept_hud",
+      "outcome_status": "hold",
+      "inventory_note": "HUD HIC reports TH+SH 64→102 and total year-round beds 340→341. Retain published inventory. Prior count-method annotation: York began implementing a youth-specific count in 2024. The first January count that incorporated it is unclear. HUD reports seven unsheltered unaccompanied youth in both 2023 and 2024. Retain published PIT counts and flag the timing caveat.",
+      "outcome_note": "Hold the 2024 household PIT endpoint pending confirmation of how York’s youth-specific count contributed to HUD’s youth subpopulation fields. The FY2024 Annual Action Plan says that beginning in 2024 the Coalition was implementing a youth-specific annual count concurrent with the general HUD count each January; the September 2024 comprehensive-plan draft says implementation began in 2024 and information would be available in 2025. These records establish it was intended as a concurrent January effort, but do not show whether/how its results were included in the HUD report. HUD reports seven unsheltered unaccompanied youth in both 2023 and 2024. Keep child-only separate and do not reassign counts.",
+      "sources": [
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-512-2023_PA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_PA-512-2024_PA_2024.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-512-2023_PA_2023.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-512-2024_PA_2024.pdf",
+        "https://www.yorkcity.org/wp-content/uploads/2024/09/Final-Draft-York-2044.pdf",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-512-2023_PA_2023.pdf#page=3",
+        "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_PA-512-2024_PA_2024.pdf#page=3",
+        "https://www.yorkcity.org/wp-content/uploads/2023/10/2024_Annual_Action_Plan_Documents.pdf#page=29",
+        "https://www.yorkcity.org/wp-content/uploads/2024/09/Comprehensive-Plan-2044-Draft.pdf#page=66"
+      ],
+      "endpoint_holds": [
+        {
+          "year": 2024,
+          "role": "outcome",
+          "note": "The youth-specific count is documented as concurrent with January PIT beginning in 2024, but local records do not establish whether/how it entered HUD’s youth subpopulation fields. Apply this hold to comparisons using the 2024 household endpoint until split provenance is confirmed."
+        }
+      ]
+    }
+  ]
+}
