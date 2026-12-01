@@ -22,11 +22,15 @@ The Pittsburgh study area combines the Allegheny County CoC (PA-600) and the Bea
 
 The 2015 exclusions apply only to the first year of the 2015–16 comparison. The annual panel and 2014–15 comparison retain the published 2015 counts. On the augmented area's 2015–16 pair, the first-year year-round inventory falls from 1,586 to 1,536 after harmonization and the bed change is −139. The pair ledger stores the excluded counts, evidence, and flags. The shelter study combines flags from both component pairs in every lagged triplet.
 
-The rebuilt eligibility ledgers contain 784 controlled same-year pairs and 596 one-year lag triplets.
+After the Pittsburgh follow-up, the eligibility ledgers contained 784 controlled same-year pairs and 596 one-year lag triplets.
+
+## Rochester follow-up
+
+The 2010–11 pair is accepted with flags for the reported zero and unverified local field coverage. HUD records both years as sheltered and unsheltered counts for NY-500. Its contemporaneous reports list four unsheltered people in 2010 and zero in 2011, when the street count was required under HUD's odd-year schedule. Both annual bed inventories identify the same CoC. The annual boundary archive shows about 11 m² of change. The review found no local record of the 2011 count routes or protocol. The 2012 count is sheltered-only, so the carried-forward zero cannot supply the next observed endpoint. [2010 PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NY-500-2010_NY_2010.pdf), [2011 PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NY-500-2011_NY_2011.pdf), [HUD count types](https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb), [HUD schedule](https://www.huduser.gov/portal/sites/default/files/pdf/2012-AHAR-Part-2.pdf#page=37)
 
 ## Pairs for joint review
 
-Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 22 pairs.
+The current eligibility ledgers contain 785 controlled same-year pairs and 596 one-year lag triplets. Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 21 pairs.
 
 | Augmented MSA | Year-pairs | Open question |
 | --- | --- | --- |
@@ -44,7 +48,6 @@ Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 22 pairs.
 | Oklahoma City | 2010–11, 2011–12, 2012–13 | Could the Norman/Cleveland County local PIT-only series be used as a correction, and did it use comparable field coverage in each year? Its early federal totals include school records. [Norman’s local-to-federal comparison](https://www.normanok.gov/file/21350/download?token=suY8MLhE#page=10) |
 | Phoenix–Mesa–Chandler | 2023–24 | Did a shorter questionnaire, less paper use, and a higher interview share change who was counted, or change how already-counted people answered? [FY2024 CoC application](https://azmag.gov/Portals/0/Homelessness/NOFO/2024/CoC-NOFO-2024-Draft-Consolidated-Application.pdf?ver=RhMPBtJ3Lc53vtuPY4j4wQ%3D%3D#page=54) |
 | Raleigh–Cary | 2022–23, 2023–24 | What explains the swing in both series? The CoC’s unsheltered counts were 1,160, 463, and 141, with sheltered counts of 166, 214, and 851. Check field coverage, shelter classification, and facility openings across the three dates. [Wake County CoC series](https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=20), [Wake shelter study](https://wakenc507.org/wp-content/uploads/2024/05/Final20Unsheltered20Facility20Study_Consolidated_Revised.pdf#page=7) |
-| Rochester | 2010–11 | Is the federal 2011 zero unsheltered count a field observation or an earlier reporting convention? [Local PIT archive](https://letsendhomelessness.org/data/pit-reports/), [HUD profile](https://files.hudexchange.info/reports/published/CoC_Perf_CoC_NY-500-2018_NY_2018.pdf#page=3) |
 
 ## Documented changes
 

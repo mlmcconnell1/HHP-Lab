@@ -2498,11 +2498,11 @@
       "area_id": "augmented-40380",
       "first_year": 2010,
       "last_year": 2011,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "NY-500’s federal PIT shows four unsheltered people in 2010 and zero in 2011. Rochester's local reports and available federal profile do not establish whether 2011's zero reflects a field count or an earlier reporting convention.",
-      "flags": "joint_scope_review|early_pit_method_unresolved",
-      "evidence": "https://letsendhomelessness.org/data/pit-reports/ | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_NY-500-2018_NY_2018.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "HUD identifies both 2010 and 2011 as sheltered and unsheltered counts for the same Rochester/Monroe County CoC. The contemporaneous PIT reports give four unsheltered people in 2010 and zero in 2011. The annual HIC reports cover the same CoC and the 2010–11 boundary comparison finds approximately 11 square meters of symmetric difference. The 2011 count was required under the odd-year schedule. Use the published zero based on these records and flag that the local field coverage could not be independently verified. The 2012 HUD record is sheltered-only and its unsheltered value is carried forward.",
+      "flags": "pit_reported_zero|early_pit_field_coverage_unverified",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NY-500-2010_NY_2010.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NY-500-2011_NY_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-500-2010_NY_2010.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NY-500-2011_NY_2011.pdf | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb | https://www.huduser.gov/portal/sites/default/files/pdf/2012-AHAR-Part-2.pdf#page=37 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
     },
     {
       "area_id": "augmented-40380",
