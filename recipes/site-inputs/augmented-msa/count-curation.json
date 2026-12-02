@@ -473,9 +473,9 @@
       "last_year": 2023,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "MA-516 is the Massachusetts Balance of State geographically concentrated within the frozen Boston anchor under the 99% containment rule. The unresolved question is reporting, including which state Emergency Assistance family-shelter providers entered each CoC's PIT and year-round HIC in the recent years.",
-      "flags": "joint_scope_review|family_emergency_shelter_scope_unresolved",
-      "evidence": "https://www.mass.gov/info-details/balance-of-state-bos-continuum-of-care-coc-program | https://www.hud.gov/sites/dfiles/CPD/documents/CoC/FY2024-CoC-Names-Numbers.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "MA-516's FY2023 application documents more encampment interviews, fewer observation-only counts, and greater municipal participation as pandemic restrictions eased. It reports stable sheltered-count methodology. MA-516's unsheltered count rose from 302 to 487, accounting for 185 of the 215 additional people in the augmented area's published unsheltered count. Hold the unsheltered and total comparisons because reporting coverage changed within the pair.",
+      "flags": "confirmed_count_coverage_change|post_pandemic_pit_method",
+      "evidence": "https://www.mass.gov/doc/coc-approved-consolidated-application/download#page=48 | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-14460",
@@ -483,9 +483,9 @@
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "MA-516 is the Massachusetts Balance of State geographically concentrated within the frozen Boston anchor under the 99% containment rule. The unresolved question is reporting, including which state Emergency Assistance family-shelter providers entered each CoC's PIT and year-round HIC in the recent years.",
-      "flags": "joint_scope_review|family_emergency_shelter_scope_unresolved",
-      "evidence": "https://www.mass.gov/info-details/balance-of-state-bos-continuum-of-care-coc-program | https://www.hud.gov/sites/dfiles/CPD/documents/CoC/FY2024-CoC-Names-Numbers.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Cambridge included the new Registry of Deeds respite shelter in PIT using paper forms and lists the same project in HIC with 181 beds, all in year-round columns. MA-516's sheltered count, meanwhile, rose from 3,945 to 11,033 while year-round ES/TH/SH beds rose from 3,485 to 4,068. The published project list identifies some state Emergency Assistance beds but does not reconcile the broader sheltered count with the study inventory. Hold for unmatched PIT/HIC scope. The evidence does not establish a comparable total PIT across all five CoCs or a common count-scope correction.",
+      "flags": "family_emergency_shelter_scope_unresolved|bed_count_sensitivity",
+      "evidence": "https://static1.squarespace.com/static/5fb554c6bcf4c950ed250c4f/t/671fe82e8d4ce2583e27c245/1730144302748/2024.10.28_2024_ConsolidatedApp_PriorityListing.pdf#page=48 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-509-2024_MA_2024.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-516-2023_MA_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-516-2024_MA_2024.pdf | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-15380",
@@ -1739,21 +1739,21 @@
       "area_id": "augmented-33460",
       "first_year": 2011,
       "last_year": 2012,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The March 2012 SMAC bylaws consolidate four former planning regions under MN-503 into five counties. The 2013 application confirms the five-county scope. Comparable maps already existed, but the date when annual PIT and HIC began consolidating the former regions into those values is unverified.",
-      "flags": "joint_scope_review|mn503_2012_four_region_consolidation",
-      "evidence": "https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=91 | https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=4 | https://files.hudexchange.info/reports/published/CoC_PopSub_State_MN_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_State_MN_2013.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "HUD dates the MN-503 and MN-510 reporting merger to 2011. Both HIC reports name all five counties and include projects from the former MN-510 area. HUD identifies both PIT years as full counts. MN-503's FY2013 application retrospectively links the elevated 2012 unsheltered count to displacement from a condemned apartment complex. Retain that event and the unverified 2011 field routes as cautions. Use HUD's 2012 unsheltered count of 186. The application reports 187.",
+      "flags": "mn503_post_merger_scope|pit_displacement_event|pit_local_hud_count_difference|early_pit_field_coverage_unverified",
+      "evidence": "https://www.va.gov/HOMELESS/docs/PIT-HIC_SupplementalAHARReport.pdf#page=26 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-503-2011_MN_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-503-2012_MN_2012.pdf | https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=24 | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-33460",
       "first_year": 2012,
       "last_year": 2013,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The March 2012 SMAC bylaws consolidate four former planning regions under MN-503 into five counties. The 2013 application confirms the five-county scope. Comparable maps already existed, but the date when annual PIT and HIC began consolidating the former regions into those values is unverified.",
-      "flags": "joint_scope_review|mn503_2012_four_region_consolidation",
-      "evidence": "https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=91 | https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=4 | https://files.hudexchange.info/reports/published/CoC_PopSub_State_MN_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_State_MN_2013.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "HUD reports the same five-county MN-503 in the 2012 and 2013 HIC. MN-503's FY2013 application describes continuity in the PIT process, notes the rehousing of households displaced in 2012, and reports that extreme cold affected where outreach teams could find people in 2013. Retain HUD's 186 and 110 unsheltered counts. The application reports 187 for 2012. Flag displacement and weather as sensitivity considerations.",
+      "flags": "mn503_post_merger_scope|pit_displacement_event|pit_extreme_cold|pit_local_hud_count_difference",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-503-2012_MN_2012.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-503-2012_MN_2013.pdf | https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=24 | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-33460",
