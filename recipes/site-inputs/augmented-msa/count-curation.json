@@ -537,11 +537,11 @@
       "area_id": "augmented-16740",
       "first_year": 2010,
       "last_year": 2011,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "Mecklenburg County's historical series identifies the NC-505 area, but HUD unsheltered PIT drops from 751 to 315 between 2010 and 2011. The 2015 retrospective has no count protocol sufficient to distinguish a field coverage change from a true decline at these endpoints.",
-      "flags": "joint_scope_review|early_pit_method_unresolved",
-      "evidence": "https://mecklenburghousingdata.org/wp-content/uploads/2016/11/PointInTimeCountReport2015_FinalUpdated.pdf | https://mecklenburghousingdata.org/blog/the-point-in-time-count-in-mecklenburg-county-what-if-the-number-goes-up/ | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Mecklenburg retrospectives describe police estimates across both endpoints, before volunteer outreach began in 2014. The unsheltered count fell from 751 to 315 and the police estimation details remain incomplete. The local reclassified ES/TH inventory, which includes seasonal beds, rose by 525, close to the 539-bed HUD year-round increase. Preserve the published counts and flag the method and bed-definition caveats.",
+      "flags": "early_pit_police_estimate|early_pit_field_coverage_unverified|bed_count_sensitivity",
+      "evidence": "https://localdocs.charlotte.edu/Urban_Institute/Reports_Studies/2009-2014_FinalPointinTimeCountRept.pdf#page=12 | https://forcharlotte.org/wp-content/uploads/2016/11/2017-Point-in-Time-Count-Report.pdf#page=21 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-505-2010_NC_2010.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-505-2011_NC_2011.pdf"
     },
     {
       "area_id": "augmented-16740",
@@ -549,8 +549,9 @@
       "last_year": 2012,
       "disposition": "accepted",
       "pit_disposition": "accepted",
-      "reason": "Mecklenburg County's local NC-505 PIT reports and annual retrospective identify the county scope in this period. The corresponding annual HUD HIC uses the same CoC, supported by the county's published joint PIT and inventory description.",
-      "evidence": "https://mecklenburghousingdata.org/wp-content/uploads/2016/11/PointInTimeCountReport2015_FinalUpdated.pdf | https://mecklenburghousingdata.org/wp-content/uploads/2017/05/PIT_report_4_27_2017_43_Updated.pdf | https://mecklenburghousingdata.org/wp-content/uploads/2021/10/2021-Charlotte-Mecklenburg-State-of-Housing-Instability-Homelessness-Report.pdf#page=73 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Mecklenburg's police-based count and county reporting scope apply at both ends. HUD year-round emergency beds fell by 414 and transitional beds rose by 190. The local reclassified ES/TH series including seasonal beds fell by 225, close to HUD's 224-bed decline. Keep the published total inventory with a flag for the sharp shift in bed categories.",
+      "flags": "early_pit_police_estimate|bed_inventory_mix_change|bed_count_sensitivity",
+      "evidence": "https://forcharlotte.org/wp-content/uploads/2016/11/2017-Point-in-Time-Count-Report.pdf#page=21 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-505-2011_NC_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-505-2012_NC_2012.pdf"
     },
     {
       "area_id": "augmented-16740",
@@ -565,19 +566,21 @@
       "area_id": "augmented-16740",
       "first_year": 2013,
       "last_year": 2014,
-      "disposition": "accepted",
-      "pit_disposition": "accepted",
-      "reason": "Mecklenburg County's local NC-505 PIT reports and annual retrospective identify the county scope in this period. The corresponding annual HUD HIC uses the same CoC, supported by the county's published joint PIT and inventory description.",
-      "evidence": "https://mecklenburghousingdata.org/wp-content/uploads/2016/11/PointInTimeCountReport2015_FinalUpdated.pdf | https://mecklenburghousingdata.org/wp-content/uploads/2017/05/PIT_report_4_27_2017_43_Updated.pdf | https://mecklenburghousingdata.org/wp-content/uploads/2021/10/2021-Charlotte-Mecklenburg-State-of-Housing-Instability-Homelessness-Report.pdf#page=73 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "The 2014 Mecklenburg count introduced volunteer field outreach after years based on police estimates. Atypical cold also prevented coverage of some areas and brought people to a Red Cross warming station. Hold unsheltered and total PIT comparisons across the method change.",
+      "flags": "confirmed_count_coverage_change|pit_extreme_cold",
+      "evidence": "https://localdocs.charlotte.edu/Urban_Institute/Reports_Studies/2009-2014_FinalPointinTimeCountRept.pdf#page=12 | https://forcharlotte.org/wp-content/uploads/2016/11/2017-Point-in-Time-Count-Report.pdf#page=16"
     },
     {
       "area_id": "augmented-16740",
       "first_year": 2014,
       "last_year": 2015,
-      "disposition": "accepted",
-      "pit_disposition": "accepted",
-      "reason": "Mecklenburg County's local NC-505 PIT reports and annual retrospective identify the county scope in this period. The corresponding annual HUD HIC uses the same CoC, supported by the county's published joint PIT and inventory description.",
-      "evidence": "https://mecklenburghousingdata.org/wp-content/uploads/2016/11/PointInTimeCountReport2015_FinalUpdated.pdf | https://mecklenburghousingdata.org/wp-content/uploads/2017/05/PIT_report_4_27_2017_43_Updated.pdf | https://mecklenburghousingdata.org/wp-content/uploads/2021/10/2021-Charlotte-Mecklenburg-State-of-Housing-Instability-Homelessness-Report.pdf#page=73 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Mecklenburg's methodology timeline documents expanded volunteer training and targeted participation by youth-serving organizations in 2015. The added outreach changed whom teams sought after the first volunteer count in 2014. Hold unsheltered and total PIT comparisons under the study's within-pair coverage rule.",
+      "flags": "confirmed_count_coverage_change|pit_youth_outreach_expanded",
+      "evidence": "https://forcharlotte.org/wp-content/uploads/2016/11/2017-Point-in-Time-Count-Report.pdf#page=16 | https://mecklenburghousingdata.org/wp-content/uploads/2016/11/PointInTimeCountReport2015_FinalUpdated.pdf"
     },
     {
       "area_id": "augmented-16740",
@@ -661,9 +664,9 @@
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Chicago includes new arrivals in both PIT years. The 2023 HIC names thirteen City projects totaling 1,921 beds, all recorded as adult-only. The 2024 inventory lists 15,128 emergency beds under the same City department with facility names truncated and many beds labeled for families. Its annual report identifies 13,679 sheltered new arrivals. A facility-level bridge is needed to check that counting coverage and year-round inventory classification stayed comparable.",
+      "reason": "Chicago's FY2024 application confirms continued use of on-site tally sheets for new-arrival shelters outside HMIS. The 2023 HIC lists 1,921 City beds, all coded for adults without children. The 2024 HIC lists 15,128 beds under the same department, with truncated facility names and many family beds. The 2024 PIT reports 13,679 sheltered new arrivals. The City's public site-level census begins in May 2024, after both count nights. A January facility-level bridge is needed to verify coverage and year-round inventory classification.",
       "flags": "joint_scope_review|new_arrival_methodology_hic_linkage_unresolved|bed_count_sensitivity",
-      "evidence": "https://www.courthousenews.com/wp-content/uploads/2024/01/2023-pit-report-chicago.pdf#page=7 | https://www.nhipdata.org/local/upload/file/2024%20Annual%20Homelessness%20Report-FINAL%20Chicago.pdf#page=11 | https://www.dhs.state.il.us/OneNetLibrary/27897/documents/Homelessness/24-26_Home%20Illinois_Plan2%20%28003%29_A11Y.pdf#page=13 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-510-2023_IL_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-510-2024_IL_2024.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "evidence": "https://allchicago.org/wp-content/uploads/2026/10/FY2024-Chicago-CoC-Consolidated-Application-Final-10.30.24.pdf#page=53 | https://www.courthousenews.com/wp-content/uploads/2024/01/2023-pit-report-chicago.pdf#page=7 | https://www.nhipdata.org/local/upload/file/2024%20Annual%20Homelessness%20Report-FINAL%20Chicago.pdf#page=11 | https://data.cityofchicago.org/d/a4p3-hxgg | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-510-2023_IL_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_IL-510-2024_IL_2024.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
     },
     {
       "area_id": "augmented-17140",
@@ -843,9 +846,9 @@
       "last_year": 2023,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Cuyahoga’s budget and FY2023 application document countywide scope, and its COVID response included noncongregate hotel shelters. The increase in unsheltered PIT from 84 to 180 is unresolved as to the effect of survey coverage versus real change.",
+      "reason": "Cuyahoga's FY2023 application count tables confirm the countywide totals of 84 unsheltered in 2022 and 180 in 2023. County records document pandemic hotel sheltering. The FY2024 application describes engaging outreach teams early in both 2023 and 2024, leaving 2022 field coverage unresolved. Seek the FY2023 application's methodology narrative or the two years' field instructions.",
       "flags": "joint_scope_review|pit_field_coverage_unresolved",
-      "evidence": "https://cuyahogacounty.gov/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsagenda.pdf#page=9 | https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2023/fy23cocapplication.pdf?sfvrsn=edc61338_1#page=126 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_OH-502-2024_OH_2024.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "evidence": "https://cuyahogacounty.gov/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsagenda.pdf#page=9 | https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2023/fy23cocapplication.pdf?sfvrsn=edc61338_1#page=126 | https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2024/oh-502-cocrfa2024.pdf?sfvrsn=bd50f162_3#page=52 | https://www.huduser.gov/portal/datasets/ahar.html"
     },
     {
       "area_id": "augmented-17410",
@@ -982,11 +985,11 @@
       "area_id": "augmented-19740",
       "first_year": 2011,
       "last_year": 2012,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "Denver’s 2014 report documents the seven-county geography and comparisons starting in 2012. The dated historical reports located do not establish equivalent field coverage for the 2011 endpoint.",
-      "flags": "joint_scope_review|early_pit_method_unresolved",
-      "evidence": "https://www.coloradocoalition.org/sites/default/files/2017-01/2014%20State%20of%20Homelessness%20Report%20Denver.pdf#page=40 | https://static1.squarespace.com/static/5fea50c73853910bc4679c13/t/60afb25f19c13e1e01f05b5b/1743173583283/2017-Metro-Denver-PIT-Final.pdf#page=5 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_CO-503-2020_CO_2020.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "MDHI's original 2011 survey report names local PIT coordinators in all seven counties. The 2014 regional report compares seven-county 2011 and 2012 survey results, and the 2012 mayoral task force compares the two metro-wide unsheltered family counts. Keep the published HUD figures as the analysis inputs. The regional report cautions that survey participation varies, and these records establish the coverage area without measuring field reach in each county.",
+      "flags": "local_pit_trend_caution|early_field_coverage_unverified",
+      "evidence": "https://web.archive.org/web/20121116040028id_/http://mdhi.org/wp-content/uploads/2011/05/2011-PIT-Report-including-Appendices.pdf#page=2 | https://www.coloradocoalition.org/sites/default/files/2017-01/2014%20State%20of%20Homelessness%20Report%20Denver.pdf#page=7 | https://www.coloradocoalition.org/sites/default/files/2017-01/Housing%20Policy%20Recommendations_121112%20draft.pdf#page=15 | https://www.huduser.gov/portal/datasets/ahar.html"
     },
     {
       "area_id": "augmented-19740",
@@ -1546,11 +1549,11 @@
       "area_id": "augmented-31140",
       "first_year": 2022,
       "last_year": 2023,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "Louisville and HUD identify the same Jefferson County jurisdiction and report 243 unsheltered people in 2022 and 581 in 2023. The reviewed published records did not resolve whether the count's reach changed during the post-pandemic transition.",
-      "flags": "joint_scope_review|pit_field_coverage_unresolved",
-      "evidence": "https://louhomeless.org/publications/ | https://louisvilleky.gov/sites/default/files/2024-07/2023-annual-action-plan.pdf#page=96 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_KY-501-2023_KY_2023.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The draft and final 2023 Metro action plan describe the February 2022 and January 2023 counts, respectively, and trace both to the same seven-day, service-based count by professional outreach staff introduced in 2021. Keep HUD's final unsheltered counts of 243 and 581. The reference month moved from February to January, and the plan does not quantify any change in realized field reach.",
+      "flags": "pit_reference_month_changed|pit_field_effort_unverified",
+      "evidence": "https://louisvilleky.gov/sites/default/files/2023-03/DRAFT%20-%20LMG%20Annual%20Action%20Plan%202023.pdf#page=92 | https://louisvilleky.gov/sites/default/files/2024-07/2023-annual-action-plan.pdf#page=96 | https://louisvilleky.gov/sites/default/files/2024-05/smco-601-km24022709100.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_KY-501-2023_KY_2023.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
     },
     {
       "area_id": "augmented-31140",
@@ -1621,9 +1624,9 @@
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The 2023 project-level HIC lists Memphis Union Mission with 296 year-round emergency and 126 transitional beds. The corresponding 2024 HIC omits the provider entirely, and the CoC total falls from 1,349 to 868. The Mission publishes shelter service information, but the evidence checked does not establish its January 2024 beds or whether they were intentionally omitted.",
-      "flags": "joint_scope_review|bed_count_sensitivity|possible_provider_reporting_gap",
-      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2023_TN_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2024_TN_2024.pdf | https://www.memphisunionmission.org/our-programs/emergency-services/ | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "The 2023 HIC lists Memphis Union Mission with 296 year-round emergency and 126 transitional beds. Both the 2024 and 2025 inventories omit the named provider, although an August 2024 public resource guide lists its emergency shelter. In 2024 the CoC's sheltered PIT fell from 1,127 to 626 and its year-round shelter inventory from 1,349 to 868. The public records support a reporting gap and do not establish how many Mission beds were operational on the count night. Hold without imputing 2023 capacity to 2024.",
+      "flags": "bed_count_sensitivity|possible_provider_reporting_gap",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2023_TN_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2024_TN_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2025_TN_2025.pdf | https://tcatmemphis.edu/file/532/download?token=woC-qaBI#page=10 | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-33340",
@@ -1721,9 +1724,9 @@
       "last_year": 2023,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Milwaukee County reported a record-low 2022 unsheltered PIT. Its county releases and Wisconsin HMIS records confirm the geography but give too little detail about the cause of the 18 to 96 increase to settle the post-pandemic methodology comparison.",
-      "flags": "joint_scope_review|pit_field_coverage_unresolved",
-      "evidence": "https://county.milwaukee.gov/EN/County-Executive/News/Press-Releases/Milwaukee-Continuum-of-Cares-Point-in-Time-Count-Sees-Record-Low | https://county.milwaukee.gov/EN/County-Executive/News/Press-Releases/Milwaukee-Recognized-with-Nations-Lowest-Unsheltered-Homeless-Population | https://icalliances.org/wisconsin-data-and-reports | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "HUD reports 18 people unsheltered in 2022 and 96 in 2023. Four 2022 COVID motel-voucher projects total 200 year-round beds and are absent under those project names in 2023. The inventory change could account for some of the increase in unsheltered PIT. The older CoC protocol documents targeted canvassing and follow-up service-based surveys, but their implementation in these two years remains unverified. The FY2024 application describes changes for 2024.",
+      "flags": "joint_scope_review|pit_field_coverage_unresolved|bed_count_sensitivity",
+      "evidence": "https://county.milwaukee.gov/files/county/comptroller/Official-Statements/Milwaukee_County_FOS_2024ABC_GO_Final1.pdf#page=27 | https://milwaukeecoc.org/wp-content/uploads/2018/07/Point-in-Time-Methodology.pdf#page=5 | https://static1.squarespace.com/static/668c92d1a9a9942eaab37e0e/t/671bd0067b49c204ec70dd04/1753374607824/NOFOFY2024_websiteposting.pdf#page=51 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WI-501-2023_WI_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2 | https://www.huduser.gov/portal/datasets/ahar.html"
     },
     {
       "area_id": "augmented-33340",
@@ -2291,11 +2294,11 @@
       "area_id": "augmented-38060",
       "first_year": 2023,
       "last_year": 2024,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The Maricopa FY2024 application documents a shortened questionnaire, less paper and a higher share of interviews in the unsheltered count. The difference could affect who was enumerated or only how responses were captured. The reporting footprint is established for both years.",
-      "flags": "joint_scope_review|survey_implementation_changed",
-      "evidence": "https://azmag.gov/Portals/0/Homelessness/NOFO/2024/CoC-NOFO-2024-Draft-Consolidated-Application.pdf?ver=RhMPBtJ3Lc53vtuPY4j4wQ%3D%3D#page=54 | https://azmag.gov/Portals/0/Homelessness/PIT-Count/2024/2024-PIT-Count-Report.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both Maricopa PIT reports describe a direct census outside Phoenix and the same approach within Phoenix: a census of high-density grids, extrapolation from sampled low-density grids, and inclusion of both interviews and observations. The shorter 2024 questionnaire and shift away from paper can affect participation. The CoC reports heavy rain during the 2024 count and warns it may have led people to seek shelter. Keep the published HUD counts with both caveats.",
+      "flags": "survey_implementation_changed|interview_participation_sensitivity|pit_heavy_rain",
+      "evidence": "https://rock.stpatcc.org/Content/stpatcc/flyerstoshare/2023-PIT-Count-Report-Final.pdf#page=5 | https://azmag.gov/Portals/0/Homelessness/PIT-Count/2024/2024-PIT-Count-Report.pdf?ver=djMlOCF-KPo72ljiQxWHeg%3D%3D#page=5 | https://azmag.gov/Portals/0/Committee-Meetings/2024/CoCB/CoCB-2024-08-26-Agenda-Packet.pdf?ver=hMnBDBGABNuKPvBVy_e3oQ%3D%3D#page=17 | https://azmag.gov/Portals/0/Homelessness/PIT-Count/2024/2024-PIT-Count-Report.pdf?ver=djMlOCF-KPo72ljiQxWHeg%3D%3D#page=4 | https://www.huduser.gov/portal/datasets/ahar.html"
     },
     {
       "area_id": "augmented-38300",
