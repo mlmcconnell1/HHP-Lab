@@ -158,6 +158,22 @@
       "local_pit_scope_note": "Norman retrospective, OK-504 only. The local and HUD counts agree, and the local table still marks the row with the school-records footnote. The composition of the unsheltered count remains unverified.",
       "sensitivity_note": "",
       "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1"
+    },
+    {
+      "coc_id": "WI-501",
+      "year": 2022,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 1130,
+      "sensitivity_note": "All HUD shelter inventory columns total 1,130, with zero seasonal and overflow/voucher beds. Four pandemic motel-voucher entries contribute 200 beds to the year-round column. Excluding those entries leaves 930 year-round beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=2"
+    },
+    {
+      "coc_id": "WI-501",
+      "year": 2023,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 1195,
+      "sensitivity_note": "All HUD shelter inventory columns total 1,195: 967 year-round and 228 seasonal. Two motel-voucher rows total 52 seasonal beds and have no year-round beds. Year-round beds excluding the listed motel-voucher rows remain 967.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2"
     }
   ],
   "pairs": [
@@ -1740,11 +1756,11 @@
       "area_id": "augmented-33340",
       "first_year": 2022,
       "last_year": 2023,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "HUD reports 18 people unsheltered in 2022 and 96 in 2023. Four 2022 COVID motel-voucher projects total 200 year-round beds and are absent under those project names in 2023. The inventory change could account for some of the increase in unsheltered PIT. The older CoC protocol documents targeted canvassing and follow-up service-based surveys, but their implementation in these two years remains unverified. The FY2024 application describes changes for 2024.",
-      "flags": "joint_scope_review|pit_field_coverage_unresolved|bed_count_sensitivity",
-      "evidence": "https://county.milwaukee.gov/files/county/comptroller/Official-Statements/Milwaukee_County_FOS_2024ABC_GO_Final1.pdf#page=27 | https://milwaukeecoc.org/wp-content/uploads/2018/07/Point-in-Time-Methodology.pdf#page=5 | https://static1.squarespace.com/static/668c92d1a9a9942eaab37e0e/t/671bd0067b49c204ec70dd04/1753374607824/NOFOFY2024_websiteposting.pdf#page=51 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WI-501-2023_WI_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "HUD reports full January counts of 18 and 96 unsheltered for the same WI-501 area. The county documented that pandemic motel placements sheltered people who had been living outside. HUD lists 200 year-round COVID motel-voucher beds in 2022 and 52 seasonal motel-voucher beds in 2023. The names are truncated and project continuity is unverified. Reduced voucher capacity may have contributed to the unsheltered increase. The 2023 count is documented as a targeted canvass, and comparable 2022 routes and staffing are unverified. No count-method break was identified. Retain published PIT and year-round HIC, with all-columns totals and a year-round comparison excluding motel entries documented for sensitivity.",
+      "flags": "pit_field_effort_unverified|bed_count_sensitivity|seasonal_shelter_capacity_change|temporary_shelters_reported_year_round|pandemic_noncongregate_shelter_wind_down",
+      "evidence": "https://county.milwaukee.gov/EN/County-Executive/News/Press-Releases/Milwaukee-Continuum-of-Cares-Point-in-Time-Count-Sees-Record-Low | https://county.milwaukee.gov/files/county/DHHS/Housing/2022CAPER-finaldraft3.31.2023.pdf#page=16 | https://urbanmilwaukee.com/2023/02/17/annual-homeless-population-count-reveals-difficulties-in-find-people-shelter/ | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WI-501-2022_WI_2022.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WI-501-2023_WI_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2"
     },
     {
       "area_id": "augmented-33340",

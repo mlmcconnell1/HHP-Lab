@@ -141,13 +141,23 @@ The CoC's pandemic shelter response used hotels and other noncongregate space th
 
 **2023–24 is held for unsheltered and total PIT.** The 2024 count used a longer overnight field window, brought in additional service locations and transit, and shortened the survey-card return deadline. The CoC attributes some of the drop from 180 to 115 to its deployment strategy, earlier deadline, and stronger seasonal shelter effort. The published sheltered counts and bed inventory remain available. [2023 count plan](https://cuyahogacms.blob.core.windows.net/home/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsminutes.pdf#page=1), [2024 count plan](https://cuyahogacms.blob.core.windows.net/home/docs/default-source/boards-and-commissions/11162023-ohsadvbrdagenda.pdf#page=8), [FY2024 CoC application](https://hhs.cuyahogacounty.gov/docs/default-source/ohs/coc/2024/oh-502-cocrfa2024.pdf#page=52)
 
-## Pairs for joint review
+## Milwaukee–Waukesha follow-up
 
-The eligibility ledgers contain 790 controlled same-year pairs and 599 one-year lag triplets. Bead `coclab-augmented-msa-scope-review-fa6tx` tracks the remaining held case.
+**2022–23 is accepted with flags.** The augmented area uses Milwaukee City and County CoC (WI-501). HUD records full January counts of 18 and 96 unsheltered people. The county documented placing people who had been living outside into motels during the pandemic. The 2023 count used a targeted street canvass. The corresponding 2022 field routes and staffing remain unverified, and the review found no documented break in the counting method. Reduced motel-voucher capacity may have contributed to the 78-person increase. The source records cannot establish how many former motel guests were counted outside. [County pandemic response](https://county.milwaukee.gov/EN/County-Executive/News/Press-Releases/Milwaukee-Continuum-of-Cares-Point-in-Time-Count-Sees-Record-Low), [2023 count field report](https://urbanmilwaukee.com/2023/02/17/annual-homeless-population-count-reveals-difficulties-in-find-people-shelter/), [2022 HUD PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WI-501-2022_WI_2022.pdf#page=1), [2023 HUD PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WI-501-2023_WI_2023.pdf#page=1)
 
-| Augmented MSA | Year-pair | Evidence needed |
-| --- | --- | --- |
-| Milwaukee–Waukesha | 2022–23 | Obtain the WI-501 FY2023 PIT methodology narrative or field instructions to compare street canvassing and follow-up surveys. Also trace four 2022 COVID motel-voucher entries totaling 200 beds that disappear by name in 2023. Unsheltered PIT rose from 18 to 96, and the bed inventory alone leaves open whether voucher capacity ended, moved, or was reported differently. [Earlier CoC count protocol](https://milwaukeecoc.org/wp-content/uploads/2018/07/Point-in-Time-Methodology.pdf#page=5), [2022 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=2), [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2) |
+Four 2022 motel-voucher entries total 200 year-round beds. Two 2023 motel-voucher entries total 52 seasonal beds. Truncated project names leave their relationship uncertain. The 2023 inventory adds 228 seasonal beds in all, including the 52 voucher beds. The CoC lists 2024 as its first count without COVID relief funds. [2022 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=2), [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2), [FY2024 CoC application](https://static1.squarespace.com/static/668c92d1a9a9942eaab37e0e/t/671bd0067b49c204ec70dd04/1753374607824/NOFOFY2024_websiteposting.pdf#page=51)
+
+| WI-501 emergency shelter, transitional housing, and Safe Haven beds | 2022 | 2023 | Change |
+| --- | ---: | ---: | ---: |
+| Published year-round inventory | 1,130 | 967 | −163 |
+| All inventory columns | 1,130 | 1,195 | +65 |
+| Year-round inventory excluding listed motel vouchers | 930 | 967 | +37 |
+
+The study uses the published year-round inventory. The endpoint audit stores the all-column totals and records the year-round comparison excluding motel vouchers in its notes. [2022 HUD HIC totals](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=1), [2023 HUD HIC totals](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=1), [Endpoint curation](../recipes/site-inputs/augmented-msa/count-curation.json)
+
+## Joint review complete
+
+The eligibility ledgers contain 791 controlled same-year pairs and 600 one-year lag triplets. Milwaukee adds the 2022–23 pair and the 2022–24 triplet. All cases tracked in bead `coclab-augmented-msa-scope-review-fa6tx` have a disposition.
 
 ## Documented changes from the initial review
 
