@@ -99,6 +99,23 @@
       "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2025_NC_2025.pdf#page=1"
     },
     {
+      "coc_id": "OH-502",
+      "year": 2022,
+      "flag": "pandemic_noncongregate_shelter_through_march_2022",
+      "local_pit_scope_note": "The January 2023 strategic plan charts 28 unsheltered people for 2022, while HUD reports 84. The plan does not reconcile the two figures. Keep 28 as a documentation note only. The CoC's FY2022 and FY2023 applications describe a pandemic response that used hotels and other noncongregate space through March 2022. The effect on the January street count is unknown.",
+      "hic_sensitivity_shelter_beds": 1701,
+      "sensitivity_note": "All HUD shelter inventory columns: 1,465 year-round ES/TH/SH, 85 seasonal, and 151 overflow/voucher beds.",
+      "evidence": "https://cuyahogacms.blob.core.windows.net/home/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsagenda.pdf#page=9 | https://web.archive.org/web/20250517191956id_/https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2023/fy23cocapplication.pdf#page=30 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OH-502-2022_OH_2022.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OH-502-2022_OH_2022.pdf#page=1"
+    },
+    {
+      "coc_id": "OH-502",
+      "year": 2023,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 1810,
+      "sensitivity_note": "All HUD shelter inventory columns: 1,507 year-round ES/TH/SH, 106 seasonal, and 197 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OH-502-2023_OH_2023.pdf#page=1"
+    },
+    {
       "coc_id": "OK-504",
       "year": 2010,
       "flag": "ok504_early_pit_school_records",
@@ -844,20 +861,21 @@
       "area_id": "augmented-17410",
       "first_year": 2022,
       "last_year": 2023,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "Cuyahoga's FY2023 application count tables confirm the countywide totals of 84 unsheltered in 2022 and 180 in 2023. County records document pandemic hotel sheltering. The FY2024 application describes engaging outreach teams early in both 2023 and 2024, leaving 2022 field coverage unresolved. Seek the FY2023 application's methodology narrative or the two years' field instructions.",
-      "flags": "joint_scope_review|pit_field_coverage_unresolved",
-      "evidence": "https://cuyahogacounty.gov/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsagenda.pdf#page=9 | https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2023/fy23cocapplication.pdf?sfvrsn=edc61338_1#page=126 | https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2024/oh-502-cocrfa2024.pdf?sfvrsn=bd50f162_3#page=52 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Cuyahoga's January 2023 advisory board minutes report the same PIT method as 2022 with more detailed age categories. Actual field routes and staffing remain unverified. Keep HUD's 84 and 180 unsheltered counts from full PITs. Year-round ES/TH/SH increased by 42, and seasonal and overflow/voucher beds increased by 67 combined. Pandemic noncongregate sheltering was in effect in January 2022, with an unknown effect on the street count.",
+      "flags": "pit_field_effort_unverified|seasonal_shelter_capacity_change",
+      "evidence": "https://cuyahogacms.blob.core.windows.net/home/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsminutes.pdf#page=1 | https://web.archive.org/web/20250517191956id_/https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2023/fy23cocapplication.pdf#page=55 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OH-502-2022_OH_2022.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OH-502-2023_OH_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OH-502-2022_OH_2022.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OH-502-2023_OH_2023.pdf#page=1"
     },
     {
       "area_id": "augmented-17410",
       "first_year": 2023,
       "last_year": 2024,
-      "disposition": "accepted",
-      "pit_disposition": "accepted",
-      "reason": "The OH-502 application and county reports name the Cleveland/Cuyahoga County geography. HUD’s 2024 performance report presents the PIT comparison and inventory for the same entity.",
-      "evidence": "https://hhs.cuyahogacounty.gov/docs/default-source/homeless/coc/2023/fy23cocapplication.pdf?sfvrsn=edc61338_1#page=126 | https://cuyahogacounty.gov/topics/homeless-statistics-and-reports | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_OH-502-2024_OH_2024.pdf | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "OH-502 widened the 2024 overnight field window, brought additional service sites and transit into data collection, and shortened the deadline for returning street survey cards. The FY2024 application attributes some of the 180-to-115 unsheltered decline to the return deadline, deployment strategy, and stronger seasonal shelter effort. Hold unsheltered and total PIT comparisons and retain the published sheltered counts and bed inventory.",
+      "flags": "confirmed_count_coverage_change|pit_unsheltered_method_change|seasonal_shelter_capacity_change",
+      "evidence": "https://hhs.cuyahogacounty.gov/docs/default-source/ohs/coc/2024/oh-502-cocrfa2024.pdf#page=52 | https://cuyahogacms.blob.core.windows.net/home/docs/default-source/boards-and-commissions/11162023-ohsadvbrdagenda.pdf#page=8 | https://cuyahogacms.blob.core.windows.net/home/docs/default-source/boards-and-commissions/external/ohs/2023/011923-ohsminutes.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_OH-502-2024_OH_2024.pdf"
     },
     {
       "area_id": "augmented-18140",
