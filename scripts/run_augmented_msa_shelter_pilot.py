@@ -157,7 +157,14 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
 
 
 def _runner(
-    frame: pd.DataFrame, *, label: str, out: Path, geo: str, geometry: dict, lagged: bool = False
+    frame: pd.DataFrame,
+    *,
+    label: str,
+    out: Path,
+    geo: str,
+    geometry: dict,
+    lagged: bool = False,
+    adjust_current_beds: bool = False,
 ) -> dict:
     panel = frame.copy()
     panel["geo_id"] = panel[geo].astype(str)
@@ -167,6 +174,7 @@ def _runner(
     )
     panel["lag_d_beds_per_100"] = lagged_beds / 100
     exp = "lag_d_beds_per_100" if lagged else "d_beds_per_100"
+    predictors = [exp, "d_beds_per_100"] if adjust_current_beds else [exp]
     start = 2012 if lagged else 2011
     recipe = {
         "version": 2,
@@ -224,7 +232,7 @@ def _runner(
                 "input": "panels.cbsa",
                 "sample": {"years": {"from": start, "to": 2025}},
                 "outcome": "d_unsheltered",
-                "predictors": [exp],
+                "predictors": predictors,
                 "controls": CONTROLS,
                 "fixed_effects": ["year"],
                 "inference": {"method": "clustered", "cluster_by": "geography"},
@@ -463,6 +471,17 @@ def main() -> None:
         outputs.append(
             _runner(data, label=label, out=out, geo=geo, geometry=geometry, lagged=lagged)
         )
+    outputs.append(
+        _runner(
+            aug_triplets,
+            label="augmented-lag-adjust-current-beds",
+            out=out,
+            geo="area_id",
+            geometry=geometry_aug,
+            lagged=True,
+            adjust_current_beds=True,
+        )
+    )
     benchmark["disposition"] = np.where(
         benchmark.exclusion_reason.eq(""), "accepted", "excluded_by_shelter_design"
     )
