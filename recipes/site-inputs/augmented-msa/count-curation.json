@@ -63,6 +63,42 @@
       "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2025_MN_2025.pdf#page=1"
     },
     {
+      "coc_id": "NC-507",
+      "year": 2022,
+      "flag": "pit_access_hub_callbacks_2022",
+      "local_pit_scope_note": "Wake CoC reported that its 2022 unsheltered count included Access Hub callers who confirmed homelessness on callback. The 2023 count dropped this method. The studywide 2021 mask also precludes the 2021–22 comparison.",
+      "hic_sensitivity_shelter_beds": 559,
+      "sensitivity_note": "All HUD shelter inventory columns: 539 year-round ES/TH/SH, zero seasonal, and 20 overflow/voucher beds.",
+      "evidence": "https://www.axios.com/local/raleigh/2023/11/03/behind-the-drop-in-homelessness-numbers-in-raleigh-durham | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2022_NC_2022.pdf#page=1"
+    },
+    {
+      "coc_id": "NC-507",
+      "year": 2023,
+      "flag": "",
+      "local_pit_scope_note": "",
+      "hic_sensitivity_shelter_beds": 584,
+      "sensitivity_note": "All HUD shelter inventory columns: 470 year-round ES/TH/SH, zero seasonal, and 114 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2023_NC_2023.pdf#page=1"
+    },
+    {
+      "coc_id": "NC-507",
+      "year": 2024,
+      "flag": "",
+      "local_pit_scope_note": "",
+      "hic_sensitivity_shelter_beds": 900,
+      "sensitivity_note": "All HUD shelter inventory columns: 860 year-round ES/TH/SH, zero seasonal, and 40 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2024_NC_2024.pdf#page=1"
+    },
+    {
+      "coc_id": "NC-507",
+      "year": 2025,
+      "flag": "",
+      "local_pit_scope_note": "",
+      "hic_sensitivity_shelter_beds": 1073,
+      "sensitivity_note": "All HUD shelter inventory columns: 715 year-round ES/TH/SH, 140 seasonal, and 218 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2025_NC_2025.pdf#page=1"
+    },
+    {
       "coc_id": "OK-504",
       "year": 2010,
       "flag": "ok504_early_pit_school_records",
@@ -2476,9 +2512,9 @@
       "last_year": 2023,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The CoC confirms unsheltered counts of 1,160, 463 and 141 for 2022–24. Its reported sheltered series is 166, 214 and 851. The available county study and statewide HUD reports do not explain whether the swing is due to field coverage, shelter classification, additional capacity, or a combination.",
-      "flags": "joint_scope_review|pit_hic_coverage_unresolved",
-      "evidence": "https://wakenc507.org/wp-content/uploads/2024/05/Final20Unsheltered20Facility20Study_Consolidated_Revised.pdf#page=7 | https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=20 | https://wakehousingdata.org/annualreport | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_NC-507-2024_NC_2024.pdf#page=3 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Wake CoC used Access Hub callbacks in its 2022 unsheltered count and dropped the method in 2023. The reported unsheltered count fell from 1,160 to 463, with 495 fewer unsheltered people in households with children. The count method changed within the pair and its contribution cannot be quantified. Hold unsheltered and total analyses. Preserve HUD's sheltered counts and HIC for sheltered-only work. The CoC's FY2024 application agrees with HUD's 2022 and 2023 sheltered counts.",
+      "flags": "confirmed_count_coverage_change",
+      "evidence": "https://www.axios.com/local/raleigh/2023/11/03/behind-the-drop-in-homelessness-numbers-in-raleigh-durham | https://wakenc507.org/wp-content/uploads/2024/10/FY2024-NC-507-Consolidated-Application-1.pdf#page=228 | https://cityofraleigh0drupal.blob.core.usgovcloudapi.net/drupal-prod/COR19/Final%20ConPlan%20FY%202026-30%20Combined-2.pdf#page=106 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NC-507-2022_NC_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NC-507-2023_NC_2023.pdf"
     },
     {
       "area_id": "augmented-39580",
@@ -2486,9 +2522,19 @@
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The CoC confirms unsheltered counts of 1,160, 463 and 141 for 2022–24. Its reported sheltered series is 166, 214 and 851. The available county study and statewide HUD reports do not explain whether the swing is due to field coverage, shelter classification, additional capacity, or a combination.",
-      "flags": "joint_scope_review|pit_hic_coverage_unresolved",
-      "evidence": "https://wakenc507.org/wp-content/uploads/2024/05/Final20Unsheltered20Facility20Study_Consolidated_Revised.pdf#page=7 | https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=20 | https://wakehousingdata.org/annualreport | https://files.hudexchange.info/reports/published/CoC_Perf_CoC_NC-507-2024_NC_2024.pdf#page=3 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Wake CoC's FY2024 application reports fewer access-site surveys, incomplete coverage of known encampments, and no observational reporting or extrapolation in 2024. It also reports stable sheltered counting and identifies shelter expansion as a factor. HUD shows 364 additional year-round emergency beds and 390 additional year-round ES/TH/SH beds. The coverage changes prevent attribution of the 322-person reported unsheltered decline. Hold unsheltered and total analyses and preserve sheltered PIT and HIC.",
+      "flags": "confirmed_count_coverage_change|shelter_capacity_expansion",
+      "evidence": "https://wakenc507.org/wp-content/uploads/2024/10/FY2024-NC-507-Consolidated-Application-1.pdf#page=51 | https://cityofraleigh0drupal.blob.core.usgovcloudapi.net/drupal-prod/COR13/managers-update-2024-16.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2023_NC_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2024_NC_2024.pdf#page=1"
+    },
+    {
+      "area_id": "augmented-39580",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold unsheltered and total analyses. Wake CoC used a new known-locations field protocol with broader volunteer support and post-night service-site surveys and identifies 2025 as a new benchmark. These dates span the documented thin 2024 field coverage and a changed method in 2025. HUD reports 600 year-round emergency beds for 2025 and 958 when seasonal and overflow beds are included. The study's year-round ES/TH/SH inventory falls by 145 while the inventory across all columns rises by 173. Preserve HUD PIT and HIC and record the all-columns inventory for sensitivity.",
+      "flags": "confirmed_count_coverage_change|pit_unsheltered_method_change|bed_count_sensitivity",
+      "evidence": "https://wakenc507.org/wp-content/uploads/2024/10/FY2024-NC-507-Consolidated-Application-1.pdf#page=51 | https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=15 | https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=28 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2024_NC_2024.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2025_NC_2025.pdf#page=1"
     },
     {
       "area_id": "augmented-40060",

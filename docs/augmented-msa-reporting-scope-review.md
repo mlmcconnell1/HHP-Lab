@@ -72,9 +72,33 @@ Using Norman’s local figures for OK-504 and HUD’s figures for OK-502 changes
 
 The **2013–14** pair is already held. Norman dates its annual sheltered and unsheltered count to 2014, when the local unsheltered count fell from 155 to 22. The frozen augmented MSA uses OK-502 and OK-504 and covers 63.0% of the Census metro’s 2020 population. The roster audit places 66.7% of OK-503’s population inside the Census metro, below the 99% containment requirement for a balance-of-state CoC. [Norman consolidated plan](https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57), [Augmented MSA methods](augmented-msa-methods.md)
 
+## Raleigh–Cary follow-up
+
+The frozen Raleigh–Cary study area uses Wake County CoC (NC-507), which covers 80.0% of the Census metro’s 2020 population. The balance-of-state CoC covers Johnston and Franklin counties and has 5.5% of its population inside the metro, below the 99% containment threshold. [North Carolina CoC map](https://ourncmilitary.nc.gov/dmva-resource-guide/open#page=167), [Augmented MSA methods](augmented-msa-methods.md)
+
+| Year-pair | Decision |
+| --- | --- |
+| 2021–22 | The studywide 2021 mask makes this pair unavailable. The 2022 endpoint audit records the Access Hub callback method. [Interview with Wake CoC](https://www.axios.com/local/raleigh/2023/11/03/behind-the-drop-in-homelessness-numbers-in-raleigh-durham) |
+| 2022–23 | Held for unsheltered and total PIT. Wake included people who confirmed homelessness in callbacks to Access Hub callers in 2022 and dropped the method in 2023. The reported unsheltered count fell by 697, including 495 fewer people in families with children. The records give no basis for quantifying how much of the decline came from the method change. [Interview with Wake CoC](https://www.axios.com/local/raleigh/2023/11/03/behind-the-drop-in-homelessness-numbers-in-raleigh-durham), [2022 HUD PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NC-507-2022_NC_2022.pdf), [2023 HUD PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NC-507-2023_NC_2023.pdf) |
+| 2023–24 | Held for unsheltered and total PIT. Wake reports fewer access-site surveys, incomplete coverage of known encampments, and no observation-based reporting or extrapolation in 2024. It also reports no change to sheltered-count methods. Shelter capacity expanded, including the opening of the Bryant Center in November 2023. The records establish a 322-person reported unsheltered decline and an increase in beds. They do not establish how much of the decline came from people moving into shelters. [FY2024 Wake CoC application](https://wakenc507.org/wp-content/uploads/2024/10/FY2024-NC-507-Consolidated-Application-1.pdf#page=51), [City of Raleigh shelter update](https://cityofraleigh0drupal.blob.core.usgovcloudapi.net/drupal-prod/COR13/managers-update-2024-16.pdf) |
+| 2024–25 | Held for unsheltered and total PIT. Wake describes 2025 as a new benchmark, with more than 145 volunteers surveying known locations and follow-up surveys at service sites. The method change limits comparison with the incomplete 2024 field count. [2025 Wake CoC methods](https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=15), [2025 benchmark discussion](https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=28) |
+
+The ledger preserves the published HUD counts and inventories for sheltered-only work. The 2025 CoC board deck gives different sheltered and total counts in 2022, 2023, and 2025. The CoC’s FY2024 application agrees with HUD in 2022–24, and the final 2025 HUD PIT report gives 840 sheltered and 287 unsheltered people. [FY2024 Wake CoC application](https://wakenc507.org/wp-content/uploads/2024/10/FY2024-NC-507-Consolidated-Application-1.pdf#page=228), [2025 Wake CoC board deck](https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=20), [2025 HUD PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NC-507-2025_NC_2025.pdf)
+
+| NC-507 as reported by HUD | 2022 | 2023 | 2024 | 2025 |
+| --- | ---: | ---: | ---: | ---: |
+| Unsheltered PIT | 1,160 | 463 | 141 | 287 |
+| Sheltered PIT | 374 | 453 | 851 | 840 |
+| Emergency shelter beds, year-round | 331 | 375 | 739 | 600 |
+| Emergency shelter beds, all columns | 351 | 489 | 779 | 958 |
+| Emergency shelter, transitional housing, and Safe Haven beds, year-round | 539 | 470 | 860 | 715 |
+| Emergency shelter, transitional housing, and Safe Haven beds, all columns | 559 | 584 | 900 | 1,073 |
+
+The endpoint audit stores the all-columns shelter totals for sensitivity. The 2024–25 change was **−145 year-round beds** and **+173 beds across all columns**. The records do not quantify how much of that divergence reflects reclassification versus changes in capacity or providers. [2022 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2022_NC_2022.pdf#page=1), [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2023_NC_2023.pdf#page=1), [2024 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2024_NC_2024.pdf#page=1), [2025 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_NC-507-2025_NC_2025.pdf#page=1)
+
 ## Pairs for joint review
 
-The current eligibility ledgers contain 786 controlled same-year pairs and 596 one-year lag triplets. Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 14 pairs.
+The current eligibility ledgers contain 786 controlled same-year pairs and 596 one-year lag triplets. Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 12 pairs.
 
 | Augmented MSA | Year-pairs | Open question |
 | --- | --- | --- |
@@ -88,7 +112,6 @@ The current eligibility ledgers contain 786 controlled same-year pairs and 596 o
 | Milwaukee–Waukesha | 2022–23 | Did the field count’s reach change when the reported unsheltered count rose from 18 to 96? [Milwaukee County count release](https://county.milwaukee.gov/EN/County-Executive/News/Press-Releases/Milwaukee-Continuum-of-Cares-Point-in-Time-Count-Sees-Record-Low), [Wisconsin HMIS records](https://icalliances.org/wisconsin-data-and-reports) |
 | Minneapolis–St. Paul–Bloomington | 2011–12, 2012–13 | When did the annual PIT and HIC first report all five counties under MN-503? The 2012 bylaws document consolidation, and the 2013 application confirms the five-county service area. [SMAC application and bylaws](https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=91) |
 | Phoenix–Mesa–Chandler | 2023–24 | Did a shorter questionnaire, less paper use, and a higher interview share change who was counted, or change how already-counted people answered? [FY2024 CoC application](https://azmag.gov/Portals/0/Homelessness/NOFO/2024/CoC-NOFO-2024-Draft-Consolidated-Application.pdf?ver=RhMPBtJ3Lc53vtuPY4j4wQ%3D%3D#page=54) |
-| Raleigh–Cary | 2022–23, 2023–24 | What explains the swing in both series? The CoC’s unsheltered counts were 1,160, 463, and 141, with sheltered counts of 166, 214, and 851. Check field coverage, shelter classification, and facility openings across the three dates. [Wake County CoC series](https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=20), [Wake shelter study](https://wakenc507.org/wp-content/uploads/2024/05/Final20Unsheltered20Facility20Study_Consolidated_Revised.pdf#page=7) |
 
 ## Documented changes
 
