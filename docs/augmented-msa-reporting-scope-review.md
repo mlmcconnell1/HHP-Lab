@@ -57,9 +57,24 @@ Florida housing and homelessness reports identify Duval, Clay, and Nassau as the
 
 The 2012 flag appears in the endpoint audit and both adjacent pair ledgers. The augmented MSA’s published 2011 and 2013 unsheltered counts are 2,633 and 2,301. Their difference of −332 spans two years and can be used in a separate two-year analysis. Annual pairs and one-year lag triplets require consecutive observed counts.
 
+## Oklahoma City follow-up
+
+Hold **2010–11, 2011–12, and 2012–13** out of analyses that require unsheltered or total PIT counts. Norman’s retrospective identifies public-school McKinney–Vento records in the early HUD submissions. It gives lower local unsheltered values for 2010–12 and leaves the sheltered counts identical. The retrospective does not establish comparable early unsheltered coverage across the years. It still marks the 2013 row with the school-records footnote, even though both sources report 155 unsheltered people. The local values are recorded in the endpoint curation for sensitivity, and the published sheltered counts remain available for sheltered-only work. [Norman PIT series](https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1), [Norman consolidated plan](https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57), [HUD PIT workbook](https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb)
+
+| Year | OK-504 sheltered, both sources | OK-504 unsheltered, HUD | OK-504 unsheltered, Norman |
+| --- | ---: | ---: | ---: |
+| 2010 | 251 | 314 | 46 |
+| 2011 | 162 | 457 | 188 |
+| 2012 | 160 | 456 | 144 |
+| 2013 | 213 | 155 | 155 |
+
+Using Norman’s local figures for OK-504 and HUD’s figures for OK-502 changes the metro’s unsheltered deltas from **+233 to +232** in 2010–11, **+31 to −12** in 2011–12, and **−369 to −57** in 2012–13. The 2012 HUD report lists 269 unsheltered people in child-only households and zero unsheltered unaccompanied youth under 18 in the subpopulation table. The 312-person difference with Norman cannot be explained by subtracting the child-only count. Oklahoma City’s separate OK-502 retrospective also gives different total PIT counts from HUD in 2010 and 2011, at 1,081 and 1,221 locally versus 1,128 and 1,348 in HUD’s series. [2012 OK-504 PIT](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OK-504-2012_OK_2012.pdf), [Oklahoma City 2014 PIT retrospective](https://coalitiontoendpoverty.org/wp-content/uploads/2015/05/2014-OKC-POINT-IN-TIME-REPORT.pdf#page=7)
+
+The **2013–14** pair is already held. Norman dates its annual sheltered and unsheltered count to 2014, when the local unsheltered count fell from 155 to 22. The frozen augmented MSA uses OK-502 and OK-504 and covers 63.0% of the Census metro’s 2020 population. The roster audit places 66.7% of OK-503’s population inside the Census metro, below the 99% containment requirement for a balance-of-state CoC. [Norman consolidated plan](https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57), [Augmented MSA methods](augmented-msa-methods.md)
+
 ## Pairs for joint review
 
-The current eligibility ledgers contain 786 controlled same-year pairs and 596 one-year lag triplets. Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 17 pairs.
+The current eligibility ledgers contain 786 controlled same-year pairs and 596 one-year lag triplets. Bead `coclab-augmented-msa-scope-review-fa6tx` tracks these 14 pairs.
 
 | Augmented MSA | Year-pairs | Open question |
 | --- | --- | --- |
@@ -72,7 +87,6 @@ The current eligibility ledgers contain 786 controlled same-year pairs and 596 o
 | Memphis | 2023–24 | How many of Memphis Union Mission’s 422 listed 2023 year-round beds were in operation on the January 2024 count night? The provider is absent from the 2024 inventory. [2023 HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2023_TN_2023.pdf), [2024 HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_TN-501-2024_TN_2024.pdf) |
 | Milwaukee–Waukesha | 2022–23 | Did the field count’s reach change when the reported unsheltered count rose from 18 to 96? [Milwaukee County count release](https://county.milwaukee.gov/EN/County-Executive/News/Press-Releases/Milwaukee-Continuum-of-Cares-Point-in-Time-Count-Sees-Record-Low), [Wisconsin HMIS records](https://icalliances.org/wisconsin-data-and-reports) |
 | Minneapolis–St. Paul–Bloomington | 2011–12, 2012–13 | When did the annual PIT and HIC first report all five counties under MN-503? The 2012 bylaws document consolidation, and the 2013 application confirms the five-county service area. [SMAC application and bylaws](https://www.co.dakota.mn.us/HealthFamily/PublicAssistance/Housing/Documents/HUDApplicationForReview.pdf#page=91) |
-| Oklahoma City | 2010–11, 2011–12, 2012–13 | Could the Norman/Cleveland County local PIT-only series be used as a correction, and did it use comparable field coverage in each year? Its early federal totals include school records. [Norman’s local-to-federal comparison](https://www.normanok.gov/file/21350/download?token=suY8MLhE#page=10) |
 | Phoenix–Mesa–Chandler | 2023–24 | Did a shorter questionnaire, less paper use, and a higher interview share change who was counted, or change how already-counted people answered? [FY2024 CoC application](https://azmag.gov/Portals/0/Homelessness/NOFO/2024/CoC-NOFO-2024-Draft-Consolidated-Application.pdf?ver=RhMPBtJ3Lc53vtuPY4j4wQ%3D%3D#page=54) |
 | Raleigh–Cary | 2022–23, 2023–24 | What explains the swing in both series? The CoC’s unsheltered counts were 1,160, 463, and 141, with sheltered counts of 166, 214, and 851. Check field coverage, shelter classification, and facility openings across the three dates. [Wake County CoC series](https://wakenc507.org/wp-content/uploads/2025/07/CoC-Board-_PPT-_2025-05-01-MTG.pdf#page=20), [Wake shelter study](https://wakenc507.org/wp-content/uploads/2024/05/Final20Unsheltered20Facility20Study_Consolidated_Revised.pdf#page=7) |
 

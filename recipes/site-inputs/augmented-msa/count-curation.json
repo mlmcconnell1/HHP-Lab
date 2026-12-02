@@ -61,6 +61,50 @@
       "hic_sensitivity_shelter_beds": 3132,
       "sensitivity_note": "MN-500 only. Count all HIC shelter columns for sensitivity: 2,373 year-round ES/TH/SH, 90 seasonal, and 669 overflow/voucher beds.",
       "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MN-500-2025_MN_2025.pdf#page=1"
+    },
+    {
+      "coc_id": "OK-504",
+      "year": 2010,
+      "flag": "ok504_early_pit_school_records",
+      "local_pit_sheltered": 251,
+      "local_pit_unsheltered": 46,
+      "local_pit_total": 297,
+      "local_pit_scope_note": "Norman retrospective, OK-504 only. Use for sensitivity because the early local enumeration method could not be verified. The published HUD count is 314 unsheltered and 565 total.",
+      "sensitivity_note": "",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1"
+    },
+    {
+      "coc_id": "OK-504",
+      "year": 2011,
+      "flag": "ok504_early_pit_school_records",
+      "local_pit_sheltered": 162,
+      "local_pit_unsheltered": 188,
+      "local_pit_total": 350,
+      "local_pit_scope_note": "Norman retrospective, OK-504 only. Use for sensitivity because the early local enumeration method could not be verified. The published HUD count is 457 unsheltered and 619 total.",
+      "sensitivity_note": "",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1"
+    },
+    {
+      "coc_id": "OK-504",
+      "year": 2012,
+      "flag": "ok504_early_pit_school_records",
+      "local_pit_sheltered": 160,
+      "local_pit_unsheltered": 144,
+      "local_pit_total": 304,
+      "local_pit_scope_note": "Norman retrospective, OK-504 only. Use for sensitivity because the early local enumeration method could not be verified. The published HUD count is 456 unsheltered and 616 total.",
+      "sensitivity_note": "",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OK-504-2012_OK_2012.pdf"
+    },
+    {
+      "coc_id": "OK-504",
+      "year": 2013,
+      "flag": "ok504_early_pit_scope_unverified",
+      "local_pit_sheltered": 213,
+      "local_pit_unsheltered": 155,
+      "local_pit_total": 368,
+      "local_pit_scope_note": "Norman retrospective, OK-504 only. The local and HUD counts agree, and the local table still marks the row with the school-records footnote. The composition of the unsheltered count remains unverified.",
+      "sensitivity_note": "",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1"
     }
   ],
   "pairs": [
@@ -1893,9 +1937,9 @@
       "last_year": 2011,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Norman's retrospective confirms that the very early federal unsheltered counts include public-school McKinney-Vento records and differ from local PIT. The presentation gives a local PIT-only alternative, but the scale and rules for school additions by year are unverified and local notes identify 2014 as the start of the modern annual two-component count.",
-      "flags": "joint_scope_review|pre_standard_pit_scope",
-      "evidence": "https://www.normanok.gov/file/21350/download?token=suY8MLhE#page=10 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://www.okc.gov/Government/Administration/Key-to-Home-Partnership/About-Us/Reports/Point-In-Time | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Hold unsheltered and total PIT comparisons. The OK-504 local alternative gives a similar metro change to HUD (+232 versus +233), but Norman's retrospective does not establish that the local unsheltered counts had comparable outreach coverage and reporting rules across both endpoints. The separate OK-502 local retrospective also differs from federal totals. Use the OK-504 local series for sensitivity. Preserve the sheltered counts for sheltered-only work.",
+      "flags": "pre_standard_pit_scope|ok502_local_hud_pit_discrepancy",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://coalitiontoendpoverty.org/wp-content/uploads/2015/05/2014-OKC-POINT-IN-TIME-REPORT.pdf#page=7 | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-36420",
@@ -1903,9 +1947,9 @@
       "last_year": 2012,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Norman's retrospective confirms that the very early federal unsheltered counts include public-school McKinney-Vento records and differ from local PIT. The presentation gives a local PIT-only alternative, but the scale and rules for school additions by year are unverified and local notes identify 2014 as the start of the modern annual two-component count.",
-      "flags": "joint_scope_review|pre_standard_pit_scope",
-      "evidence": "https://www.normanok.gov/file/21350/download?token=suY8MLhE#page=10 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://www.okc.gov/Government/Administration/Key-to-Home-Partnership/About-Us/Reports/Point-In-Time | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Hold unsheltered and total PIT comparisons. Replacing OK-504 with Norman's retrospective changes the metro unsheltered delta from +31 to -12. The 2012 HUD count includes 269 unsheltered people in child-only households and reports zero unsheltered unaccompanied youth under 18 in its subpopulation table. The early local count's coverage is also unverified. Preserve the local values for sensitivity and the sheltered counts for sheltered-only work.",
+      "flags": "pre_standard_pit_scope",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OK-504-2012_OK_2012.pdf"
     },
     {
       "area_id": "augmented-36420",
@@ -1913,9 +1957,9 @@
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Norman's retrospective confirms that the very early federal unsheltered counts include public-school McKinney-Vento records and differ from local PIT. The presentation gives a local PIT-only alternative, but the scale and rules for school additions by year are unverified and local notes identify 2014 as the start of the modern annual two-component count.",
-      "flags": "joint_scope_review|pre_standard_pit_scope",
-      "evidence": "https://www.normanok.gov/file/21350/download?token=suY8MLhE#page=10 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://www.okc.gov/Government/Administration/Key-to-Home-Partnership/About-Us/Reports/Point-In-Time | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Hold unsheltered and total PIT comparisons. OK-504's 2012 records differ by 312 unsheltered people. Its 2013 HUD and local counts both list 155, but Norman attaches the school-records footnote to 2013 as well. The local substitution changes the metro delta from -369 to -57 and its endpoints remain difficult to compare. Preserve the sheltered counts for sheltered-only work.",
+      "flags": "pre_standard_pit_scope",
+      "evidence": "https://www.normanok.gov/sites/default/files/documents/2024-05/2024_pit_count_summary.pdf#page=1 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb"
     },
     {
       "area_id": "augmented-36420",
@@ -1923,7 +1967,7 @@
       "last_year": 2014,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The OK-504 consolidated plan dates the start of annual sheltered and unsheltered PIT counting to 2014. Norman confirms that 2013's federal row included school data and the 2014 count used the standard survey series. The scope break coincides with an unsheltered drop from 155 to 22.",
+      "reason": "Norman dates the start of annual sheltered and unsheltered PIT counting to 2014. Its 2013 row carries the school-records footnote even though local and HUD counts agree. The comparability break coincides with OK-504's unsheltered count dropping from 155 to 22.",
       "flags": "confirmed_count_coverage_change",
       "evidence": "https://www.normanok.gov/file/21350/download?token=suY8MLhE#page=10 | https://www.normanok.gov/sites/default/files/documents/2020-06/2020-2024%20Consolidated%20Plan%20Final.pdf#page=57 | https://www.huduser.gov/portal/datasets/ahar.html"
     },
