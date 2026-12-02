@@ -28,6 +28,14 @@
       "evidence": "https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area-g5asr | https://www.huduser.gov/portal/sites/default/files/xls/2007-2025-PIT-Counts-by-CoC.xlsb"
     },
     {
+      "coc_id": "FL-512",
+      "year": 2012,
+      "flag": "fl512_unsheltered_likely_carried_forward",
+      "local_pit_scope_note": "The 2012 HUD report repeats the 2011 unsheltered count of 1,201 and its subgroup counts while sheltered counts change from 190 to 184. HUD allowed use of prior-year unsheltered counts in 2012. Preserve the published counts and flag the likely carryforward even though the HUD workbook labels the row as a full count. The pair decisions withhold unsheltered and total PIT from analyses that require observed endpoints.",
+      "sensitivity_note": "",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2011_FL_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2012_FL_2012.pdf | https://www.huduser.gov/portal/sites/default/files/pdf/2012-AHAR-Part-2.pdf#page=37"
+    },
+    {
       "coc_id": "MN-500",
       "year": 2023,
       "flag": "",
@@ -1201,11 +1209,11 @@
       "area_id": "augmented-27260",
       "first_year": 2010,
       "last_year": 2011,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "The early FL-510 and FL-512 HUD rows are present. The oldest state tables show inconsistent county participation, and the pre-2017 St. Johns method is identified only retrospectively. In particular, the FL-512 unsheltered count is exactly 1,201 in 2011 and 2012. The actual year-specific field counts and catchment remain unresolved.",
-      "flags": "joint_scope_review|early_pit_method_unresolved",
-      "evidence": "https://anyflip.com/mqay/lniq/basic | https://www.flhousing.org/wp-content/uploads/2018/05/Homelessness-Report-2017.pdf#page=38 | https://stjohnsclerk.com/minrec/agendas/2021/072021cd/07-20-21CON38.pdf#page=60 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Contemporary regional sources support Duval, Clay and Nassau as the core FL-510 count area. The Florida county sums for those three counties exceed FL-510's HUD totals by 737 in 2010 and 1,537 in 2011. The state separately lists 12 and two people in Baker County, and its inclusion in the HUD totals is unverified. The dated FL-512 PIT reports give distinct unsheltered counts of 1,051 and 1,201. Use the published HUD metro totals with these caveats. The metro loses 484 year-round beds, driven by FL-510's 543-bed decrease in transitional housing. The HIC shows changes across several provider lines, and the share attributable to closures versus changes in reporting is unverified.",
+      "flags": "state_hud_count_discrepancy|fl510_baker_reporting_unverified|bed_count_sensitivity",
+      "evidence": "https://floridahousing.org/docs/default-source/press/newsroom/publications/rental-housing/rentalhousing2010/homeless-2010.pdf#page=9 | https://www.shimberg.ufl.edu/publications/Homeless_RMS.pdf#page=10 | https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2010_FL_2010.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2011_FL_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-510-2010_FL_2010.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_FL-510-2011_FL_2011.pdf"
     },
     {
       "area_id": "augmented-27260",
@@ -1213,9 +1221,8 @@
       "last_year": 2012,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The early FL-510 and FL-512 HUD rows are present. The oldest state tables show inconsistent county participation, and the pre-2017 St. Johns method is identified only retrospectively. In particular, the FL-512 unsheltered count is exactly 1,201 in 2011 and 2012. The actual year-specific field counts and catchment remain unresolved.",
-      "flags": "joint_scope_review|early_pit_method_unresolved",
-      "evidence": "https://anyflip.com/mqay/lniq/basic | https://www.flhousing.org/wp-content/uploads/2018/05/Homelessness-Report-2017.pdf#page=38 | https://stjohnsclerk.com/minrec/agendas/2021/072021cd/07-20-21CON38.pdf#page=60 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Hold unsheltered and total PIT comparisons. FL-512's 2012 unsheltered report likely carries forward the 2011 count of 1,201 and its subgroup counts. The sheltered PIT counts and HIC are retained for sheltered-only work.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2011_FL_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2012_FL_2012.pdf | https://www.huduser.gov/portal/sites/default/files/pdf/2012-AHAR-Part-2.pdf#page=37"
     },
     {
       "area_id": "augmented-27260",
@@ -1223,9 +1230,27 @@
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "The early FL-510 and FL-512 HUD rows are present. The oldest state tables show inconsistent county participation, and the pre-2017 St. Johns method is identified only retrospectively. In particular, the FL-512 unsheltered count is exactly 1,201 in 2011 and 2012. The actual year-specific field counts and catchment remain unresolved.",
-      "flags": "joint_scope_review|early_pit_method_unresolved",
-      "evidence": "https://anyflip.com/mqay/lniq/basic | https://www.flhousing.org/wp-content/uploads/2018/05/Homelessness-Report-2017.pdf#page=38 | https://stjohnsclerk.com/minrec/agendas/2021/072021cd/07-20-21CON38.pdf#page=60 | https://www.huduser.gov/portal/datasets/ahar.html"
+      "reason": "Hold unsheltered and total PIT comparisons because FL-512's 2012 unsheltered report likely carries forward 2011. Florida county figures for Duval, Clay and Nassau sum to the FL-510 HUD total in 2012 and differ by one in 2013. The sheltered PIT counts and HIC are retained for sheltered-only work.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2011_FL_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2012_FL_2012.pdf | https://www.pascohomelesscoalition.org/wp-content/uploads/2012/01/Council-on-Homelessness-2015-Report.pdf#page=30"
+    },
+    {
+      "area_id": "augmented-27260",
+      "first_year": 2013,
+      "last_year": 2014,
+      "disposition": "held",
+      "pit_disposition": "unavailable",
+      "reason": "HUD identifies FL-512's 2014 submission as sheltered-only and carries forward the 2013 unsheltered value of 1,204. FL-510 also reports a sharp unsheltered drop from 1,097 to 293. This pair lacks a new unsheltered count for the full metro.",
+      "flags": "fl510_unsheltered_count_drop",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2014_FL_2014.pdf"
+    },
+    {
+      "area_id": "augmented-27260",
+      "first_year": 2014,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "unavailable",
+      "reason": "FL-512's 2014 sheltered-only submission uses the 2013 unsheltered count. The 2015 full count does not supply a new 2014 endpoint.",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-512-2014_FL_2014.pdf"
     },
     {
       "area_id": "augmented-27260",
