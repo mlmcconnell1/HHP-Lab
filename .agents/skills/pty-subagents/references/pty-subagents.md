@@ -73,9 +73,20 @@ the agent through the pipeline described below rather than polling raw PTY outpu
 
 ## 2. The components
 
-The packaged helpers in `../scripts/` are the source of truth. Install `pyte`
-in the Python environment used by `render.py` (`python3 -m venv venv &&
-venv/bin/pip install pyte`). The shell helpers require Bash, Perl, util-linux
+The packaged helpers in `../scripts/` are the source of truth. `render.py`
+needs `pyte`. Install it once in a per-user virtual environment outside any
+repository, so it never lands in the supervised project's working tree or
+dependencies:
+
+```sh
+python3 -m venv ~/.local/share/pty-subagents/venv
+~/.local/share/pty-subagents/venv/bin/pip install pyte
+```
+
+Always run `render.py` with that environment's interpreter, for example
+`~/.local/share/pty-subagents/venv/bin/python scripts/render.py raw.log`.
+Invoking `scripts/render.py` directly uses the first `python3` on `PATH`, which
+usually lacks `pyte`. The shell helpers require Bash, Perl, util-linux
 `script`, `tail`, `tee`, `mkfifo`, `stty`, `find`, `sleep`, `date`, and `wc`;
 `codex` (or an explicitly
 configured agent command) is required only by `launch-agent.sh`. Missing
@@ -96,7 +107,7 @@ The reusable interfaces are:
   output, not an unbounded line wait. `PTYCRUNCH_WINDOW` controls deduplication.
 - `scripts/render.py RAW_LOG [COLS] [ROWS]`: replay the raw bytes through
   `pyte` and print the final screen. This is the reliable full-screen TUI
-  reader.
+  reader. Run it with the `pyte` environment's interpreter (see above).
 - `scripts/launch-agent.sh [--scratch DIR] [--agent BIN] NAME WORKDIR
   PROMPTFILE|resume:SESSION_ID`: launch one agent and create fresh per-worker
   files. Prompt-file content is passed as the initial agent argument; a
@@ -146,8 +157,11 @@ Codex-native delegation interface is required.
 
 `launch-agent.sh --agent` accepts an executable path (or command name on
 `PATH`), not a command string with arguments. Put the exact model and effort in
-an executable wrapper. The quoted `"$@"` forwards either the initial prompt or
-the `resume SESSION_ID` arguments unchanged:
+an executable wrapper. Keep it in a per-user directory on `PATH`, such as
+`~/.local/bin/codex-luna-high`, rather than in a repository or this skill
+directory, so it is not committed or overwritten when agentenv syncs the skill.
+The quoted `"$@"` forwards either the initial prompt or the
+`resume SESSION_ID` arguments unchanged:
 
 ```sh
 #!/bin/sh
@@ -155,8 +169,8 @@ exec codex --model gpt-6-luna -c 'model_reasoning_effort="high"' "$@"
 ```
 
 ```sh
-chmod +x /path/to/codex-luna-high
-scripts/launch-agent.sh --agent /path/to/codex-luna-high \
+chmod +x ~/.local/bin/codex-luna-high
+scripts/launch-agent.sh --agent codex-luna-high \
   luna-worker /path/to/repo /path/to/prompt.txt
 ```
 
@@ -165,7 +179,7 @@ fresh worker name so the helper creates a new log bundle. Keep the same wrapper
 so model and effort are set again on resume:
 
 ```sh
-scripts/launch-agent.sh --agent /path/to/codex-luna-high \
+scripts/launch-agent.sh --agent codex-luna-high \
   luna-worker-resume /path/to/repo resume:SESSION_ID
 ```
 

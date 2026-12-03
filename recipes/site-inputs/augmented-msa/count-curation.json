@@ -17,7 +17,9 @@
       "local_pit_sheltered": 7058,
       "local_pit_unsheltered": 2919,
       "local_pit_scope_note": "MDHI's local January 22 report excludes temporary shelters for newcomers. Preserve the HUD federal baseline (11,362 sheltered, 2,919 unsheltered, 14,281 total); the local variant has the same unsheltered count and is sensitivity context only.",
-      "evidence": "https://static1.squarespace.com/static/5fea50c73853910bc4679c13/t/66bcd9e3ecdd182325347fd4/1723652579781/Metro%2BDenver%2BPIT%2BReports%2B2024.pdf#page=1 | https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area"
+      "hic_sensitivity_shelter_beds": 7654,
+      "sensitivity_note": "Matched year-round ES+TH+SH sensitivity only: exclude the 450-bed Denver Rescue Mission DRM_Overflow Shelter_ES row and the 375-bed HOST Family NCS Cold Weather Activation row from the published 2024 year-round total of 8,479. In 2025, HUD lists these same named projects in Overflow/Voucher with 450 and 1,334 beds, respectively; this sensitivity does not assume the 2024 family-shelter capacity carried forward unchanged. Compare the 7,654 sensitivity endpoint with the published 2025 year-round total of 7,493 (change −161). This does not presume what happened to the 2024 HOST Family NCS Tamarac Short-term row, absent from the 2025 HIC. Retain published 2024 and 2025 values for the primary series.",
+      "evidence": "https://static1.squarespace.com/static/5fea50c73853910bc4679c13/t/66bcd9e3ecdd182325347fd4/1723652579781/Metro%2BDenver%2BPIT%2BReports%2B2024.pdf#page=1 | https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=3 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2025_CO_2025.pdf#page=3"
     },
     {
       "coc_id": "CO-503",
@@ -174,6 +176,70 @@
       "hic_sensitivity_shelter_beds": 1195,
       "sensitivity_note": "All HUD shelter inventory columns total 1,195: 967 year-round and 228 seasonal. Two motel-voucher rows total 52 seasonal beds and have no year-round beds. Year-round beds excluding the listed motel-voucher rows remain 967.",
       "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=2"
+    },
+    {
+      "coc_id": "MA-504",
+      "year": 2013,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 2245,
+      "sensitivity_note": "MA-504 only. All HIC shelter columns for sensitivity: 1,168 year-round ES/TH/SH, zero seasonal, and 1,077 overflow/voucher beds. HUD's 2013 CoC HIC report lists HAP HomeBase (2,944 beds) as transitional housing; the curated year-round value excludes it as rapid rehousing (4,112 - 2,944 = 1,168).",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2013-HIC-Counts-by-State.csv | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2012_MA_2013.pdf"
+    },
+    {
+      "coc_id": "MA-504",
+      "year": 2014,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 2728,
+      "sensitivity_note": "MA-504 only. All HIC shelter columns for sensitivity: 1,418 year-round ES/TH/SH, zero seasonal, and 1,310 overflow/voucher beds.",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2014-HIC-Counts-by-State.csv"
+    },
+    {
+      "coc_id": "MA-504",
+      "year": 2015,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 3098,
+      "sensitivity_note": "MA-504 only. All HIC shelter columns for sensitivity: 2,143 year-round ES/TH/SH, zero seasonal, and 955 overflow/voucher beds.",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2015-HIC-Counts-by-State.csv"
+    },
+    {
+      "coc_id": "MA-504",
+      "year": 2023,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 3057,
+      "sensitivity_note": "MA-504 only. All HIC shelter columns for sensitivity: 2,666 year-round ES/TH/SH, 32 seasonal, and 359 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2023_MA_2023.pdf"
+    },
+    {
+      "coc_id": "MA-504",
+      "year": 2024,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 3436,
+      "sensitivity_note": "MA-504 only. All HIC shelter columns for sensitivity: 3,436 year-round ES/TH/SH, zero seasonal, and zero overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2024_MA_2024.pdf"
+    },
+    {
+      "coc_id": "MA-504",
+      "year": 2025,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 2964,
+      "sensitivity_note": "MA-504 only. All HIC shelter columns for sensitivity: 2,376 year-round ES/TH/SH, 67 seasonal, and 521 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2025_MA_2025.pdf"
+    },
+    {
+      "coc_id": "MA-506",
+      "year": 2024,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 1900,
+      "sensitivity_note": "MA-506 only. All HIC shelter columns for sensitivity: 1,899 year-round ES/TH/SH, zero seasonal, and one overflow/voucher bed.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2024_MA_2024.pdf"
+    },
+    {
+      "coc_id": "MA-506",
+      "year": 2025,
+      "flag": "",
+      "hic_sensitivity_shelter_beds": 2876,
+      "sensitivity_note": "MA-506 only. All HIC shelter columns for sensitivity: 1,899 year-round ES/TH/SH, 85 seasonal, and 892 overflow/voucher beds.",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_State_MA_2025.pdf"
     }
   ],
   "pairs": [
@@ -183,9 +249,9 @@
       "last_year": 2023,
       "disposition": "accepted",
       "pit_disposition": "accepted",
-      "reason": "MDHI's local PIT materials describe its seven-county Metro Denver region. The annual geometry screen shows no material boundary break for this pair. Carry MDHI's warning that PIT estimates have multiple sources of variation and are not recommended for year-over-year trending.",
-      "flags": "local_pit_trend_caution",
-      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+      "reason": "MDHI's local PIT materials describe its seven-county Metro Denver region. The annual geometry screen shows no material boundary break for this pair. Carry MDHI's warning that PIT estimates have multiple sources of variation and are not recommended for year-over-year trending. HIC review (2026-12-02): unsheltered PIT 2,078 to 2,763 and year-round ES+TH+SH beds 6,125 to 6,204. HUD lists the 2023 Migrant Response Shelter's 989 beds and a 292-bed overflow shelter in Overflow/Voucher, outside the year-round measure. MDHI gives no newcomer-specific unsheltered breakdown; that alone does not change the unsheltered PIT definition.",
+      "flags": "local_pit_trend_caution|newcomer_unsheltered_status_unreported",
+      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=2 | https://www.mdhi.org/blog/tag/PIT"
     },
     {
       "area_id": "augmented-19740",
@@ -193,9 +259,9 @@
       "last_year": 2024,
       "disposition": "accepted",
       "pit_disposition": "accepted",
-      "reason": "MDHI's 2024 and 2025 reports name the same seven-county Metro Denver region. The annual geometry screen shows no material boundary break for this pair. Carry MDHI's warning that PIT estimates have multiple sources of variation and are not recommended for year-over-year trending.",
-      "flags": "local_pit_trend_caution",
-      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+      "reason": "MDHI's 2024 and 2025 reports name the same seven-county Metro Denver region. The annual geometry screen shows no material boundary break for this pair. Carry MDHI's warning that PIT estimates have multiple sources of variation and are not recommended for year-over-year trending. HIC review (2026-12-02): year-round ES+TH+SH beds 6,204 to 8,479. The 4,843-bed 2024 HOST_Migrant Response_ES and the 989-bed 2023 Migrant Response Shelter are both in Overflow/Voucher and do not enter the year-round measure. The year-round increase includes 440 HOST Encampment Response non-congregate hotel beds (Stay Inn 54, Comfort Inn 144, Radisson 242), which Denver's 2024 shelter audit distinguishes from migrant shelters, and HOST Family NCS rows rising from 271 to 919 beds. MDHI's local 2024 unsheltered count equals HUD's 2,919.",
+      "flags": "local_pit_trend_caution|newcomer_unsheltered_status_unreported",
+      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=2 | https://www.mdhi.org/blog/tag/PIT | https://denvergov.org/files/assets/public/v/2/auditor/documents/audit-services/audit-reports/2024/city-shelters-november-2024-final.pdf#page=47"
     },
     {
       "area_id": "augmented-19740",
@@ -203,9 +269,9 @@
       "last_year": 2025,
       "disposition": "accepted",
       "pit_disposition": "accepted",
-      "reason": "MDHI's current PIT materials document the same seven-county Metro Denver region and identify county-level partner leads. The adjacent archived CoC geometry comparison is below the material review threshold (maximum observed adjacent symmetric difference 0.79%). Keep PIT year-over-year caution as a flag because MDHI says PIT is a snapshot with multiple sources of variation and does not recommend year-over-year trending.",
-      "flags": "local_pit_trend_caution",
-      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area-g5asr | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv"
+      "reason": "MDHI's current PIT materials document the same seven-county Metro Denver region and identify county-level partner leads. The adjacent archived CoC geometry comparison is below the material review threshold (maximum observed adjacent symmetric difference 0.79%). Keep PIT year-over-year caution as a flag because MDHI says PIT is a snapshot with multiple sources of variation and does not recommend year-over-year trending. HIC review (2026-12-02): year-round ES+TH+SH beds 8,479 to 7,493. Two named rows change HIC column between endpoints: Denver Rescue Mission DRM_Overflow Shelter_ES (450 year-round in 2024, 450 Overflow/Voucher in 2025) and HOST Family NCS Cold Weather Activation (375 year-round in 2024, 1,334 Overflow/Voucher in 2025). The CO-503 2024 endpoint stores a matched-category sensitivity of 7,654 beds (change -161); the published endpoints remain primary.",
+      "flags": "local_pit_trend_caution|newcomer_unsheltered_status_unreported|hic_drm_overflow_reclassification|hic_family_cold_weather_reclassification|bed_count_sensitivity",
+      "evidence": "https://www.mdhi.org/pit | https://www.mdhi.org/s/MDHI-State-of-Homelessness-Report-2023.pdf#page=8 | https://www.mdhi.org/blog/annual-point-in-time-count-shows-an-increase-of-people-experiencing-homelessness-in-denver-metro-area-g5asr | historical-site-selection/full-period-boundary-curation-20261027/corrected/annual-comparisons.csv | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=2 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2025_CO_2025.pdf#page=1 | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2025_CO_2025.pdf#page=3 | https://www.mdhi.org/blog/tag/PIT"
     },
     {
       "area_id": "augmented-15380",
@@ -2959,6 +3025,66 @@
       "reason": "The Metropolitan Washington comparison and Fredericksburg PIT/HIC report identify the required reporting geographies. Loudoun’s VA-602 application says it moved field canvassing two hours earlier and added people with lived experience in 2024, finding otherwise missed areas and vehicle dwellers. It explicitly describes the count as more comprehensive. The federal unsheltered count rose from 56 to 129.",
       "flags": "confirmed_count_coverage_change",
       "evidence": "https://www.mwcog.org/newsroom/2024/05/15/annual-count-reveals-rise-in-homelessness-across-metropolitan-washington--homelessness-housing-pit-point-in-time-shelter/ | https://www.mwcog.org/file.aspx?A=%2Fx82wfFuoph1RT4t2HSMIwrTQ4lw0uOkZloRAPZn9I4%3D&D=p9XRwHiyTRy9VxrxbF5uuUCO97LdmFcyQds10wicNHc%3D#page=17 | https://www.fredericksburgcoc.org/wp-content/uploads/2024/05/2024-PIT-Count-Report-DRAFT.pdf#page=6 | https://www.loudoun.gov/DocumentCenter/View/205732/DRAFT-Approved-HUD-CoC-Submission-FY24#page=48 | https://www.huduser.gov/portal/datasets/ahar.html"
+    },
+    {
+      "area_id": "augmented-44140",
+      "first_year": 2023,
+      "last_year": 2024,
+      "disposition": "held",
+      "pit_disposition": "accepted",
+      "reason": "Hold from the year-round bed analysis because the HIC shows a classification break in the exposure. In 2023, the CoC reported 270 EA hotel-placement beds in overflow/voucher; in 2024 it reported 695 year-round beds across West Springfield Clarion, Holyoke Homewood Suites, and Chicopee Quality Inn. The statewide EA report later records 285 families in Springfield and 66 in West Springfield as of 2024-11-27, supporting local EA activity but not facility-level PIT-night occupancy. The all-columns totals are retained as endpoint sensitivity values. This review makes no change to the unsheltered PIT disposition; sheltered PIT is not the study outcome.",
+      "flags": "bed_count_sensitivity|overflow_bed_classification_change",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2023_MA_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2024_MA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-504-2023_MA_2023.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-504-2024_MA_2024.pdf | https://malegislature.gov/Reports/19773/%288%29%20EA%20Reporting_12.2.24.pdf"
+    },
+    {
+      "area_id": "augmented-44140",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "accepted",
+      "reason": "Hold from the year-round bed analysis because the HIC shows a classification break in the exposure across the three endpoints. The 2024 HIC reports EA hotel beds as year-round inventory, while the 2025 HIC reports 237 West Springfield Clarion beds as overflow; year-round beds fall by 1,060 while the all-columns total falls by 472. The state report dated 2025-04-07 describes 44 active EA hotels as of 2025-04-02 and records Springfield and West Springfield placements, corroborating hotel-system activity but not PIT-night facility occupancy. The all-columns totals are retained as endpoint sensitivity values. This review makes no change to the unsheltered PIT disposition; sheltered PIT is not the study outcome.",
+      "flags": "bed_count_sensitivity|overflow_bed_classification_change",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2024_MA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2025_MA_2025.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-504-2024_MA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-504-2025_MA_2025.pdf | https://malegislature.gov/Reports/20860/EA%20Bi-weekly%20Report_4.7.25.pdf"
+    },
+    {
+      "area_id": "augmented-49340",
+      "first_year": 2023,
+      "last_year": 2024,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Accept with flags. Year-round ES+TH+SH beds increased from 1,651 to 1,899 (+248), and unsheltered PIT changed from 137 to 142. HUD’s 2023 and 2024 HIC project rows identify EA family-shelter projects operated by Catholic Charities, Central Massachusetts Housing Alliance, Friendly House, and SMOC, including hotel and scattered-site facilities; the 2024 CoC application says shelter staff reported sheltered PIT totals using SharePoint and compared them with HMIS. These dated records document EA facilities and the published inventory but do not allocate PIT observations to EA providers. Keep published year-round inventory; sheltered PIT is not the model outcome.",
+      "flags": "ea_family_shelter|count_night_facility_occupancy_unverified",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2023_MA_2023.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2024_MA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-506-2023_MA_2023.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-506-2024_MA_2024.pdf | https://static1.squarespace.com/static/5db9ec634801ce2109d10448/t/671bdcdbb64995276d10db10/1729879260150/FY2024%2BCoC-Approved%2BConsolidated%2BApplication.pdf"
+    },
+    {
+      "area_id": "augmented-49340",
+      "first_year": 2024,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Accept with flags. HUD’s 2024 and 2025 HIC summaries both report exactly 1,899 year-round ES+TH+SH beds. The 2024 HIC also reports 1 overflow/voucher bed; the 2025 Massachusetts HIC report records 85 seasonal and 892 overflow/voucher beds, so all-columns inventory rises from 1,900 to 2,876 (+976) while unsheltered PIT rises from 221 to 300 (+79). Sheltered PIT rises from 1,785 to 2,643, but it is not the model outcome. The added overflow and seasonal inventory in 2025 is new reported capacity, not a documented movement of beds between HIC columns, so do not flag a category shift. Keep the verified 1,899 year-round endpoint and record the all-columns totals for sensitivity.",
+      "flags": "bed_count_sensitivity|ea_non_year_round_inventory",
+      "evidence": "https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2024_MA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_State_MA_2025.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-506-2024_MA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_MA-506-2025_MA_2025.pdf | https://malegislature.gov/Reports/20860/EA%20Bi-weekly%20Report_4.7.25.pdf | https://malegislature.gov/Reports/25400/EA%20Bi-weekly%20report_9.8.25.pdf"
+    },
+    {
+      "area_id": "augmented-44140",
+      "first_year": 2013,
+      "last_year": 2014,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Accept with flags. HUD’s HIC reports 1,168 year-round ES+TH+SH beds in 2013 and 1,418 in 2014; the all-columns totals are 2,245 and 2,728, respectively, with the difference in each year reported as overflow/voucher beds and no seasonal beds. The dated HIC rows do not show a movement between year-round and seasonal/overflow columns or a change in CoC scope. Sheltered PIT exceeds year-round beds in both endpoints (2,072 versus 1,168 in 2013; 2,655 versus 1,418 in 2014), so flag the occupancy diagnostic; this is not a reason to withhold the study’s unsheltered PIT outcome. Preserve all-columns totals as sensitivity values. HUD's 2013 CoC HIC report shows 4,112 year-round beds because it lists HAP HomeBase (2,944 beds) under transitional housing; the curated 1,168 excludes it as rapid rehousing, consistent with 2014, when HomeBase is reported outside ES/TH/SH.",
+      "flags": "sheltered_pit_exceeds_year_round_beds|bed_count_sensitivity",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb | https://www.huduser.gov/portal/sites/default/files/xls/2013-HIC-Counts-by-State.csv | https://www.huduser.gov/portal/sites/default/files/xls/2014-HIC-Counts-by-State.csv | recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2012_MA_2013.pdf"
+    },
+    {
+      "area_id": "augmented-44140",
+      "first_year": 2014,
+      "last_year": 2015,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Accept with flags. The HIC reports 1,418 year-round ES+TH+SH beds in 2014 and 2,143 in 2015; all-columns totals are 2,728 and 3,098, with 1,310 and 955 overflow/voucher beds, respectively, and no seasonal beds. The dated records do not establish that beds moved between HIC columns. The FY2015 CoC application says new state-created family emergency shelter units that did not exist in 2014 were included in the 2015 sheltered count, documenting added capacity rather than a retroactive HIC reclassification. Sheltered PIT exceeds year-round beds in both endpoints (2,655 versus 1,418; 2,992 versus 2,143); flag this diagnostic while retaining the unsheltered PIT endpoint for the study. Preserve all-columns totals as sensitivity values.",
+      "flags": "sheltered_pit_exceeds_year_round_beds|bed_count_sensitivity",
+      "evidence": "https://www.huduser.gov/portal/sites/default/files/xls/2007-2024-PIT-Counts-by-CoC.xlsb | https://www.huduser.gov/portal/sites/default/files/xls/2014-HIC-Counts-by-State.csv | https://www.huduser.gov/portal/sites/default/files/xls/2015-HIC-Counts-by-State.csv | https://www.nhipdata.org/local/upload/file/Springfield-Hampden%20CoC%20FY15%20Application.pdf#page=31"
     }
   ]
 }

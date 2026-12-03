@@ -49,6 +49,32 @@ MEMBERSHIPS = pd.DataFrame(
         "coc_id": ["CO-503", "NY-508"],
     }
 )
+COMPLETE_PAIR_STATUS_ROWS = pd.DataFrame(
+    [
+        {
+            "area_id": row.area_id,
+            "anchor_cbsa": row.anchor_cbsa,
+            "year": year,
+            "pit_status": "observed",
+            "hic_status": "observed",
+        }
+        for row in MEMBERSHIPS.itertuples(index=False)
+        for year in range(2010, 2026)
+    ]
+)
+HASH_WITNESS_EVIDENCE_REF = (
+    "recipes/site-inputs/augmented-msa/geometry-hash-equivalence-2024-2025.csv"
+)
+B2024_2025_HASH_WITNESS_ARCHIVE_ROWS = pd.DataFrame(
+    {
+        "coc_id": ["CO-503", "NY-508"],
+        "old_year": [2024, 2024],
+        "new_year": [2025, 2025],
+        "review_ge_1pct_and_1km2": [False, False],
+        "geometry_evidence_kind": ["feature_hash_equivalence"] * 2,
+        "evidence_ref": [HASH_WITNESS_EVIDENCE_REF] * 2,
+    }
+)
 
 
 @pytest.fixture
@@ -75,19 +101,7 @@ def test_endpoint_uses_whole_coc_counts_and_combined_hic_beds(endpoints_and_deta
 
 
 def test_pair_ledger_masks_2021_and_holds_material_archive_change(endpoints_and_detail):
-    complete = pd.DataFrame(
-        [
-            {
-                "area_id": row.area_id,
-                "anchor_cbsa": row.anchor_cbsa,
-                "year": year,
-                "pit_status": "observed",
-                "hic_status": "observed",
-            }
-            for row in MEMBERSHIPS.itertuples(index=False)
-            for year in range(2010, 2026)
-        ]
-    )
+    complete = COMPLETE_PAIR_STATUS_ROWS.copy()
     archive = pd.DataFrame(
         {
             "coc_id": ["NY-508"],
@@ -108,6 +122,49 @@ def test_pair_ledger_masks_2021_and_holds_material_archive_change(endpoints_and_
     ].iloc[0]
     assert held["disposition"] == "held"
     assert held["archive_review_threshold_met"]
+
+
+def test_hash_witness_clears_geometry_only_and_keeps_scope_hold(endpoints_and_detail):
+    pairs = build_augmented_msa_pair_ledger(
+        COMPLETE_PAIR_STATUS_ROWS,
+        MEMBERSHIPS,
+        archive_comparisons=B2024_2025_HASH_WITNESS_ARCHIVE_ROWS,
+    )
+
+    pair = pairs.query("area_id == 'augmented-19740' and first_year == 2024").iloc[0]
+
+    assert pair["disposition"] == "held"
+    assert pair["reason"] == (
+        "Annual boundary geometry is available, but dated PIT and HIC "
+        "reporting-scope evidence does not verify the endpoints as a "
+        "stable matched source scope."
+    )
+    assert pair["flags"] == "missing_reporting_scope_evidence"
+    assert pair["evidence"] == HASH_WITNESS_EVIDENCE_REF
+    assert not pair["archive_review_threshold_met"]
+
+
+@pytest.mark.parametrize(
+    ("first_year", "last_year"),
+    [(2010, 2011), (2019, 2020), (2023, 2024)],
+    ids=["early-transition", "pre-mask-transition", "latest-archived-transition"],
+)
+def test_hash_witness_does_not_change_other_transition_reason_codes(
+    first_year, last_year
+):
+    pairs = build_augmented_msa_pair_ledger(
+        COMPLETE_PAIR_STATUS_ROWS,
+        MEMBERSHIPS,
+        archive_comparisons=B2024_2025_HASH_WITNESS_ARCHIVE_ROWS,
+    )
+
+    pair = pairs.query(
+        "area_id == 'augmented-19740' and first_year == @first_year and last_year == @last_year"
+    ).iloc[0]
+
+    assert pair["disposition"] == "held"
+    assert pair["flags"] == "missing_annual_scope_evidence"
+    assert pair["evidence"] == ""
 
 
 def test_accepted_scope_review_does_not_override_missing_hic(endpoints_and_detail):

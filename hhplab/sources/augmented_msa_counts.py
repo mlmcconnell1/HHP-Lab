@@ -556,6 +556,17 @@ def build_augmented_msa_pair_ledger(
             archive_rows = [
                 row for coc in cocs for row in archive_lookup.get((coc, first_year, last_year), [])
             ]
+            geometry_witness_refs = sorted(
+                {
+                    _text(row.get("evidence_ref"))
+                    for row in archive_rows
+                    if first_year == 2024
+                    and last_year == 2025
+                    and _text(row.get("geometry_evidence_kind"))
+                    == "feature_hash_equivalence"
+                    and _text(row.get("evidence_ref"))
+                }
+            )
             archive_complete = all(archive_lookup.get((coc, first_year, last_year)) for coc in cocs)
             material_geometry_review = any(
                 _observed_bool(row.get("review_ge_1pct_and_1km2"), default=False)
@@ -682,7 +693,7 @@ def build_augmented_msa_pair_ledger(
                     "reporting-scope evidence does not verify the endpoints as a "
                     "stable matched source scope."
                 )
-                evidence = ""
+                evidence = "|".join(geometry_witness_refs)
                 flags = "missing_reporting_scope_evidence"
             elif first is None or not pit_complete or not hic_complete:
                 disp = "unavailable"
@@ -730,9 +741,11 @@ def build_augmented_msa_pair_ledger(
                         for value in (
                             _text(first.get("scope_evidence")),
                             _text(last.get("scope_evidence")),
+                            *geometry_witness_refs,
                             "historical-site-selection/full-period-boundary-curation-20261027/"
                             "corrected/annual-comparisons.csv"
                             if archive_complete
+                            and not geometry_witness_refs
                             else "",
                         )
                         if value

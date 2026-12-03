@@ -3,8 +3,15 @@
 
 Usage: render.py RAW_LOG [COLS] [ROWS]
 
-Install the optional dependency in the Python environment used to run this
-script, for example: ``python3 -m pip install pyte``.
+Install the optional dependency in a per-user virtual environment outside any
+repository, then run this script with that environment's interpreter:
+
+    python3 -m venv ~/.local/share/pty-subagents/venv
+    ~/.local/share/pty-subagents/venv/bin/pip install pyte
+    ~/.local/share/pty-subagents/venv/bin/python render.py RAW_LOG
+
+Running ``render.py`` directly uses whatever ``python3`` is first on PATH,
+which usually lacks pyte.
 """
 
 from __future__ import annotations
@@ -26,8 +33,11 @@ def main() -> int:
         import pyte
     except ImportError:
         print(
-            "render.py requires Python package 'pyte'; install it with "
-            "python3 -m pip install pyte (preferably in a virtual environment)",
+            f"render.py requires Python package 'pyte', which {sys.executable} "
+            "cannot import. Create a per-user environment with "
+            "'python3 -m venv ~/.local/share/pty-subagents/venv && "
+            "~/.local/share/pty-subagents/venv/bin/pip install pyte', then run "
+            "'~/.local/share/pty-subagents/venv/bin/python render.py RAW_LOG'.",
             file=sys.stderr,
         )
         return 2

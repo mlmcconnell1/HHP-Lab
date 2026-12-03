@@ -155,6 +155,41 @@ Four 2022 motel-voucher entries total 200 year-round beds. Two 2023 motel-vouche
 
 The study uses the published year-round inventory. The endpoint audit stores the all-column totals and records the year-round comparison excluding motel vouchers in its notes. [2022 HUD HIC totals](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2022_WI_2022.pdf#page=1), [2023 HUD HIC totals](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WI-501-2023_WI_2023.pdf#page=1), [Endpoint curation](../recipes/site-inputs/augmented-msa/count-curation.json)
 
+## Denver newcomer-shelter follow-up
+
+The December 2 review checked whether Denver's 2023–25 newcomer shelter response affects the study variables: year-round ES+TH+SH beds and unsheltered PIT. It does not. HUD lists the Migrant Response Shelter (989 beds in 2023) and HOST_Migrant Response_ES (4,843 beds in 2024) entirely in the overflow/voucher column. MDHI excluded people in newcomer-only shelters from its local 2024 sheltered count, but its unsheltered count of 2,919 matches HUD's. The three pairs remain **accepted with flags**. The reviewed sources give no newcomer-specific unsheltered count, so the ledger flags that gap as a follow-up question. [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=2), [2024 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=3), [MDHI PIT releases](https://www.mdhi.org/blog/tag/PIT)
+
+| Pair | Unsheltered PIT | Year-round ES+TH+SH beds | Main inventory changes |
+| --- | ---: | ---: | --- |
+| 2022–23 | 2,078 → 2,763 | 6,125 → 6,204 | Newcomer and overflow shelters are outside the year-round column. |
+| 2023–24 | 2,763 → 2,919 | 6,204 → 8,479 | 440 HOST Encampment Response hotel beds (Stay Inn, Comfort Inn, Radisson), which the city auditor distinguishes from migrant shelters. HOST Family NCS rows rise from 271 to 919 beds. |
+| 2024–25 | 2,919 → 2,149 | 8,479 → 7,493 | DRM_Overflow Shelter_ES (450 beds) and HOST Family NCS Cold Weather Activation (375 beds) are year-round in 2024 and overflow/voucher in 2025. |
+
+The 2024–25 bed change includes those two column moves. The CO-503 2024 endpoint stores a matched-category sensitivity of 7,654 beds (8,479 − 450 − 375). Against 7,493 in 2025, that gives a change of −161 instead of the published −986. The 2024 Tamarac Short-term row (298 beds) has no 2025 counterpart, and the sensitivity makes no assumption about it. [City shelter audit, November 2024](https://denvergov.org/files/assets/public/v/2/auditor/documents/audit-services/audit-reports/2024/city-shelters-november-2024-final.pdf#page=47), [2025 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2025_CO_2025.pdf#page=3)
+
+## Springfield and Worcester follow-up
+
+The December 2 review checked Massachusetts Emergency Assistance (EA) family shelter, including hotel placements, in Springfield (MA-504) and Worcester (MA-506). These pairs previously entered the ledger by inheriting legacy pair decisions; they now have pair-specific entries.
+
+**Springfield 2023–24 and 2024–25 are held from the year-round shelter analysis**, following the Minneapolis–St. Paul rule. HUD's 2023 HIC reports 270 EA hotel beds as overflow/voucher. The 2024 HIC reports 695 beds in three EA hotels (West Springfield Clarion, Holyoke Homewood Suites, Chicopee Quality Inn) as year-round. The 2025 HIC moves the Clarion's 237 beds back to overflow. Year-round beds go 2,666 → 3,436 → 2,376, while all-column totals go 3,057 → 3,436 → 2,964. Unsheltered PIT (115 → 177 → 211) remains accepted. [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2023_MA_2023.pdf), [2024 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2024_MA_2024.pdf), [2025 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2025_MA_2025.pdf)
+
+**Springfield 2013–14 and 2014–15 are accepted with flags.** DHCD hotel and motel placements appear as overflow/voucher beds in all three years, and year-round beds rise from 1,168 to 1,418 to 2,143 as new family shelter units open. The FY2015 CoC application confirms that the 2015 sheltered count included state family shelter units created after 2014. Sheltered PIT exceeds year-round beds in each year, a diagnostic flagged under `sheltered_pit_exceeds_year_round_beds`. HUD's 2013 CoC report shows 4,112 year-round beds because it lists HAP HomeBase (2,944 beds) as transitional housing. The curated 1,168 excludes HomeBase as rapid rehousing, consistent with 2014, when HomeBase is reported outside ES+TH+SH. [2013 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-504-2012_MA_2013.pdf), [FY2015 CoC application](https://www.nhipdata.org/local/upload/file/Springfield-Hampden%20CoC%20FY15%20Application.pdf#page=31)
+
+**Worcester 2023–24 and 2024–25 are accepted with flags.** Year-round beds rise from 1,651 to 1,899 and then stay at 1,899. HUD's project rows identify the EA family shelter providers in both years. In 2025, HUD adds 85 seasonal and 892 overflow/voucher beds. This is new capacity outside the year-round column, not beds moving between columns. [2024 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_MA-506-2024_MA_2024.pdf), [2025 Massachusetts HIC](https://files.hudexchange.info/reports/published/CoC_HIC_State_MA_2025.pdf)
+
+| CoC | Year | Year-round | Seasonal | Overflow/voucher | All columns |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MA-504 | 2013 | 1,168 | 0 | 1,077 | 2,245 |
+| MA-504 | 2014 | 1,418 | 0 | 1,310 | 2,728 |
+| MA-504 | 2015 | 2,143 | 0 | 955 | 3,098 |
+| MA-504 | 2023 | 2,666 | 32 | 359 | 3,057 |
+| MA-504 | 2024 | 3,436 | 0 | 0 | 3,436 |
+| MA-504 | 2025 | 2,376 | 67 | 521 | 2,964 |
+| MA-506 | 2024 | 1,899 | 0 | 1 | 1,900 |
+| MA-506 | 2025 | 1,899 | 85 | 892 | 2,876 |
+
+The ledger stores the all-column totals as endpoint sensitivity values. The Springfield holds remove two pairs from the accepted shelter sample; the pilot rerun under bead `coclab-augmented-msa-pair-recovery-i3wp5.15` will update the sample totals below.
+
 ## Joint review complete
 
 The eligibility ledgers contain 791 controlled same-year pairs and 600 one-year lag triplets. Milwaukee adds the 2022–23 pair and the 2022–24 triplet. All cases tracked in bead `coclab-augmented-msa-scope-review-fa6tx` have a disposition.

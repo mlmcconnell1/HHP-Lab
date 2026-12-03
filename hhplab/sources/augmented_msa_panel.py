@@ -46,6 +46,10 @@ DEFAULT_ARCHIVE_COMPARISONS = (
     / "HHP-Output/historical-site-selection/full-period-boundary-curation-20261027"
     / "corrected/annual-comparisons.csv"
 )
+GEOMETRY_HASH_EQUIVALENCE_FILENAME = "augmented_msa_geometry_hash_equivalence_v1.parquet"
+HASH_WITNESS_EVIDENCE_PATH = (
+    "recipes/site-inputs/augmented-msa/geometry-hash-equivalence-2024-2025.csv"
+)
 
 
 def _read_parquet_inputs(directory: Path, filenames: dict[str, str]) -> dict[str, pd.DataFrame]:
@@ -73,6 +77,130 @@ def _assert_roster_version(frame: pd.DataFrame, label: str) -> None:
             f"{label} roster_version mismatch: expected {AUGMENTED_ROSTER_VERSION!r}, "
             f"found {sorted(versions)}. Rebuild all inputs from one dated roster directory."
         )
+
+
+def merge_2024_2025_hash_witness(
+    archive_comparisons: pd.DataFrame,
+    hash_witness: pd.DataFrame,
+    geometry_hash_equivalence: pd.DataFrame,
+    memberships: pd.DataFrame,
+) -> pd.DataFrame:
+    """Add geometry-only B2024/B2025 hash evidence for missing annual rows."""
+    required_witness = {
+        "coc_id",
+        "first_year",
+        "last_year",
+        "boundary_vintage_b2024",
+        "boundary_vintage_b2025",
+        "geom_hash_b2024",
+        "geom_hash_b2025",
+        "geometry_hash_match",
+        "evidence_kind",
+        "evidence_ref",
+        "roster_version",
+    }
+    absent = required_witness - set(hash_witness.columns)
+    if absent:
+        raise ValueError(f"2024–25 geometry hash witness is missing columns: {sorted(absent)}.")
+    required_hashes = {
+        "coc_id",
+        "geom_hash_b2024",
+        "geom_hash_b2025",
+        "geometry_hash_match",
+        "boundary_vintage_b2024",
+        "boundary_vintage_b2025",
+    }
+    absent = required_hashes - set(geometry_hash_equivalence.columns)
+    if absent:
+        raise ValueError(f"Roster geometry hash input is missing columns: {sorted(absent)}.")
+    if hash_witness["coc_id"].astype(str).duplicated().any():
+        raise ValueError("2024–25 geometry hash witness must have unique CoC IDs.")
+
+    selected_ids = set(memberships["coc_id"].astype(str))
+    witness_ids = set(hash_witness["coc_id"].astype(str))
+    if witness_ids != selected_ids:
+        raise ValueError(
+            "2024–25 geometry hash witness CoC IDs do not match the frozen membership; "
+            f"missing={sorted(selected_ids - witness_ids)}, "
+            f"unexpected={sorted(witness_ids - selected_ids)}."
+        )
+
+    witness = hash_witness.copy()
+    if witness["coc_id"].isna().any():
+        raise ValueError("2024–25 geometry hash witness contains a null CoC ID.")
+    witness["coc_id"] = witness["coc_id"].astype(str)
+    witness["first_year"] = pd.to_numeric(witness["first_year"], errors="coerce")
+    witness["last_year"] = pd.to_numeric(witness["last_year"], errors="coerce")
+    if witness[["first_year", "last_year"]].isna().any().any():
+        raise ValueError("2024–25 geometry hash witness contains an invalid year.")
+    witness["geometry_hash_match"] = witness["geometry_hash_match"].map(
+        lambda value: str(value).strip().lower() in {"true", "1", "yes"}
+        if isinstance(value, str)
+        else bool(value)
+    )
+    if not witness["first_year"].eq(2024).all() or not witness["last_year"].eq(2025).all():
+        raise ValueError("2024–25 geometry hash witness must cover only 2024→2025.")
+    if not witness["boundary_vintage_b2024"].astype(str).eq("2024").all() or not witness[
+        "boundary_vintage_b2025"
+    ].astype(str).eq("2025").all():
+        raise ValueError("2024–25 geometry hash witness has mismatched boundary vintages.")
+    if not witness["geometry_hash_match"].all():
+        raise ValueError("2024–25 geometry hash witness contains a nonmatching feature hash.")
+    if not witness["evidence_kind"].astype(str).eq("feature_hash_equivalence").all():
+        raise ValueError("2024–25 geometry hash witness has an unsupported evidence kind.")
+    if not witness["evidence_ref"].astype(str).eq(HASH_WITNESS_EVIDENCE_PATH).all():
+        raise ValueError("2024–25 geometry hash witness has an unsupported evidence reference.")
+    if not witness["roster_version"].astype(str).eq(AUGMENTED_ROSTER_VERSION).all():
+        raise ValueError("2024–25 geometry hash witness has a mismatched roster version.")
+    if witness[["geom_hash_b2024", "geom_hash_b2025"]].isna().any().any():
+        raise ValueError("2024–25 geometry hash witness contains a missing feature hash.")
+
+    expected = geometry_hash_equivalence[
+        [
+            "coc_id",
+            "geom_hash_b2024",
+            "geom_hash_b2025",
+            "geometry_hash_match",
+            "boundary_vintage_b2024",
+            "boundary_vintage_b2025",
+        ]
+    ].copy()
+    expected["coc_id"] = expected["coc_id"].astype(str)
+    actual_columns = [
+        "coc_id",
+        "geom_hash_b2024",
+        "geom_hash_b2025",
+        "geometry_hash_match",
+        "boundary_vintage_b2024",
+        "boundary_vintage_b2025",
+    ]
+    actual = witness[actual_columns].copy()
+    expected = expected.loc[expected["coc_id"].isin(selected_ids)]
+    if len(expected) != len(selected_ids) or expected["coc_id"].duplicated().any():
+        raise ValueError("Roster geometry hash input is incomplete or duplicated for membership.")
+    for column in actual_columns[1:]:
+        actual[column] = actual[column].astype(str)
+        expected[column] = expected[column].astype(str)
+    actual = actual.sort_values("coc_id").reset_index(drop=True)
+    expected = expected.sort_values("coc_id").reset_index(drop=True)
+    if not actual.equals(expected):
+        raise ValueError(
+            "2024–25 geometry hash witness does not match the frozen roster hash artifact."
+        )
+
+    archive = archive_comparisons.copy()
+    already_compared = set(
+        archive.loc[
+            pd.to_numeric(archive["old_year"], errors="coerce").eq(2024)
+            & pd.to_numeric(archive["new_year"], errors="coerce").eq(2025),
+            "coc_id",
+        ].astype(str)
+    )
+    additions = witness.loc[~witness["coc_id"].isin(already_compared)].copy()
+    additions = additions.rename(columns={"first_year": "old_year", "last_year": "new_year"})
+    additions["review_ge_1pct_and_1km2"] = False
+    additions["geometry_evidence_kind"] = "feature_hash_equivalence"
+    return pd.concat([archive, additions], ignore_index=True, sort=False)
 
 
 def _assert_unique(frame: pd.DataFrame, keys: list[str], label: str) -> None:
@@ -277,6 +405,23 @@ def build_augmented_msa_recipe_inputs(
             "provide the pinned corrected archive path to keep boundary review auditable."
         )
     archive = pd.read_csv(archive_path)
+    geometry_hash_path = roster_path / GEOMETRY_HASH_EQUIVALENCE_FILENAME
+    if not geometry_hash_path.is_file():
+        raise FileNotFoundError(
+            f"Missing pinned B2024/B2025 geometry hash artifact {geometry_hash_path}. "
+            "Rebuild the roster bundle before screening 2024–25 pairs."
+        )
+    hash_witness_path = root / HASH_WITNESS_EVIDENCE_PATH
+    if not hash_witness_path.is_file():
+        raise FileNotFoundError(
+            f"Missing source-controlled 2024–25 geometry hash witness {hash_witness_path}."
+        )
+    archive = merge_2024_2025_hash_witness(
+        archive,
+        pd.read_csv(hash_witness_path),
+        pd.read_parquet(geometry_hash_path),
+        roster_bundle["memberships"],
+    )
     pit, hic = load_augmented_msa_count_sources(root)
     endpoints, endpoint_audit = build_augmented_msa_endpoints(
         roster,
@@ -492,6 +637,8 @@ def build_augmented_msa_recipe_inputs(
         legacy_path,
         targeted_reviews_path,
         archive_path,
+        geometry_hash_path,
+        hash_witness_path,
     ]
     provenance = ProvenanceBlock(
         geo_type="augmented_msa",

@@ -29,5 +29,9 @@ skill directory; do not assume the skill was installed at a fixed absolute path.
 
 Before launching the workflow, check its runtime prerequisites. In particular,
 the screen renderer requires Python and `pyte`; agentenv copies skill files but
-does not install runtime dependencies. The helper scripts report actionable
-errors when a prerequisite is missing.
+does not install runtime dependencies. Install `pyte` in a per-user virtual
+environment such as `~/.local/share/pty-subagents/venv` and run
+`scripts/render.py` with that environment's `bin/python`. Keep model wrappers
+such as `codex-luna-high` in a per-user directory on `PATH`, such as
+`~/.local/bin`. Never put either in the supervised repository. The helper
+scripts report actionable errors when a prerequisite is missing.

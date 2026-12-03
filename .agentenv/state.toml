@@ -14,5 +14,5 @@ schema = 1
 
 [[managed_directories]]
   path = ".agents/skills/pty-subagents"
-  tree_sha256 = "f132c8cf515a59536ec0e243568d75468faf614a6c4fcdbea63b7614f562d107"
+  tree_sha256 = "369a5e45d6b5a7de4f74bf65e48893b7f3bb270d61cc9e1908f30903275bee7b"
   target = "codex"
