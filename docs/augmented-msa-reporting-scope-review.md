@@ -157,7 +157,7 @@ The study uses the published year-round inventory. The endpoint audit stores the
 
 ## Denver newcomer-shelter follow-up
 
-The December 2 review checked whether Denver's 2023–25 newcomer shelter response affects the study variables: year-round ES+TH+SH beds and unsheltered PIT. It does not. HUD lists the Migrant Response Shelter (989 beds in 2023) and HOST_Migrant Response_ES (4,843 beds in 2024) entirely in the overflow/voucher column. MDHI excluded people in newcomer-only shelters from its local 2024 sheltered count, but its unsheltered count of 2,919 matches HUD's. The three pairs remain **accepted with flags**. The reviewed sources give no newcomer-specific unsheltered count, so the ledger flags that gap as a follow-up question. [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=2), [2024 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=3), [MDHI PIT releases](https://www.mdhi.org/blog/tag/PIT)
+The December 2 review checked whether Denver's 2023–25 newcomer shelter response affects the study variables: year-round ES+TH+SH beds and unsheltered PIT. It does not. HUD lists the Migrant Response Shelter (989 beds in 2023) and HOST_Migrant Response_ES (4,843 beds in 2024) entirely in the overflow/voucher column. MDHI excluded people in newcomer-only shelters from its local 2024 sheltered count, but its unsheltered count of 2,919 matches HUD's. The 2022–23 and 2023–24 pairs remain **accepted with flags**. The 2024–25 bed comparison was later held under the [HIC column-move rule](#hic-column-move-rule), and its unsheltered PIT comparison remains accepted. The reviewed sources give no newcomer-specific unsheltered count, so the ledger flags that gap as a follow-up question. [2023 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2023_CO_2023.pdf#page=2), [2024 HUD HIC](https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CO-503-2024_CO_2024.pdf#page=3), [MDHI PIT releases](https://www.mdhi.org/blog/tag/PIT)
 
 | Pair | Unsheltered PIT | Year-round ES+TH+SH beds | Main inventory changes |
 | --- | ---: | ---: | --- |
@@ -189,6 +189,59 @@ The December 2 review checked Massachusetts Emergency Assistance (EA) family she
 | MA-506 | 2025 | 1,899 | 85 | 892 | 2,876 |
 
 The ledger stores the all-column totals as endpoint sensitivity values. The Springfield holds remove two pairs from the accepted shelter sample; the pilot rerun under bead `coclab-augmented-msa-pair-recovery-i3wp5.15` will update the sample totals below.
+
+## HIC column-move rule
+
+A column move is a named HIC project whose beds move between the year-round ES+TH+SH column and the seasonal or overflow/voucher columns, or that leaves shelter for PSH or RRH, between the two endpoints of a pair. These moves are not random noise. Emergency programs entered the year-round column at the 2023–24 peak and left it in 2024–25, so they bias the bed change in one direction.
+
+- **Hold** the pair's year-round bed comparison when the moved beds are at least 10% of the area's year-round beds at either endpoint.
+- **Below 10%**, accept with flag `hic_column_move_below_threshold`. The pair stores matched-category area totals (`sensitivity_first_shelter_beds`, `sensitivity_last_shelter_beds`) that keep the project in the same category at both endpoints.
+- Each affected CoC-year endpoint stores its all-columns ES+TH+SH total (year-round + seasonal + overflow/voucher) in `hic_sensitivity_shelter_beds`. The published year-round total stays the primary value.
+
+The rule was adopted on December 3, 2026. Robustness runs will compare the primary series with a corrected-column series and with an all-columns exposure specification. Under this rule, Minneapolis–St. Paul (2023–25), Springfield (2023–25), Rochester (2024–25, 14.5%/12.9%) and Oklahoma City (2024–25, 19.0%/25.6%) stay held. Denver 2024–25 is now held for beds. Its two moved projects are 825 beds in 2024 (9.7%), and in 2025 they list 1,784 overflow/voucher beds (23.8%). Its unsheltered PIT comparison stays accepted.
+
+## Wave 2 follow-up
+
+The December 3 review used HUD's annual PopSub and HIC reports for every member and endpoint, dated local count materials, and HIC project rows. Boundary differences were measured by assigning 2010 and 2020 census block population to the difference between each annual boundary and frozen B2024, divided by the frozen union population. This measurement only screens boundaries: no count is prorated. A residual under about 1% of the union population, in edge pieces, is accepted with `boundary_residual_negligible`; larger residuals are held with `boundary_residual_material`. HUD publishes no per-CoC 2018 HIC reports, so 2018 values come from the HUD User workbook and are checked against the 2017 and 2019 project rows. In 2013, HUD's printed shelter subtotal includes RRH listed as TH; curated values exclude it. Each decision cites its sources in the [pair ledger](../recipes/site-inputs/augmented-msa/count-curation.json), and the source operations are in [coc-year-scopes.csv](../recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv).
+
+### Historical pairs
+
+| Area | Accepted | Held, and why |
+| --- | --- | --- |
+| Boston–Cambridge–Newton | 2010–11, 2011–12, 2013–14, 2015–16, 2017–18, 2018–19 | None. The HIC endpoints now sum HUD's merger predecessors (MA-508, MA-512, MA-513, MA-517, MA-518 into MA-516; MA-520 into MA-511), giving MA-516 2013 = 2,348. DHCD hotel beds move from year-round to overflow in 2010–11: 2.5% of union beds, matched totals 9,305 → 9,275. |
+| Buffalo | — | 2010–12, 2013–14: summing NY-508 and NY-524 still leaves 11.3–11.5% of the population outside B2024. |
+| Bridgeport | — | 2015–20: CT-503 residual is 12.2% added and 4.4% removed after the CT-506/CT-508 merger. |
+| Cincinnati | 2010–11, 2011–12 | None. The residual is 0.66% added (orchestrator decision: missing facility addresses are not a reason to hold). |
+| Columbus | — | 2010–12: OH-503 residual is 2.1%. |
+| Dallas–Fort Worth | — | 2013–15: joint TX-600/TX-601 residual is 3.3%. |
+| Grand Rapids | — | 2013–14: union residual is 29.8%. |
+| Houston | — | 2011–15: TX-700 residual is 8.8%. |
+| Kansas City | — | 2013–15: union residual is 10.2%, mostly in Wyandotte County. |
+| Memphis | 2010–11, 2011–12 | 2013–14: the residual is 69.8%, which looks like a defect in the boundary archive; see bead `.5`. |
+| New Orleans–Metairie | 2015–16, 2016–17, 2019–20 | 2010–14: about 8.1% of the population missing. 2017–19: curated 2018 is 779 beds, against 1,053 in both 2017 and 2019 (bead `.17`). |
+| New York–Newark | 2010–11, 2012–13, 2014–15, 2015–16 through 2019–20 | 2013–14 PIT: NJ-515's new survey process in 2014. NY-603 sums NY-605 for HIC in 2010–11. |
+| Philadelphia–Camden–Wilmington | 2010–11, 2017–18, 2018–19, 2019–20 | Six pairs where NJ-512 PIT was sheltered-only or missing (2012, 2014, 2016). |
+| St. Louis | 2022–23 | 2017–18: 2018 data quality (bead `.17`). |
+| Salt Lake City–Murray | — | 2010–15: Tooele County was inside UT-500 until 2016 (4.9% of the population). |
+| San Antonio | — | 2010–14: TX-500 residual is 1.7%. |
+| Tucson | — | 2010–20: AZ-501 residual is 3.7–5.2% in Pima County. |
+| Tulsa | 2013–14, 2015–16 through 2019–20 | 2010–12: OK-501 lacks territory that later came from OK-500 and OK-505 (6.4%). |
+| Virginia Beach–Chesapeake–Norfolk | 2011–17, 2019–20 | 2017–19: the VA-503 2018 drop (248 → 128 → 169; bead `.17`). The 2014–15 and 2019–20 declines (3–4% of union beds) are accepted with `hic_change_partially_reconciled`. Union Mission's 110-bed move in 2015–16 is 8.7%/8.2%, matched totals 1,261 → 1,226. |
+| Washington | 2012–13 and nine other pairs | None. Hotel Placements moves from seasonal to year-round in 2012–13 (6.2%/1.1%), matched totals 9,643 → 9,859. |
+
+### 2024–25 pairs
+
+The 2024–25 boundaries are the same by feature hash, so the review checked reporting scope only.
+
+| Decision | Areas |
+| --- | --- |
+| Accepted | Birmingham, Boston (EOHLC hotels 6.6%/1.2%, matched totals 12,806 → 12,936), Charlotte, Chicago, Cincinnati, Cleveland, Columbus, Dallas–Fort Worth, Grand Rapids, Indianapolis, Jacksonville, Kansas City, Louisville, Memphis, Milwaukee, Nashville, Orlando, Phoenix, Richmond, Salt Lake City, San Antonio, Tampa, Tucson, Tulsa, Washington (MD-601 Motel 6 rows, 1.4%/2.2%) |
+| Accepted, then unavailable | Atlanta: accepted (GA-508 New Horizon moves to PSH, 2.3%/2.5%), but one member's 2025 unsheltered count was carried forward |
+| HIC held | Denver, Rochester, Oklahoma City (column moves of 10% or more at one endpoint) |
+| PIT held | New Orleans (Superdome-area encampment clearance before the 2025 count), Pittsburgh (Allegheny County's January 2025 method change; HIC accepted with Auberle's 7.1%/7.9% move), St. Louis (MO-501's improved outreach), New York (missing HOPE shadow count; DYCD youth drop-in sites), Los Angeles, Miami and nine other areas where HUD marks a member's unsheltered count as carried forward |
+| Held, other | Philadelphia (Burlington County did no 2024 unsheltered count) |
+
+Chicago's IL-510 year-round beds fall from 20,190 to 8,873 as the New Arrival shelters close. Both years' HIC reports show no seasonal or overflow beds, and the PIT counted new arrivals the same way in both years, so this is a real capacity change.
 
 ## Joint review complete
 
