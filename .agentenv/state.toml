@@ -2,7 +2,7 @@ schema = 1
 
 [[managed_files]]
   path = ".gitignore"
-  sha256 = "41cc487a19a28bc188a700fa9e4c3ac4a5412619cdcbcadf8dbdb70c38f7204e"
+  sha256 = "6781e3ab366dda6972e35f7cfb4734e0f556d374c51de1626cb4cb3cd360c008"
   target = "gitignore"
   source_kind = "gitignore"
 
@@ -14,5 +14,5 @@ schema = 1
 
 [[managed_directories]]
   path = ".agents/skills/pty-subagents"
-  tree_sha256 = "6d8fddb88503f896ab546a1ea4c0b0bec6ad7f5bae62bd048dbe7012687263de"
+  tree_sha256 = "f132c8cf515a59536ec0e243568d75468faf614a6c4fcdbea63b7614f562d107"
   target = "codex"

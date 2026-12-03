@@ -43,6 +43,10 @@ root = "gitignore_loc"
 source = "common.gitignore"
 
 [[gitignore]]
+root = "gitignore_loc"
+source = "beads.gitignore"
+
+[[gitignore]]
 source = "agentenv/hhp-lab.gitignore"
 
 # Optional shared skill; uncomment and enable only when this skill is useful:

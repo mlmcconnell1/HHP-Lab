@@ -128,30 +128,197 @@ prompt is legitimately quiet and will false-fire the watcher instantly.
 
 ### Selecting a model and reasoning effort
 
-Codex accepts `--model MODEL -c 'model_reasoning_effort="high"'`. To use these
-settings with `launch-agent.sh`, put them in an executable wrapper: `--agent`
-accepts an executable path (or a command name on `PATH`), **not a command string
-with arguments**. Extra Codex flags are not launcher arguments.
+**Mercury High** means model `mercury-3` with `reasoning_effort: "high"`.
+Use the Cline setup below for that option.
 
-Create `/path/to/codex-high` with the following content, replacing `MODEL` with
-the desired model ID and `high` with a reasoning effort supported by that model:
+#### Codex Luna High with the operator's ChatGPT login
+
+Luna High uses Codex model ID `gpt-6-luna` and
+`model_reasoning_effort="high"`. OpenAI Docs lists GPT-6 Luna for Codex CLI and
+recommends High effort for Luna: [Models](https://learn.chatgpt.com/docs/models?surface=cli).
+Codex CLI accepts the model with `--model` and the effort as a config override.
+Use the same OS account and `CODEX_HOME` as the operator: Codex inherits the
+existing ChatGPT login and user configuration, including sandbox and approval
+settings. This workflow needs no API key, separate login, credential copying,
+provider proxy, or Cline setup for Luna. A non-Codex supervisor needs only
+ordinary shell access to the installed CLI and the helpers in this skill; no
+Codex-native delegation interface is required.
+
+`launch-agent.sh --agent` accepts an executable path (or command name on
+`PATH`), not a command string with arguments. Put the exact model and effort in
+an executable wrapper. The quoted `"$@"` forwards either the initial prompt or
+the `resume SESSION_ID` arguments unchanged:
 
 ```sh
 #!/bin/sh
-exec codex --model MODEL -c 'model_reasoning_effort="high"' "$@"
+exec codex --model gpt-6-luna -c 'model_reasoning_effort="high"' "$@"
 ```
-
-Make it executable, then launch it using the helper path resolved from the skill
-directory:
 
 ```sh
-chmod +x /path/to/codex-high
-scripts/launch-agent.sh --agent /path/to/codex-high \
-  worker-high /path/to/repo /path/to/prompt.txt
+chmod +x /path/to/codex-luna-high
+scripts/launch-agent.sh --agent /path/to/codex-luna-high \
+  luna-worker /path/to/repo /path/to/prompt.txt
 ```
 
-The quoted `"$@"` forwards the launcher's prompt or `resume SESSION_ID` arguments
-unchanged. Use the same wrapper when resuming to apply the chosen settings.
+To resume a known session, pass its explicit ID with `resume:` and choose a
+fresh worker name so the helper creates a new log bundle. Keep the same wrapper
+so model and effort are set again on resume:
+
+```sh
+scripts/launch-agent.sh --agent /path/to/codex-luna-high \
+  luna-worker-resume /path/to/repo resume:SESSION_ID
+```
+
+Do not replace `SESSION_ID` with `--last` when multiple sessions may exist.
+Confirm that `codex login status` reports ChatGPT login before launching. If
+login is absent/expired or the account cannot use `gpt-6-luna`, treat the run as
+failed, inspect the CLI's rendered error, and resolve access through the
+operator's normal account flow. Never silently fall back to another model or
+copy credentials into prompts, wrappers, environment variables, or logs.
+
+Keep the account's approval and sandbox policy intact. The wrapper above adds
+only model and effort overrides; do not add approval-bypass or sandbox-bypass
+flags. Before launch, inspect the wrapper's full command and the operator's
+Codex configuration. In the running TUI, use `/status` to check the effective
+model, reasoning effort, sandbox, and approval policy; for an audit, confirm
+the same values in that session's `thread_settings` metadata. Do not rely on
+the agent's self-reported settings. Approval prompts depend on the active
+policy, so gate only the operations it actually asks you to approve. In a
+disposable fixture, you may explicitly configure a stricter policy to test a
+specific approval boundary, then record those flags separately from the
+normal account configuration.
+
+#### Verified Luna High behavior
+
+On 2026-11-11, Codex CLI 0.166.0 was verified with `codex login status` reporting
+`Logged in using ChatGPT`. An initial shell-launched PTY session and a resume
+using its explicit session ID and a fresh worker name both recorded
+`model=gpt-6-luna` and `reasoning_effort=high` in Codex `thread_settings`
+metadata; the TUI status line also showed `GPT-6-Luna high`. The disposable
+fixture read a file and wrote the requested line inside its workspace. With
+test-only `-s workspace-write -a on-request` flags, an outside-workspace `touch`
+produced an approval prompt; the supervisor denied it and verified that the
+file was absent. The resumed session restored a marker from the earlier
+conversation. The normal account configuration was not changed.
+
+An explicit invalid model ID returned “model is not supported when using
+Codex with a ChatGPT account”; the CLI did not substitute a different model.
+Missing or expired authentication was not simulated, to avoid changing or
+replacing the operator's real login. Check `codex login status` and treat an
+authentication error as a failed launch. Validation logs stayed in scratch
+storage and are not part of the skill.
+
+#### Other Codex models
+
+Codex accepts `--model MODEL -c 'model_reasoning_effort="high"'` when the
+chosen model supports high effort. Use a concrete model ID in the wrapper and
+verify its availability; do not ship the placeholder `MODEL` as an executable
+setting. `--agent` still requires the executable wrapper path shown above.
+
+#### Mercury High through Cline and mercury-proxy
+
+This Cline/ACP path is for Mercury High; it does not imply Codex ACP support.
+Use Cline's OpenAI-compatible provider against `http://127.0.0.1:4000/v1`.
+The client credential is the proxy's local token (`mercury-local` by default);
+the real Inception key stays in keyagent and the proxy. Never retrieve that key
+into the worker's prompt, command line, environment, or Cline settings.
+
+Prerequisites: install Cline, load `inception` through keyagent's hidden prompt,
+and start the configured release `mercury-proxy`. Discover the proxy executable
+from the operator's setup; do not assume its checkout path. Check `cline --help`
+and `cline auth --help` against the installed version. Current Cline supports
+`--thinking high`; the request must actually carry `reasoning_effort: "high"`,
+not merely ask the model to think harder in task prose. If the installed version
+cannot send it, report that limitation instead of labeling a default-effort run
+Mercury High.
+
+Configure a separate Cline profile once, using only the local placeholder token:
+
+```sh
+cline --config "${MERCURY_CLINE_CONFIG:-$HOME/.cline-mercury}" auth \
+  --provider openai-compatible --apikey mercury-local \
+  --baseurl http://127.0.0.1:4000/v1 --modelid mercury-3
+```
+
+For PTY use, create an executable `/path/to/mercury-high` wrapper:
+
+```sh
+#!/bin/sh
+set -eu
+command -v cline >/dev/null 2>&1 || {
+  echo 'Mercury High: install Cline CLI first.' >&2
+  exit 1
+}
+curl --fail --silent --show-error --max-time 3 \
+  http://127.0.0.1:4000/healthz >/dev/null || {
+  echo 'Mercury High: proxy unavailable; check its startup error and keyagent.' >&2
+  exit 1
+}
+if [ "${1-}" = resume ]; then
+  [ "$#" -eq 2 ] || { echo 'Expected resume SESSION_ID' >&2; exit 2; }
+  set -- --id "$2"
+fi
+exec cline --config "${MERCURY_CLINE_CONFIG:-$HOME/.cline-mercury}" \
+  --provider openai-compatible --model mercury-3 --thinking high \
+  --auto-approve false --tui "$@"
+```
+
+Adjust the URL and local token together with the proxy configuration if using
+nondefault settings. The health probe requires `curl`. The wrapper preserves
+interactive approvals and translates the launcher's resume convention:
+
+```sh
+chmod +x /path/to/mercury-high
+scripts/launch-agent.sh --agent /path/to/mercury-high \
+  mercury-high /path/to/repo /path/to/prompt.txt
+# Use a fresh worker name to preserve the earlier terminal logs.
+scripts/launch-agent.sh --agent /path/to/mercury-high \
+  mercury-high-resumed /path/to/repo resume:SESSION_ID
+```
+
+Use Cline's one-shot mode for tasks that need no tool approvals. With
+`--auto-approve false`, Cline 3.0.73 rejects headless tool calls requiring a TTY;
+use the PTY wrapper for those tasks rather than silently enabling auto-approval.
+Keep the same profile, provider, model, reasoning, and approval policy.
+Validate a new Cline version with a small task before assigning implementation
+work; a direct proxy API smoke test does not establish Cline tool-call behavior.
+Allow enough output tokens for reasoning as well as the final answer.
+
+Validated with Cline 3.0.73: the outgoing request carries `model: "mercury-3"`
+and `reasoning_effort: "high"`; the PTY session successfully reads a fixture
+file with auto-approval disabled, and the wrapper restores session history on
+resume. This establishes basic model, tool, and resume compatibility, not a
+general implementation-quality assessment.
+
+**Failure handling:**
+
+- Proxy startup exit `2`: inspect `keyagent list` (names/TTLs only). If the daemon
+  is absent or `inception` expired, have the operator use
+  `keyagent add inception --ttl 1h` and enter the real key at its hidden prompt,
+  then start the proxy again. Socket discovery uses `KEYAGENT_SOCK`, then
+  `XDG_RUNTIME_DIR/keyagent.sock`, then `~/.keyagent/keyagent.sock`; an explicit
+  proxy socket setting overrides discovery.
+- Health probe fails: inspect the proxy process and its fixed startup error;
+  do not launch a swarm or repeatedly retry a missing dependency.
+- Local `401 unauthorized`: correct the Cline local token. An upstream credential
+  rejection requires the operator to refresh the key in keyagent and reload the
+  proxy with SIGHUP (or restart it); never substitute the real key into Cline.
+- A failed SIGHUP reload retains the previous key. The running proxy caches its
+  key: keyagent stopping or expiring an entry does not revoke that cached copy.
+  `/healthz` checks liveness, not current keyagent availability or upstream key
+  validity. Stop the proxy explicitly if the cached key must no longer be used.
+
+The existing launcher propagates nonzero CLI exits, but exit code alone is not
+proof of task success. Cline 3.0.73 can exit `0` after a headless approval failure
+with `run_result.finishReason: "aborted"` and a `run_aborted` event. For JSON
+runs, require a completed result and inspect error events; for PTY runs, render
+the final screen and verify the claimed result. No launcher change is required
+for supervised use. Automatic daemon startup, credential prompting,
+keyagent expiry enforcement, and automatic retries are not supplied by this
+wrapper. Report the concrete failure and resume only after it is corrected.
+
+CLI flag reference: [Cline CLI](https://github.com/cline/cline/blob/main/docs/cli/cli-reference.mdx).
+Mercury API setting: [Inception reasoning efforts](https://docs.inceptionlabs.ai/capabilities/reasoning-efforts).
 
 ## 3. Operating procedure
 

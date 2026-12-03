@@ -25,6 +25,26 @@ $RECYCLE.BIN/
 *.log
 *.tmp
 *.temp
+# Source: resource://gitignore/gitignore_loc/beads.gitignore
+# beads_rust (br) local database, runtime, and recovery artifacts.
+# br init writes its own .beads/.gitignore, but older copies miss newer
+# artifacts and JSONL-only setups may have none. Keep issues.jsonl,
+# interactions.jsonl, config.yaml, and metadata.json tracked.
+.beads/*.db
+.beads/*.db-journal
+.beads/*.db-wal
+.beads/*.db-shm
+.beads/*.db-fsqlite-*
+.beads/*.lock
+.beads/*.tmp
+.beads/*.jsonl.bak
+.beads/.br_history/
+.beads/.br_recovery/
+.beads/.br-wal-index-*/
+
+# beads_viewer (bv) local config, caches, and lock file
+.bv/
+.beads/.bv.lock
 # Source: agentenv/hhp-lab.gitignore
 # Data files (downloaded/generated)
 data/

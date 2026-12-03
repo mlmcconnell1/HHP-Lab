@@ -42,6 +42,25 @@ def main() -> int:
         print(f"render.py: cannot read {args.raw_log!r}: {exc}", file=sys.stderr)
         return 1
 
+    # pyte stores an empty cell after a wide glyph as its second-column stub.
+    # Screen.display skips that stub only when the preceding cell is still
+    # wide. A live TUI can overwrite the glyph but leave the old stub behind;
+    # pyte 0.8.2 then indexes char[0] on the empty cell and raises IndexError.
+    # Keep valid wide-glyph handling, while treating only orphaned stubs as
+    # ordinary blank cells before asking pyte to render the screen.
+    for y in range(screen.lines):
+        row = screen.buffer[y]
+        skip_wide_stub = False
+        for x in range(screen.columns):
+            if skip_wide_stub:
+                skip_wide_stub = False
+                continue
+            char = row[x].data
+            if not char:
+                row[x] = row[x]._replace(data=" ")
+                char = " "
+            skip_wide_stub = pyte.screens.wcwidth(char[0]) == 2
+
     lines = [line.rstrip() for line in screen.display]
     while lines and not lines[-1]:
         lines.pop()
