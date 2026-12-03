@@ -16,6 +16,10 @@ last-touched
 
 # br snapshot/history exports (local recovery artifacts)
 .br_history/
+.br_recovery/
+
+# br SQLite WAL index directories (per-process runtime state)
+.br-wal-index-*/
 
 # Local version tracking (prevents upgrade notification spam after git ops)
 .local_version
@@ -51,3 +55,6 @@ export-state/
 .write.lock
 *.tmp
 *.lock
+
+# Local JSONL backups
+*.jsonl.bak
