@@ -50,3 +50,4 @@ export-state/
 # are tracked by git by default since no pattern above ignores them.
 .write.lock
 *.tmp
+*.lock
