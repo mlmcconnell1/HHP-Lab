@@ -243,6 +243,57 @@ The 2024–25 boundaries are the same by feature hash, so the review checked rep
 
 Chicago's IL-510 year-round beds fall from 20,190 to 8,873 as the New Arrival shelters close. Both years' HIC reports show no seasonal or overflow beds, and the PIT counted new arrivals the same way in both years, so this is a real capacity change.
 
+## Wave 3 follow-up
+
+The December 3 review covered the remaining held pairs with complete counts (geometry changes and inherited legacy holds), the 2018 bed-count anomalies, Kingston and Ithaca, and every pair held for a missing unsheltered count. Accepted pairs rise from 864 to 877. Each decision cites its sources in the [pair ledger](../recipes/site-inputs/augmented-msa/count-curation.json).
+
+### Merger predecessors
+
+HUD's 2024-vintage PIT workbook reports historical counts under the successor CoC, so its rows already include CoCs that later merged into a frozen member. The annual HIC files list those predecessors separately until the merger. A screen of HUD's CoC Mergers tab against the curated HIC files found frozen-member bed endpoints that left predecessors out. The endpoints that accepted pairs depend on now sum them:
+
+| Frozen member | Predecessor added to the bed sum | Years |
+| --- | --- | --- |
+| MA-516 | MA-510 Somerville (merged 2021) | 2010–2020 |
+| MO-604 | KS-501 Kansas City/Wyandotte County (absent from HUD's merger tab) | 2013–2015 |
+| NY-508 | NY-524 (merged 2013), NY-517 (merged 2015) | 2010–2014 |
+| VA-501 | VA-512 Chesapeake, VA-519 Suffolk (merged 2011) | 2010 |
+
+Once the predecessor polygons are included, Buffalo's and Kansas City's residuals fall below 0.15%, and their 2010–2016 pairs are accepted. Wave 2's Kansas City "archive omission" was the missing KS-501 predecessor. Predecessor gaps that remain in held pairs (CT-503, MN-503 2010, IL-511 2010) are tracked in bead `coclab-augmented-msa-pair-recovery-i3wp5.18`, which adds automatic predecessor sums and a build check.
+
+### Boundary decisions
+
+| Area | Decision |
+| --- | --- |
+| Boston–Cambridge–Newton | All pairs ending by 2020 are held. HUD's annual files for 2010–2020 leave about 1,933 km² of the frozen union (about 20.4% of its population, mainly in Middlesex and Worcester Counties) outside every CoC polygon, even with all predecessors included. In 2021, MA-516 grows from 1,266 to 4,481 km² and the gap closes. The pairs can be restored if dated evidence shows those towns were inside a counted CoC before 2021. |
+| Memphis | 2012–15 accepted with `boundary_archive_defect_confirmed`. The 2013–14 TN-501 polygon covers 1,194 km² of Shelby County's 2,023 km², while HUD's reports name Memphis/Shelby County throughout. |
+| Grand Rapids | 2013–15 accepted with `boundary_archive_defect_confirmed`: the 2013–14 MI-506 polygon is a fragment of Kent County. |
+| Virginia Beach | 2010–11 accepted with the predecessor sum; 2022–23 accepted. |
+| Accepted, residual under 1% | Cincinnati 2012–13, Dallas 2016–17, New Orleans 2022–23, New York 2011–12 (its 6.8% residual is Nassau County, summed as NY-605), Philadelphia 2022–23, St. Louis 2018–19 and 2023–24, Tampa 2022–23, Tulsa 2014–15, Washington 2022–23 |
+| Held, residual over 1% | Bridgeport 2018–19 (11.7%), Columbus 2012–13 (2.1%), Dallas 2015–16 (2.8%), New Orleans 2011–15 (8.6%), St. Louis 2015–17 (2.3%), Salt Lake City 2015–16 (4.9%), San Antonio 2014–15 (1.5%), Tucson 2022–23 (5.2%; reviews disagree on whether it is added or removed), Tulsa 2012–13 (6.4%), Minneapolis 2010–11 (MN-510 predecessor) |
+
+A missing documented transfer is not evidence that the counted area stayed the same, so residuals above about 1% are held unless something positively explains them, such as a predecessor sum or a broken archive polygon.
+
+### Legacy exclusions
+
+Manchester–Nashua stays excluded: NH-501 and NH-502 cover 74.1% of the metro's population, and 20 Hillsborough County towns with 109,570 residents remain in NH-500 Balance of State. Bridgeport stays excluded: CT-503's boundary moves from Fairfield County towns to the planning-region footprint (Shelton leaves; Bridgewater and New Milford enter), and the published counts cannot be reallocated. The Seattle, Racine and Yuba City holds now give specific reasons, such as King County's 2017 change to canvassing 396 of 398 tracts. A pair needs both study variables, so a documented unsheltered-count break holds it even when its bed comparison is clean.
+
+### 2018 bed counts, Kingston and Ithaca
+
+HUD publishes no per-CoC 2018 HIC reports, and its 2018 state PDFs return 404. Four study-area CoCs have implausible 2018 values, so their 2017–18 and 2018–19 bed comparisons are held (PIT stays accepted):
+
+| CoC | Year-round ES+TH+SH, 2017 → 2018 → 2019 | RRH, 2017 → 2018 → 2019 |
+| --- | --- | --- |
+| TN-501 Memphis | 1,524 → 1,103 → 1,415 | 567 → 180 → 387 |
+| LA-503 New Orleans | 1,053 → 779 → 1,053 | 665 → 702 → 634 |
+| VA-503 Virginia Beach | 248 → 128 → 169 | 70 → 270 → 150 |
+| MA-515 Fall River | 294 → 344 → 281 | 300 → 213 → 11 |
+
+Kingston's 2012 HUD summary (321 year-round beds) includes the 200-bed Ulster County DSS motel row that the project table lists as overflow/voucher. The corrected endpoint is 121 beds (91 ES + 30 TH), with 321 kept as a sensitivity value. Ithaca's 2018–20 counts match the local reports and stay accepted.
+
+### Missing unsheltered counts
+
+All 408 pairs held for a missing unsheltered count were searched for locally conducted counts. None qualified. The northern California areas (CA-5xx CoCs) had only a single search pass, because that review was stopped when the machine ran low on memory; they deserve a second pass. A local count must report its own count-night result, not repeat the prior year's carried-forward number. For example, Kane County's 2018 figure (25) is the carried-forward 2017 value quoted from HUD's own report, and Santa Barbara's "January 2014" figure equals the observed 2013 count. Each held pair now names the CoC and year without an observed count. The 103 member CoCs with gaps are listed in [unsheltered-count-gaps.csv](../recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv), which feeds the two-year pair ledger (bead `coclab-augmented-msa-pair-recovery-i3wp5.8`). Most are documented biennial counts, such as Los Angeles before 2015, Detroit, Multnomah County and the suburban Cook and DuPage County CoCs.
+
 ## Joint review complete
 
 The eligibility ledgers contain 791 controlled same-year pairs and 600 one-year lag triplets. Milwaukee adds the 2022–23 pair and the 2022–24 triplet. All cases tracked in bead `coclab-augmented-msa-scope-review-fa6tx` have a disposition.
