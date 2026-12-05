@@ -6,6 +6,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+import hhplab.sources.augmented_msa_panel as panel_module
+from hhplab.geographies.msa.augmented import AUGMENTED_ROSTER_VERSION
 from hhplab.recipe.default_adapters import register_defaults
 from hhplab.recipe.executor import execute_recipe
 from hhplab.recipe.loader import load_recipe
@@ -14,7 +16,11 @@ from hhplab.sources.augmented_msa_panel import (
     build_augmented_msa_recipe_inputs,
     merge_2024_2025_hash_witness,
 )
-from hhplab.storage.provenance import ProvenanceBlock, write_parquet_with_provenance
+from hhplab.storage.provenance import (
+    ProvenanceBlock,
+    read_provenance,
+    write_parquet_with_provenance,
+)
 
 RECIPE = {
     "version": 1,
@@ -322,3 +328,272 @@ def test_augmented_msa_adapter_rejects_unsupported_required_measure() -> None:
     report = run_preflight(recipe)
     errors = [finding.message for finding in report.findings if finding.severity.value == "error"]
     assert any("does not support required measures" in message for message in errors)
+
+
+def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    roster_dir = tmp_path / "roster"
+    controls_dir = tmp_path / "controls"
+    roster_dir.mkdir()
+    controls_dir.mkdir()
+    root = tmp_path / "project"
+    for relative, content in (
+        ("recipes/site-inputs/augmented-msa/count-curation.json", '{"pairs": [], "endpoints": []}'),
+        ("recipes/site-inputs/augmented-msa/biennial-count-curation.json", '{"pairs": []}'),
+        (
+            "recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv",
+            "area_id,coc_id,pattern\n",
+        ),
+        (
+            "recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv",
+            "coc_id\nCO-500\n",
+        ),
+        (
+            "recipes/site-inputs/shelter-capacity-curation/pair-decisions.csv",
+            "msa_id,frozen_coc_ids\n",
+        ),
+        (
+            "recipes/site-inputs/shelter-capacity-curation/targeted-reviews.json",
+            "{}",
+        ),
+        (panel_module.HASH_WITNESS_EVIDENCE_PATH, "coc_id\nCO-500\n"),
+    ):
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    crosswalk_path = roster_dir / "augmented_msa_county_crosswalk_v1.parquet"
+    crosswalk_path.write_text("fixture")
+    pd.DataFrame({"placeholder": [1]}).to_parquet(
+        roster_dir / panel_module.GEOMETRY_HASH_EQUIVALENCE_FILENAME
+    )
+    archive_path = tmp_path / "archive.csv"
+    archive_path.write_text("placeholder\n1\n")
+
+    years = list(range(2010, 2026))
+    area_id = "augmented-12345"
+    roster_version = AUGMENTED_ROSTER_VERSION
+    roster = pd.DataFrame(
+        {
+            "area_id": [area_id],
+            "anchor_cbsa": ["12345"],
+            "roster_version": [roster_version],
+            "name": ["Fixture"],
+        }
+    )
+    roster_frames = {
+        "roster": roster,
+        "coverage": roster[["area_id", "anchor_cbsa", "roster_version"]].copy(),
+        "memberships": pd.DataFrame(
+            {
+                "area_id": [area_id],
+                "coc_id": ["CO-500"],
+                "roster_version": [roster_version],
+            }
+        ),
+    }
+    endpoint_rows = pd.DataFrame(
+        {
+            "area_id": [area_id] * len(years),
+            "anchor_cbsa": ["12345"] * len(years),
+            "roster_version": [roster_version] * len(years),
+            "year": years,
+            "pit_status": ["observed"] * len(years),
+            "hic_status": ["observed"] * len(years),
+            "pit_scope_usable": [True] * len(years),
+            "hic_scope_usable": [True] * len(years),
+            "pit_unsheltered": [10] * len(years),
+            "pit_sheltered": [20] * len(years),
+            "shelter_beds": [30] * len(years),
+            "pit_total": [30] * len(years),
+            "flags": [""] * len(years),
+        }
+    )
+    endpoint_audit = pd.DataFrame(
+        {"area_id": [area_id] * len(years), "coc_id": ["CO-500"] * len(years), "year": years}
+    )
+    annual = pd.DataFrame(
+        {
+            "area_id": [area_id],
+            "anchor_cbsa": ["12345"],
+            "first_year": [2010],
+            "last_year": [2011],
+            "disposition": ["accepted"],
+            "pit_disposition": ["accepted"],
+            "flags": [""],
+        }
+    )
+    biennial = pd.DataFrame(
+        {
+            "area_id": [area_id],
+            "anchor_cbsa": ["12345"],
+            "first_year": [2010],
+            "last_year": [2012],
+            "disposition": ["held"],
+            "pit_disposition": ["held"],
+            "flags": ["biennial_evidence_review_incomplete"],
+        }
+    )
+    controls_frames = {
+        "population": pd.DataFrame(
+            {
+                "area_id": [area_id] * len(years),
+                "year": years,
+                "roster_version": [roster_version] * len(years),
+                "population": [100] * len(years),
+            }
+        ),
+        "unemployment": pd.DataFrame(
+            {
+                "area_id": [area_id] * (len(years) + 2),
+                "year": years + [2024, 2025],
+                "roster_version": [roster_version] * (len(years) + 2),
+                "period": ["annual_M13"] * len(years) + ["matched_2024_25"] * 2,
+                "unemployment_rate": [4.0] * (len(years) + 2),
+            }
+        ),
+        "zori": pd.DataFrame(
+            {
+                "area_id": [area_id] * len(years),
+                "year": years,
+                "roster_version": [roster_version] * len(years),
+                "zori": [1000] * len(years),
+            }
+        ),
+        "control_support": pd.DataFrame(
+            {
+                "area_id": [area_id],
+                "roster_version": [roster_version],
+                "county_fips": ["12345"],
+            }
+        ),
+    }
+
+    def fake_read_parquet_inputs(
+        directory: Path, filenames: dict[str, str]
+    ) -> dict[str, pd.DataFrame]:
+        source = roster_frames if Path(directory) == roster_dir else controls_frames
+        return {key: source[key].copy() for key in filenames}
+
+    provenance = ProvenanceBlock(
+        geo_type="augmented_msa",
+        definition_version=roster_version,
+        extra={
+            "roster_version": roster_version,
+            "input_sha256": {"county_crosswalk": panel_module._sha256(crosswalk_path)},
+        },
+    )
+    monkeypatch.setattr(panel_module, "_read_parquet_inputs", fake_read_parquet_inputs)
+    monkeypatch.setattr(panel_module, "read_provenance", lambda path: provenance)
+    monkeypatch.setattr(
+        panel_module,
+        "inherit_matching_legacy_endpoint_overrides",
+        lambda *args: pd.DataFrame(),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "merge_2024_2025_hash_witness",
+        lambda archive, *args: archive,
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "load_augmented_msa_count_sources",
+        lambda root: (pd.DataFrame(), pd.DataFrame()),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "build_augmented_msa_endpoints",
+        lambda *args, **kwargs: (endpoint_rows.copy(), endpoint_audit.copy()),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "build_augmented_msa_pair_ledger",
+        lambda *args, **kwargs: annual.copy(),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "load_hud_hic_supplement",
+        lambda path: (pd.DataFrame(), "fixture-sha256"),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "build_augmented_msa_endpoint_audit",
+        lambda frame, supplement, digest: frame.copy(),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "build_augmented_msa_biennial_pair_ledger",
+        lambda endpoints, audit, curation: biennial.copy(),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "build_augmented_msa_area_audit",
+        lambda audit: pd.DataFrame(
+            {"area_id": [area_id] * len(years), "year": years, "audit_flags": [""] * len(years)}
+        ),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "build_augmented_msa_pair_audit",
+        lambda audit, pairs, areas: pd.DataFrame(
+            {
+                "area_id": pairs["area_id"],
+                "first_year": pairs["first_year"],
+                "last_year": pairs["last_year"],
+                "first_all_columns_shelter_beds": [30] * len(pairs),
+                "last_all_columns_shelter_beds": [30] * len(pairs),
+                "hic_source_set_change": [False] * len(pairs),
+                "pit_source_set_change": [False] * len(pairs),
+                "audit_flags": [""] * len(pairs),
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        panel_module,
+        "validate_augmented_msa_panel_frame",
+        lambda *args, **kwargs: None,
+    )
+
+    outputs = build_augmented_msa_recipe_inputs(
+        project_root=root,
+        roster_dir=roster_dir,
+        controls_dir=controls_dir,
+        output_dir=tmp_path / "built",
+        archive_comparisons=archive_path,
+    )
+
+    assert outputs["biennial_pair_ledger"].is_file()
+    biennial_frame = pd.read_parquet(outputs["biennial_pair_ledger"])
+    annual_keys = set(
+        map(
+            tuple,
+            pd.read_parquet(outputs["pair_ledger"])[["area_id", "first_year", "last_year"]]
+            .itertuples(index=False, name=None),
+        )
+    )
+    biennial_keys = set(
+        map(
+            tuple,
+            biennial_frame[["area_id", "first_year", "last_year"]].itertuples(
+                index=False, name=None
+            ),
+        )
+    )
+    pit_keys = set(
+        map(
+            tuple,
+            pd.read_parquet(outputs["pit_pair_ledger"])[
+                ["area_id", "first_year", "last_year"]
+            ].itertuples(index=False, name=None),
+        )
+    )
+    assert biennial_frame["max_flag_level"].eq("material").all()
+    assert annual_keys.isdisjoint(biennial_keys)
+    assert pit_keys.isdisjoint(biennial_keys)
+    consumed_paths = {
+        entry["path"]
+        for entry in read_provenance(outputs["biennial_pair_ledger"]).extra["consumed_inputs"]
+    }
+    assert any(path.endswith("biennial-count-curation.json") for path in consumed_paths)
+    assert any(path.endswith("unsheltered-count-gaps.csv") for path in consumed_paths)

@@ -20,6 +20,9 @@ MASKED_YEARS = frozenset({2021})
 PIT_2024_SOURCE = "data/curated/pit/pit_vintage__P2024.parquet"
 PIT_2025_SOURCE = "data/curated/pit/pit_vintage__P2025.parquet"
 HIC_SOURCE_PATTERN = "data/curated/hic/hic__H{year}.parquet"
+MERGER_PREDECESSORS_SOURCE = "recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv"
+# Entries are (frozen_member_coc_id, year, predecessor_coc_id): reason.
+HIC_PREDECESSOR_OMISSION_ALLOWLIST: dict[tuple[str, int, str], str] = {}
 FIRST_YEAR_COUNT_EXCLUSIONS = {
     "first_year_pit_sheltered_exclusion": ("pit_sheltered", "pit_total"),
     "first_year_shelter_beds_exclusion": ("shelter_beds",),
@@ -71,6 +74,18 @@ def _text(value: object) -> str:
     return "" if value is None or pd.isna(value) else str(value)
 
 
+def _load_merger_predecessors(repo_root: Path) -> pd.DataFrame:
+    path = repo_root / MERGER_PREDECESSORS_SOURCE
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Missing CoC merger predecessor registry {path}; "
+            "restore the curated registry before building augmented MSA endpoints."
+        )
+    return pd.read_csv(path, dtype=str).assign(
+        merger_year=lambda frame: frame["merger_year"].astype(int)
+    )
+
+
 def _single_value(values: pd.Series) -> object:
     observed = values.loc[values.notna()].unique()
     return observed[0] if len(observed) == 1 else pd.NA
@@ -119,6 +134,7 @@ def build_augmented_msa_endpoints(
     hic_observations: pd.DataFrame,
     coc_year_scopes: pd.DataFrame | None = None,
     endpoint_curation: pd.DataFrame | None = None,
+    merger_predecessors: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build area/year observations and an auditable CoC/year source detail.
 
@@ -190,6 +206,21 @@ def build_augmented_msa_endpoints(
 
     pit = pit_observations.copy()
     hic = hic_observations.copy()
+    if merger_predecessors is None:
+        merger_predecessors = _load_merger_predecessors(Path(__file__).resolve().parents[2])
+    predecessor_columns = {
+        "predecessor_coc_id", "final_successor_coc_id", "merger_year"
+    }
+    if not predecessor_columns.issubset(merger_predecessors.columns):
+        raise ValueError(
+            "merger_predecessors requires predecessor_coc_id, final_successor_coc_id, "
+            "and merger_year columns."
+        )
+    predecessors_by_member: dict[str, list[tuple[str, int]]] = {}
+    for row in merger_predecessors.itertuples(index=False):
+        predecessors_by_member.setdefault(str(row.final_successor_coc_id), []).append(
+            (str(row.predecessor_coc_id), int(row.merger_year))
+        )
     pit["coc_id"] = pit["coc_id"].astype(str)
     hic["coc_id"] = hic["coc_id"].astype(str)
     pit_observed_masks = {
@@ -225,8 +256,19 @@ def build_augmented_msa_endpoints(
             override = override_lookup.get((base["coc_id"], year), {})
             pit_ids = _split_ids(scope.get("pit_source_coc_ids"), base["coc_id"])
             hic_ids = _split_ids(scope.get("hic_source_coc_ids"), base["coc_id"])
+            automatic_predecessors = [
+                predecessor
+                for predecessor, merger_year in predecessors_by_member.get(base["coc_id"], [])
+                if year < merger_year
+                and predecessor not in hic_ids
+                and (year, predecessor) in hic.index
+            ]
+            if automatic_predecessors:
+                hic_ids.extend(automatic_predecessors)
             pit_op = _operation(scope.get("pit_count_operation"))
             hic_op = _operation(scope.get("hic_count_operation"))
+            if automatic_predecessors:
+                hic_op = "sum"
             pit_preagg = set(_split_ids(scope.get("pit_preaggregated_source_coc_ids"), "")) - {""}
             hic_preagg = set(_split_ids(scope.get("hic_preaggregated_source_coc_ids"), "")) - {""}
             pit_rows = [
@@ -331,12 +373,12 @@ def build_augmented_msa_endpoints(
                         str(row.get("source_ref", "")) for row, _ in hic_valid_rows
                     ),
                     "pit_flags": "|".join(sorted(set(pit_flags))),
-                    "endpoint_flag": override.get("flag", ""),
-                    "endpoint_evidence": override.get("evidence", ""),
+                    "endpoint_flag": _text(override.get("flag", "")),
+                    "endpoint_evidence": _text(override.get("evidence", "")),
                     "local_pit_total": override.get("local_pit_total", pd.NA),
                     "local_pit_sheltered": override.get("local_pit_sheltered", pd.NA),
                     "local_pit_unsheltered": override.get("local_pit_unsheltered", pd.NA),
-                    "local_pit_scope_note": override.get("local_pit_scope_note", ""),
+                    "local_pit_scope_note": _text(override.get("local_pit_scope_note", "")),
                     "pit_sensitivity_total": override.get("pit_sensitivity_total", pd.NA),
                     "pit_sensitivity_unsheltered": override.get(
                         "pit_sensitivity_unsheltered", pd.NA
@@ -344,7 +386,8 @@ def build_augmented_msa_endpoints(
                     "hic_sensitivity_shelter_beds": override.get(
                         "hic_sensitivity_shelter_beds", pd.NA
                     ),
-                    "sensitivity_note": override.get("sensitivity_note", ""),
+                    "sensitivity_note": _text(override.get("sensitivity_note", "")),
+                    "hic_predecessor_auto_sum": bool(automatic_predecessors),
                     "scope_basis": scope.get(
                         "scope_basis", "frozen augmented roster; source CoC used"
                     ),
@@ -367,6 +410,25 @@ def build_augmented_msa_endpoints(
                 }
             )
     detail = pd.DataFrame(detail_rows)
+    for row in detail.itertuples(index=False):
+        for predecessor, merger_year in predecessors_by_member.get(str(row.coc_id), []):
+            if int(row.year) >= merger_year:
+                continue
+            has_hic = (int(row.year), predecessor) in hic.index
+            has_pit = (int(row.year), predecessor) in pit.index
+            if not has_hic and not has_pit:
+                continue
+            if predecessor in str(row.hic_source_coc_ids).split("|"):
+                continue
+            reason = HIC_PREDECESSOR_OMISSION_ALLOWLIST.get(
+                (str(row.coc_id), int(row.year), predecessor)
+            )
+            if not reason or not reason.strip():
+                raise ValueError(
+                    f"Frozen member {row.coc_id} {row.year} omits merger predecessor "
+                    f"{predecessor}, which has a curated HIC or PIT row. Add it to "
+                    "hic_source_coc_ids or add a reasoned HIC_PREDECESSOR_OMISSION_ALLOWLIST entry."
+                )
     for (area_id, year), group in detail.groupby(["area_id", "year"], sort=False):
         for column in ("pit_source_coc_ids", "hic_source_coc_ids"):
             used = [
@@ -420,17 +482,27 @@ def build_augmented_msa_endpoints(
                 "flags": "|".join(
                     sorted(
                         {flag for value in group["pit_flags"] for flag in value.split("|") if flag}
-                        | {str(value) for value in group["endpoint_flag"] if value}
+                        | {
+                            flag
+                            for value in group["endpoint_flag"]
+                            for flag in _text(value).split("|")
+                            if flag
+                        }
+                        | (
+                            {"hic_predecessor_auto_sum"}
+                            if group["hic_predecessor_auto_sum"].any()
+                            else set()
+                        )
                     )
                 ),
                 "endpoint_evidence": "|".join(
-                    str(value) for value in group["endpoint_evidence"] if str(value).strip()
+                    _text(value) for value in group["endpoint_evidence"] if _text(value).strip()
                 ),
                 "local_pit_total": _single_value(group["local_pit_total"]),
                 "local_pit_sheltered": _single_value(group["local_pit_sheltered"]),
                 "local_pit_unsheltered": _single_value(group["local_pit_unsheltered"]),
                 "local_pit_scope_note": "|".join(
-                    str(value) for value in group["local_pit_scope_note"] if str(value).strip()
+                    _text(value) for value in group["local_pit_scope_note"] if _text(value).strip()
                 ),
                 "pit_sensitivity_total": _single_value(group["pit_sensitivity_total"]),
                 "pit_sensitivity_unsheltered": _single_value(group["pit_sensitivity_unsheltered"]),
@@ -438,7 +510,7 @@ def build_augmented_msa_endpoints(
                     group["hic_sensitivity_shelter_beds"]
                 ),
                 "sensitivity_note": "|".join(
-                    str(value) for value in group["sensitivity_note"] if str(value).strip()
+                    _text(value) for value in group["sensitivity_note"] if _text(value).strip()
                 ),
                 "scope_review_questions": "|".join(
                     str(value) for value in group["scope_review_question"] if str(value).strip()
@@ -777,7 +849,16 @@ def build_augmented_msa_pair_ledger(
                     }
                 )
             )
-            combined_flags = "|".join(value for value in (_text(flags), endpoint_flags) if value)
+            combined_flags = "|".join(
+                sorted(
+                    {
+                        flag
+                        for value in (_text(flags), endpoint_flags)
+                        for flag in value.split("|")
+                        if flag and flag.lower() != "nan"
+                    }
+                )
+            )
             # Normalize a count definition for one comparison of shared endpoints.
             count_exclusions = {}
             for field, count_columns in FIRST_YEAR_COUNT_EXCLUSIONS.items():
@@ -807,6 +888,13 @@ def build_augmented_msa_pair_ledger(
                     "reason": reason,
                     "evidence": evidence,
                     "flags": combined_flags,
+                    "sensitivity_first_shelter_beds": custom.get(
+                        "sensitivity_first_shelter_beds", pd.NA
+                    ),
+                    "sensitivity_last_shelter_beds": custom.get(
+                        "sensitivity_last_shelter_beds", pd.NA
+                    ),
+                    "pair_sensitivity_note": _text(custom.get("sensitivity_note", "")),
                     "pit_complete": bool(pit_complete),
                     "hic_complete": bool(hic_complete),
                     "archive_review_threshold_met": bool(material_geometry_review),
@@ -817,6 +905,8 @@ def build_augmented_msa_pair_ledger(
     ledger = pd.DataFrame(result)
     for field in FIRST_YEAR_COUNT_EXCLUSIONS:
         ledger[field] = pd.array(ledger.get(field, [None] * len(ledger)), dtype="Int64")
+    for field in ("sensitivity_first_shelter_beds", "sensitivity_last_shelter_beds"):
+        ledger[field] = pd.array(ledger[field], dtype="Int64")
     return ledger
 
 

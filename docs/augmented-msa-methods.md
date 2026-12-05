@@ -321,3 +321,28 @@ estimated population is below half a resident per area.
   county populations times the crosswalk fractions. Assign the calendar-year
   rent estimate to the following January PIT year. [Zillow research
   data](https://www.zillow.com/research/data/)
+
+## Count safeguards, capacity sensitivities and flag levels
+
+These rules were added on December 4, 2026. They do not change any pair disposition or primary count.
+
+**Merger predecessors.** HUD's 2024-vintage PIT workbook reports historical counts under the successor CoC, while the annual HIC files list a predecessor separately until its merger. `recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv` lists the predecessors from the workbook's "CoC Mergers" tab, resolves chains to the final successor, and adds KS-501 (Wyandotte County, merged into MO-604), which the tab omits. When a predecessor has its own HIC row before its merger year, the endpoint builder adds it to the successor's year-round bed total and marks the endpoint `hic_predecessor_auto_sum`. The build stops if a frozen-member endpoint still leaves out a predecessor that has its own HIC or PIT row, unless `HIC_PREDECESSOR_OMISSION_ALLOWLIST` in `hhplab/sources/augmented_msa_counts.py` names the case with a reason. LA-501, CA-615 and TX-625 are not in the list, because no source establishes a successor for them.
+
+**All-columns shelter beds.** The primary exposure is year-round ES+TH+SH beds. For a gross-capacity sensitivity, `hhplab/sources/augmented_msa_audit.py` adds seasonal and overflow/voucher ES beds from HUD's 2007–2025 HIC counts-by-CoC workbook (its SHA-256 is recorded in the build provenance), summed over each endpoint's HIC source CoCs. A reviewed all-columns total in the count curation takes precedence. Every observed endpoint has a total; the 57 without one have no year-round total either. Pairs carry `first_all_columns_shelter_beds` and `last_all_columns_shelter_beds`. Matched-category values for HIC column moves are pair fields (`sensitivity_first_shelter_beds`, `sensitivity_last_shelter_beds`, `pair_sensitivity_note`), because they apply to only one comparison. The pilot reports a fit on all-columns beds and one on matched-category beds where they exist.
+
+**Audit flags.** The audit adds informational flags in a separate `audit_flags` column, which never enters `flags` or a sensitivity sample:
+- `sheltered_pit_exceeds_year_round_beds`: sheltered PIT is more than 1.3 times year-round beds. The threshold was fixed before any estimates were examined. Accepted pairs reach it in 15 areas, most persistently Kingston (13 pairs), Trenton–Princeton (6), Oxnard–Thousand Oaks–Ventura (6) and Springfield, Massachusetts (5). In these areas year-round beds understate the shelter capacity people were counted in, so read results with the all-columns sensitivity in view.
+- `repeated_unsheltered_count` and `repeated_year_round_beds`: a nonzero value equals the previous observed year's value (never bridging 2021). Each case in accepted pairs has been checked against HUD and local reports; see the scope-review doc.
+- `hic_source_set_change` and `pit_source_set_change`: an accepted pair's endpoints use different source CoCs or operations, which is a cheap check for a missed predecessor sum.
+
+**Flag levels.** Every flag has a level in `FLAG_LEVELS` or `FLAG_PREFIX_LEVELS` (`hhplab/sources/augmented_msa_flags.py`); an unknown flag stops the build with an instruction to register it.
+
+| Level | Meaning | Examples |
+| --- | --- | --- |
+| info | A check was completed and adds no comparability concern. | `boundary_residual_negligible`, `county_based_membership_scope_verified`, `repeated_value_verified` |
+| caution | The pair is usable, but its interpretation or capacity measure has a documented sensitivity. | `pandemic_2022_endpoint`, `pit_heavy_rain`, `hic_column_move_below_threshold`, `repeated_value_unresolved` |
+| material | A reason to hold the pair: a missing or carried-forward count, an unresolved scope, or a broken comparison. | `unsheltered_count_carried_forward:<COC>:<YEAR>`, `boundary_residual_material`, `hic_column_move_over_threshold` |
+
+Accepted pairs therefore top out at caution, and a test enforces this. Pairs and triplets carry `max_flag_level`; a triplet takes the higher level of its two pairs. Every pair touching 2022 carries `pandemic_2022_endpoint`, because the shelter system was still unwinding non-congregate placements. The pilot keeps the historical "unflagged" fits for comparability, which drop any pair with any flag, and adds "no-caution" fits (levels none and info) and "no-material" fits (none, info and caution).
+
+**Two-year pairs.** Areas whose member CoCs count unsheltered people only every other year get a separate ledger, `augmented_msa_biennial_pair_ledger_v1.parquet`, keyed by two-year spans with both endpoints observed and no span crossing 2021. Its decisions are in `recipes/site-inputs/augmented-msa/biennial-count-curation.json`. It is never mixed into the annual ledger or the triplets.

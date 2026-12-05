@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
+from hhplab.sources import augmented_msa_counts as augmented_counts
 from hhplab.sources.augmented_msa_counts import (
     build_augmented_msa_endpoints,
     build_augmented_msa_pair_ledger,
@@ -98,6 +99,122 @@ def test_endpoint_uses_whole_coc_counts_and_combined_hic_beds(endpoints_and_deta
         "CO-503",
         "NY-508",
     ]
+
+
+MERGER_PREDECESSOR_FIXTURE = pd.DataFrame(
+    {
+        "predecessor_coc_id": ["CO-502"],
+        "successor_coc_id": ["CO-503"],
+        "final_successor_coc_id": ["CO-503"],
+        "merger_year": [2025],
+    }
+)
+MERGER_HIC_ROW = pd.DataFrame(
+    {
+        "hic_year": [2024],
+        "coc_id": ["CO-502"],
+        "hic_shelter_year_round_beds": [5],
+    }
+)
+
+
+def test_hic_merger_predecessor_is_automatically_summed_and_flagged():
+    endpoints, detail = build_augmented_msa_endpoints(
+        ROSTER, MEMBERSHIPS, PIT_ROWS, pd.concat([HIC_ROWS, MERGER_HIC_ROW]),
+        merger_predecessors=MERGER_PREDECESSOR_FIXTURE,
+    )
+
+    denver = endpoints.query("area_id == 'augmented-19740' and year == 2024").iloc[0]
+    detail_row = detail.query("coc_id == 'CO-503' and year == 2024").iloc[0]
+    assert denver["shelter_beds"] == 85
+    assert detail_row["hic_source_coc_ids"] == "CO-503|CO-502"
+    assert "hic_predecessor_auto_sum" in denver["flags"].split("|")
+
+
+def test_explicit_hic_predecessor_scope_matches_automatic_sum():
+    hic = pd.concat([HIC_ROWS, MERGER_HIC_ROW])
+    auto, _ = build_augmented_msa_endpoints(
+        ROSTER, MEMBERSHIPS, PIT_ROWS, hic,
+        merger_predecessors=MERGER_PREDECESSOR_FIXTURE,
+    )
+    scopes = pd.DataFrame(
+        {
+            "coc_id": ["CO-503"], "year": [2024],
+            "hic_source_coc_ids": ["CO-503|CO-502"], "hic_count_operation": ["sum"],
+        }
+    )
+    explicit, detail = build_augmented_msa_endpoints(
+        ROSTER, MEMBERSHIPS, PIT_ROWS, hic, scopes,
+        merger_predecessors=MERGER_PREDECESSOR_FIXTURE,
+    )
+    explicit_value = explicit.query(
+        "area_id == 'augmented-19740' and year == 2024"
+    ).iloc[0]["shelter_beds"]
+    automatic_value = auto.query(
+        "area_id == 'augmented-19740' and year == 2024"
+    ).iloc[0]["shelter_beds"]
+    assert explicit_value == automatic_value
+    explicit_detail = detail.query("coc_id == 'CO-503' and year == 2024").iloc[0]
+    assert not explicit_detail["hic_predecessor_auto_sum"]
+
+
+def test_predecessor_validation_requires_explicit_reasoned_allowlist(monkeypatch):
+    predecessor_pit = pd.DataFrame(
+        {
+            "pit_year": [2024], "coc_id": ["CO-502"], "pit_total": [1],
+            "pit_sheltered": [1], "pit_unsheltered": [0],
+            "unsheltered_count_observed": [True],
+        }
+    )
+    with pytest.raises(ValueError, match="omits merger predecessor CO-502"):
+        build_augmented_msa_endpoints(
+            ROSTER, MEMBERSHIPS, pd.concat([PIT_ROWS, predecessor_pit]), HIC_ROWS,
+            merger_predecessors=MERGER_PREDECESSOR_FIXTURE,
+        )
+
+    monkeypatch.setitem(
+        augmented_counts.HIC_PREDECESSOR_OMISSION_ALLOWLIST,
+        ("CO-503", 2024, "CO-502"),
+        "PIT source is included under the successor; no separate HIC row exists.",
+    )
+    _, detail = build_augmented_msa_endpoints(
+        ROSTER, MEMBERSHIPS, pd.concat([PIT_ROWS, predecessor_pit]), HIC_ROWS,
+        merger_predecessors=MERGER_PREDECESSOR_FIXTURE,
+    )
+    allowed_detail = detail.query("coc_id == 'CO-503' and year == 2024").iloc[0]
+    assert not allowed_detail["hic_predecessor_auto_sum"]
+
+
+def test_blank_endpoint_annotations_and_pair_sensitivity_are_normalized():
+    curation = pd.DataFrame(
+        {
+            "coc_id": ["CO-503", "CO-503"], "year": [2024, 2025],
+            "flag": [float("nan"), "reviewed"],
+            "evidence": [float("nan"), "source-ref"],
+            "sensitivity_note": [float("nan"), "endpoint note"],
+        }
+    )
+    endpoints, _ = build_augmented_msa_endpoints(
+        ROSTER, MEMBERSHIPS, PIT_ROWS, HIC_ROWS, endpoint_curation=curation
+    )
+    denver = endpoints.query("area_id == 'augmented-19740' and year == 2024").iloc[0]
+    assert "nan" not in denver["flags"].lower()
+    assert "nan" not in denver["endpoint_evidence"].lower()
+    assert "nan" not in denver["sensitivity_note"].lower()
+
+    decisions = pd.DataFrame(
+        {
+            "area_id": ["augmented-19740"], "first_year": [2024], "last_year": [2025],
+            "sensitivity_first_shelter_beds": [75], "sensitivity_last_shelter_beds": [81],
+            "sensitivity_note": ["matched category totals"],
+        }
+    )
+    pair = build_augmented_msa_pair_ledger(
+        endpoints, MEMBERSHIPS.query("area_id == 'augmented-19740'"), pair_curation=decisions
+    ).query("first_year == 2024").iloc[0]
+    assert pair["sensitivity_first_shelter_beds"] == 75
+    assert pair["sensitivity_last_shelter_beds"] == 81
+    assert pair["pair_sensitivity_note"] == "matched category totals"
 
 
 def test_pair_ledger_masks_2021_and_holds_material_archive_change(endpoints_and_detail):

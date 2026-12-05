@@ -10,6 +10,18 @@ import numpy as np
 import pandas as pd
 
 from hhplab.geographies.msa.augmented import AUGMENTED_ROSTER_VERSION
+from hhplab.sources.augmented_msa_audit import (
+    HIC_WORKBOOK,
+    build_augmented_msa_area_audit,
+    build_augmented_msa_endpoint_audit,
+    build_augmented_msa_pair_audit,
+    load_hud_hic_supplement,
+)
+from hhplab.sources.augmented_msa_biennial import (
+    BIENNIAL_PAIR_LEDGER_FILENAME,
+    build_augmented_msa_biennial_pair_ledger,
+    read_augmented_msa_biennial_curation,
+)
 from hhplab.sources.augmented_msa_counts import (
     COUNT_YEARS,
     HIC_SOURCE_PATTERN,
@@ -20,6 +32,7 @@ from hhplab.sources.augmented_msa_counts import (
     inherit_matching_legacy_endpoint_overrides,
     load_augmented_msa_count_sources,
 )
+from hhplab.sources.augmented_msa_flags import max_flag_level
 from hhplab.storage.provenance import (
     ProvenanceBlock,
     read_provenance,
@@ -30,6 +43,8 @@ PANEL_FILENAME = "augmented_msa_panel_v1.parquet"
 PAIR_LEDGER_FILENAME = "augmented_msa_pair_ledger_v1.parquet"
 PIT_PAIR_LEDGER_FILENAME = "augmented_msa_pit_pair_ledger_v1.parquet"
 ENDPOINT_AUDIT_FILENAME = "augmented_msa_endpoint_audit_v1.parquet"
+BIENNIAL_CURATION_PATH = "recipes/site-inputs/augmented-msa/biennial-count-curation.json"
+BIENNIAL_GAPS_RELATIVE_PATH = "recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv"
 ROSTER_FILES = {
     "roster": "augmented_msa_roster_v1.parquet",
     "coverage": "augmented_msa_coverage_v1.parquet",
@@ -223,6 +238,11 @@ def _normalize_parquet_objects(frame: pd.DataFrame) -> pd.DataFrame:
         if str in kinds and len(kinds) > 1:
             result[column] = result[column].astype("string")
     return result
+
+
+def _append_flag(value: object, flag: str) -> str:
+    current = "" if value is None or pd.isna(value) else str(value)
+    return "|".join(sorted(set(filter(None, current.split("|"))) | {flag}))
 
 
 def validate_augmented_msa_panel_frame(
@@ -465,6 +485,31 @@ def build_augmented_msa_recipe_inputs(
         )
         pair_ledger = pd.concat([pair_ledger, memberless_pairs], ignore_index=True, sort=False)
 
+    hic_supplement, hic_workbook_sha256 = load_hud_hic_supplement(root / HIC_WORKBOOK)
+    endpoint_audit = build_augmented_msa_endpoint_audit(
+        endpoint_audit, hic_supplement, hic_workbook_sha256
+    )
+    biennial_curation_path = root / BIENNIAL_CURATION_PATH
+    biennial_curation = read_augmented_msa_biennial_curation(biennial_curation_path)
+    biennial_pair_ledger = build_augmented_msa_biennial_pair_ledger(
+        endpoints, endpoint_audit, biennial_curation
+    )
+    biennial_pair_ledger["max_flag_level"] = biennial_pair_ledger["flags"].map(max_flag_level)
+    area_audit = build_augmented_msa_area_audit(endpoint_audit)
+    pair_audit = build_augmented_msa_pair_audit(endpoint_audit, pair_ledger, area_audit)
+    pair_ledger = pair_ledger.merge(
+        pair_audit,
+        on=["area_id", "first_year", "last_year"],
+        how="left",
+        validate="one_to_one",
+    )
+
+    pandemic_pairs = pair_ledger["first_year"].eq(2022) | pair_ledger["last_year"].eq(2022)
+    pair_ledger.loc[pandemic_pairs, "flags"] = pair_ledger.loc[
+        pandemic_pairs, "flags"
+    ].map(lambda value: _append_flag(value, "pandemic_2022_endpoint"))
+    pair_ledger["max_flag_level"] = pair_ledger["flags"].map(max_flag_level)
+
     for name, frame in controls.items():
         source_path = controls_path / CONTROL_FILES[name]
         input_provenance = read_provenance(source_path)
@@ -529,6 +574,12 @@ def build_augmented_msa_recipe_inputs(
     panel = panel.merge(
         endpoints,
         on=["area_id", "anchor_cbsa", "roster_version", "year"],
+        how="left",
+        validate="one_to_one",
+    )
+    panel = panel.merge(
+        area_audit,
+        on=["area_id", "year"],
         how="left",
         validate="one_to_one",
     )
@@ -631,8 +682,11 @@ def build_augmented_msa_recipe_inputs(
         *(controls_path / filename for filename in CONTROL_FILES.values()),
         root / PIT_2024_SOURCE,
         root / PIT_2025_SOURCE,
+        root / HIC_WORKBOOK,
         *(root / HIC_SOURCE_PATTERN.format(year=year) for year in COUNT_YEARS),
         count_curation_path,
+        biennial_curation_path,
+        root / BIENNIAL_GAPS_RELATIVE_PATH,
         scope_path,
         legacy_path,
         targeted_reviews_path,
@@ -659,12 +713,14 @@ def build_augmented_msa_recipe_inputs(
         "pair_ledger": destination / PAIR_LEDGER_FILENAME,
         "pit_pair_ledger": destination / PIT_PAIR_LEDGER_FILENAME,
         "endpoint_audit": destination / ENDPOINT_AUDIT_FILENAME,
+        "biennial_pair_ledger": destination / BIENNIAL_PAIR_LEDGER_FILENAME,
     }
     for key, frame in (
         ("panel", panel),
         ("pair_ledger", pair_ledger),
         ("pit_pair_ledger", pit_pairs),
         ("endpoint_audit", endpoint_audit),
+        ("biennial_pair_ledger", biennial_pair_ledger),
     ):
         artifact_provenance = ProvenanceBlock(
             geo_type=provenance.geo_type,

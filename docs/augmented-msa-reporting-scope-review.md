@@ -253,7 +253,7 @@ HUD's 2024-vintage PIT workbook reports historical counts under the successor Co
 
 | Frozen member | Predecessor added to the bed sum | Years |
 | --- | --- | --- |
-| MA-516 | MA-510 Somerville (merged 2021) | 2010–2020 |
+| MA-516 | MA-510 Gloucester/Haverhill/Salem/Essex County (merged 2021) | 2010–2020 |
 | MO-604 | KS-501 Kansas City/Wyandotte County (absent from HUD's merger tab) | 2013–2015 |
 | NY-508 | NY-524 (merged 2013), NY-517 (merged 2015) | 2010–2014 |
 | VA-501 | VA-512 Chesapeake, VA-519 Suffolk (merged 2011) | 2010 |
@@ -264,7 +264,7 @@ Once the predecessor polygons are included, Buffalo's and Kansas City's residual
 
 | Area | Decision |
 | --- | --- |
-| Boston–Cambridge–Newton | All pairs ending by 2020 are held. HUD's annual files for 2010–2020 leave about 1,933 km² of the frozen union (about 20.4% of its population, mainly in Middlesex and Worcester Counties) outside every CoC polygon, even with all predecessors included. In 2021, MA-516 grows from 1,266 to 4,481 km² and the gap closes. The pairs can be restored if dated evidence shows those towns were inside a counted CoC before 2021. |
+| Boston–Cambridge–Newton | All pairs ending by 2020 are held. HUD's annual files for 2010–2020 leave about 1,933 km² of the frozen union (about 20.4% of its population, in 45 Middlesex County municipalities) outside every CoC polygon, even with all predecessors included. In 2021, MA-516 grows from 1,266 to 4,481 km² and the gap closes. The pairs can be restored if dated evidence shows those towns were inside a counted CoC before 2021. |
 | Memphis | 2012–15 accepted with `boundary_archive_defect_confirmed`. The 2013–14 TN-501 polygon covers 1,194 km² of Shelby County's 2,023 km², while HUD's reports name Memphis/Shelby County throughout. |
 | Grand Rapids | 2013–15 accepted with `boundary_archive_defect_confirmed`: the 2013–14 MI-506 polygon is a fragment of Kent County. |
 | Virginia Beach | 2010–11 accepted with the predecessor sum; 2022–23 accepted. |
@@ -293,6 +293,48 @@ Kingston's 2012 HUD summary (321 year-round beds) includes the 200-bed Ulster Co
 ### Missing unsheltered counts
 
 All 408 pairs held for a missing unsheltered count were searched for locally conducted counts. None qualified. The northern California areas (CA-5xx CoCs) had only a single search pass, because that review was stopped when the machine ran low on memory; they deserve a second pass. A local count must report its own count-night result, not repeat the prior year's carried-forward number. For example, Kane County's 2018 figure (25) is the carried-forward 2017 value quoted from HUD's own report, and Santa Barbara's "January 2014" figure equals the observed 2013 count. Each held pair now names the CoC and year without an observed count. The 103 member CoCs with gaps are listed in [unsheltered-count-gaps.csv](../recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv), which feeds the two-year pair ledger (bead `coclab-augmented-msa-pair-recovery-i3wp5.8`). Most are documented biennial counts, such as Los Angeles before 2015, Detroit, Multnomah County and the suburban Cook and DuPage County CoCs.
+
+## Wave 4 follow-up
+
+The December 4 review settled the remaining boundary questions, checked every accepted pair with an exactly repeated value, and repeated the northern California search for local counts. Accepted pairs rise from 877 to 889. Two corrections to the wave 3 text: MA-510 is the Gloucester/Haverhill/Salem/Essex County CoC (Somerville is MA-517), and the Boston coverage gap lies entirely in Middlesex County.
+
+### Boundaries
+
+| Area | Decision |
+| --- | --- |
+| Tucson | All 13 pairs accepted with `boundary_archive_defect_confirmed`. HUD's 2010–2022 AZ-501 polygons match TIGER Pima County to within about 8 km². The 2023–2025 polygons and the frozen B2024 boundary leave out 314.5 km² of Pima County (Marana and Tucson county subdivisions; 51,417 residents in 2020 blocks), and no CoC polygon covers that area. HUD's [2024 jurisdiction crosswalk](https://files.hudexchange.info/resources/documents/CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf) assigns all of Pima County to AZ-501, and [TPCH](https://tpch.net/point-in-time-count/) describes its count as countywide, so the counted area stays the same; the hole in the frozen polygon is tracked in bead `coclab-augmented-msa-pair-recovery-i3wp5.21`. This settles the wave 3 disagreement: the 2022 difference is 51,417 residents added, none removed. |
+| Boston–Cambridge–Newton | Pairs ending by 2020 stay held. The gap is 45 Middlesex County municipalities, including Lowell, Billerica, Lexington, Watertown and Everett. HUD's [FY2021 MA-516 dashboard](https://files.hudexchange.info/reports/published/CoC_Dash_CoC_MA-516-2021_MA_2021.pdf) maps the 2020-to-2021 expansion, and no pre-2021 source puts these towns in another frozen member, so the counted population changed in 2021. |
+| Minneapolis–St. Paul | 2010–11 accepted. Adding MN-510 (merged into MN-503) leaves 6,323 residents, 0.22% of the frozen union, outside it. HUD's 2010 reports show 776 people in MN-503 and 148 in MN-510, and the 2024-vintage workbook already reports their combined 924 under MN-503; the year-round bed endpoint is 844 + 208 = 1,052. |
+
+### Repeated values
+
+All 26 accepted pairs whose unsheltered count (7) or year-round beds (19) are exactly the same at both endpoints were checked against HUD project reports and local count reports. Twenty-four are verified repeats and carry `repeated_value_verified`. For example, the Coalition for the Homeless reports 1,614 unsheltered people in both its [2018](https://irp-cdn.multiscreensite.com/2d521d2c/files/uploaded/Final-2018-Homeless-Count-Executive-Summary.pdf) and [2019](https://www.nhipdata.org/local/upload/file/2019-PIT-Report-Final%20Houston.pdf) Houston counts. Punta Gorda keeps a 90-bed total from 2017 to 2020 while its project rows change. Two stay accepted with `repeated_value_unresolved`:
+- **Rochester 2022–23.** A [June 2024 article](https://www.wxxinews.org/local-news/2024-06-27/rising-number-of-homeless-families-points-to-monroe-countys-deepening-housing-crisis) reporting 80 unsheltered people describes the January 2024 count (HUD's 2024 figure is also 80), and it confirms 42 for 2023.
+- **Erie 2019–20.** The local 2020 chart (996 sheltered, 8 unsheltered) measures a different scope from HUD's (342 sheltered, 6 unsheltered).
+
+### Northern California and Fresno
+
+A second search of the 102 held northern California pairs found no qualifying local count. Each held pair now names the CoC-year and the sources checked. Contra Costa's 2014 figure (1,329 unsheltered) equals 2013's, and no original 2014 report was found. Fresno–Madera's 2014 count took place on February 27; its pairs were already accepted, and HUD's values match the CoC's own report.
+
+### Two-year spans
+
+Areas whose member CoCs count unsheltered people only every other year now have a separate two-year pair ledger (decisions in [biennial-count-curation.json](../recipes/site-inputs/augmented-msa/biennial-count-curation.json)). A span needs observed unsheltered counts and year-round beds for every member at both endpoints, and no endpoint or middle year can be 2021.
+
+All 20 count-complete spans for Los Angeles, San Francisco, Sacramento, Portland and Atlanta are held:
+- **Documented method breaks (8 spans):**
+  - Los Angeles: LAHSA's 2015–17 youth and demographic survey changes, Orange County's move from a sample estimate to a full street count by 2019, and LAHSA's 2023 changes for 2022–24.
+  - Portland: Multnomah's more comprehensive 2019 count, and its added administrative data in 2025.
+  - San Francisco: the 2013 youth supplement, and Contra Costa's 2022 no-contact, multiplier-based count against a 2024 observational count.
+  - Atlanta: Fulton County's 2022 waiver and its service-provider and hotspot method.
+- **Atlanta 2013–15:** the 2013 and 2014 boundary files leave out 6.5% of the frozen union's population, and no source shows the polygon is an archive error.
+- **Incomplete local evidence (11 spans):** dated local count reports were not found for every member at both endpoints, so stable methods could not be confirmed.
+
+HUD's changes in how it prints CoC names are label changes, not scope changes. For Portland 2023–25, the 2024–25 geometry match covers the missing 2025 boundary file. Completing the local-report review for the incomplete spans is tracked in a follow-up bead.
+
+### Other corrections
+
+- Denver CO-503 2024: the matched-category sensitivity (7,654 beds) moves from the endpoint to the 2024–25 pair, the only comparison it applies to.
+- Five held pairs now carry a material flag that names their hold reason (`hic_column_move_over_threshold` or `pit_method_break`).
 
 ## Joint review complete
 

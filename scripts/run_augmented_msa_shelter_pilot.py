@@ -17,6 +17,7 @@ from hhplab.recipe.loader import load_recipe
 from hhplab.results.runner import run_results
 from hhplab.results.verify import verify_bundle
 from hhplab.sources.augmented_msa_counts import FIRST_YEAR_COUNT_EXCLUSIONS
+from hhplab.sources.augmented_msa_flags import FLAG_LEVEL_ORDER, max_flag_level
 from hhplab.storage.provenance import ProvenanceBlock, write_parquet_with_provenance
 
 OUTPUT_ROOT = Path.home() / "HHP-Output"
@@ -95,6 +96,14 @@ def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
     pairs["msa_id"] = pairs["anchor_cbsa"].astype(str)
     pairs["d_unsheltered"] = pairs["last_pit_unsheltered"] - pairs["first_pit_unsheltered"]
     pairs["d_beds"] = pairs["last_shelter_beds"] - pairs["first_shelter_beds"]
+    if {"first_all_columns_shelter_beds", "last_all_columns_shelter_beds"} <= set(pairs):
+        pairs["d_all_columns_beds"] = (
+            pairs["last_all_columns_shelter_beds"] - pairs["first_all_columns_shelter_beds"]
+        )
+    if {"sensitivity_first_shelter_beds", "sensitivity_last_shelter_beds"} <= set(pairs):
+        pairs["d_sensitivity_beds"] = (
+            pairs["sensitivity_last_shelter_beds"] - pairs["sensitivity_first_shelter_beds"]
+        )
     pairs["d_population"] = pairs["last_population"] - pairs["first_population"]
     matched_pair = pairs["last_year"].eq(2025)
     pairs["first_unemployment_rate"] = np.where(
@@ -134,6 +143,8 @@ def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
         default="",
     )
     pairs["analysis_flags"] = pairs["flags"].fillna("")
+    if "max_flag_level" not in pairs:
+        pairs["max_flag_level"] = pairs["analysis_flags"].map(max_flag_level)
     return pairs
 
 
@@ -148,10 +159,19 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
         validate="one_to_one",
     )
     triplets["lag_d_beds"] = triplets["d_beds_prior"]
+    for exposure in ("d_all_columns_beds", "d_sensitivity_beds"):
+        if exposure in triplets:
+            triplets[f"lag_{exposure}"] = triplets[f"{exposure}_prior"]
     triplets["year"] = triplets["last_year"]
     triplets["analysis_flags"] = [
         _flags(a, b)
         for a, b in zip(triplets.analysis_flags, triplets.analysis_flags_prior, strict=True)
+    ]
+    triplets["max_flag_level"] = [
+        max((a, b), key=FLAG_LEVEL_ORDER.__getitem__)
+        for a, b in zip(
+            triplets.max_flag_level, triplets.max_flag_level_prior, strict=True
+        )
     ]
     return triplets
 
@@ -383,6 +403,30 @@ def main() -> None:
             False,
         ),
         (
+            "augmented-no-caution",
+            augmented.loc[
+                augmented.eligible
+                & augmented.max_flag_level.map(FLAG_LEVEL_ORDER.__getitem__).lt(
+                    FLAG_LEVEL_ORDER["caution"]
+                )
+            ],
+            "area_id",
+            geometry_aug,
+            False,
+        ),
+        (
+            "augmented-no-material",
+            augmented.loc[
+                augmented.eligible
+                & augmented.max_flag_level.map(FLAG_LEVEL_ORDER.__getitem__).lt(
+                    FLAG_LEVEL_ORDER["material"]
+                )
+            ],
+            "area_id",
+            geometry_aug,
+            False,
+        ),
+        (
             "augmented-no-huge-bed-change",
             augmented.loc[augmented.eligible & augmented.d_beds.abs().le(HUGE_BED_CHANGE)],
             "area_id",
@@ -422,6 +466,28 @@ def main() -> None:
         (
             "augmented-lag-unflagged",
             aug_triplets.loc[aug_triplets.analysis_flags.eq("")],
+            "area_id",
+            geometry_aug,
+            True,
+        ),
+        (
+            "augmented-lag-no-caution",
+            aug_triplets.loc[
+                aug_triplets.max_flag_level.map(FLAG_LEVEL_ORDER.__getitem__).lt(
+                    FLAG_LEVEL_ORDER["caution"]
+                )
+            ],
+            "area_id",
+            geometry_aug,
+            True,
+        ),
+        (
+            "augmented-lag-no-material",
+            aug_triplets.loc[
+                aug_triplets.max_flag_level.map(FLAG_LEVEL_ORDER.__getitem__).lt(
+                    FLAG_LEVEL_ORDER["material"]
+                )
+            ],
             "area_id",
             geometry_aug,
             True,
@@ -482,6 +548,41 @@ def main() -> None:
             adjust_current_beds=True,
         )
     )
+    for exposure, label in (
+        ("d_all_columns_beds", "augmented-all-columns"),
+        ("d_sensitivity_beds", "augmented-matched-category-sensitivity"),
+    ):
+        if exposure not in augmented:
+            continue
+        robust_pairs = augmented.loc[augmented.eligible & augmented[exposure].notna()].copy()
+        robust_pairs["d_beds"] = robust_pairs[exposure]
+        outputs.append(
+            _runner(
+                robust_pairs,
+                label=label,
+                out=out,
+                geo="area_id",
+                geometry=geometry_aug,
+            )
+        )
+        lag_exposure = f"lag_{exposure}"
+        if lag_exposure not in aug_triplets:
+            continue
+        robust_triplets = aug_triplets.loc[
+            aug_triplets[exposure].notna() & aug_triplets[lag_exposure].notna()
+        ].copy()
+        robust_triplets["d_beds"] = robust_triplets[exposure]
+        robust_triplets["lag_d_beds"] = robust_triplets[lag_exposure]
+        outputs.append(
+            _runner(
+                robust_triplets,
+                label=f"{label}-lag",
+                out=out,
+                geo="area_id",
+                geometry=geometry_aug,
+                lagged=True,
+            )
+        )
     benchmark["disposition"] = np.where(
         benchmark.exclusion_reason.eq(""), "accepted", "excluded_by_shelter_design"
     )
@@ -632,8 +733,10 @@ def main() -> None:
         "",
         "## Sensitivity and reproduction",
         "",
-        "Flagged-count fits omit pairs with source or scope flags and triplets with any "
-        "flagged pair. The large-change fits omit observations when a bed change exceeds "
+        "Unflagged fits retain the historical definition: they omit any pair with a flag. "
+        "No-caution fits omit pairs or triplets whose strongest flag is caution or material; "
+        "no-material fits omit only pairs or triplets whose strongest flag is material. "
+        "The large-change fits omit observations when a bed change exceeds "
         f"{HUGE_BED_CHANGE:,} beds in absolute value.",
         "",
         "Run this command from the repository root to rebuild from the bundled inputs.",
