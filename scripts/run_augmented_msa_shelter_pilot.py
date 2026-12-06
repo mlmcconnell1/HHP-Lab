@@ -24,13 +24,28 @@ OUTPUT_ROOT = Path.home() / "HHP-Output"
 PACKAGE = OUTPUT_ROOT / "augmented-msa-v1-20261201"
 INPUTS = PACKAGE / "recipe-inputs-release"
 BENCHMARK = OUTPUT_ROOT / "shelter-capacity-subst-fd-trial-20261130"
-EXCLUDED = {"31700": "Manchester-Nashua", "14860": "Bridgeport"}
-NEW_ANCHORS = {"15380": "Buffalo", "19740": "Denver", "26420": "Houston"}
+STUDY_EXCLUSIONS_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "recipes/site-inputs/augmented-msa/study-exclusions.csv"
+)
 ACCEPTED = "accepted"
 CONTROLS = ["d_population", "d_unemployment"]
 PANEL_NAME = "augmented_msa_panel_v1.parquet"
 LEDGER_NAME = "augmented_msa_pair_ledger_v1.parquet"
-HUGE_BED_CHANGE = 1000
+# The relative screen scales bed changes to the area's starting inventory.
+RELATIVE_BED_CHANGE_THRESHOLD = 0.60
+# Keep the original 1,000-bed screen to show its large-metro sensitivity explicitly.
+ABSOLUTE_BED_CHANGE_THRESHOLD = 1000
+MIN_FIT_PAIRS = 10
+STUDY_EXCLUSION_COLUMNS = (
+    "area_id",
+    "anchor_cbsa",
+    "area_name",
+    "decision",
+    "reason",
+    "evidence",
+    "decided_on",
+)
 
 
 def _hash(path: Path) -> str:
@@ -55,7 +70,108 @@ def _flags(*values: object) -> str:
     )
 
 
-def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
+def read_study_exclusions(path: Path = STUDY_EXCLUSIONS_PATH) -> dict[str, str]:
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Study exclusion curation file is missing: {path}. "
+            "Restore recipes/site-inputs/augmented-msa/study-exclusions.csv."
+        )
+    exclusions = pd.read_csv(path, dtype={"area_id": str, "anchor_cbsa": str})
+    missing = set(STUDY_EXCLUSION_COLUMNS) - set(exclusions.columns)
+    if missing:
+        raise ValueError(f"Study exclusion file {path} is missing columns: {sorted(missing)}")
+    if exclusions["anchor_cbsa"].duplicated().any():
+        raise ValueError(f"Study exclusion file {path} has duplicate anchor_cbsa values.")
+    return dict(zip(exclusions.anchor_cbsa, exclusions.area_name, strict=True))
+
+
+def benchmark_common_areas(
+    frame: pd.DataFrame, benchmark: pd.DataFrame
+) -> pd.DataFrame:
+    """Keep rows whose area anchor occurs in the eligible benchmark package."""
+    benchmark_areas = set(benchmark.loc[benchmark.eligible, "msa_id"].astype(str))
+    return frame.loc[frame["anchor_cbsa"].astype(str).isin(benchmark_areas)].copy()
+
+
+def relative_bed_change_share(
+    frame: pd.DataFrame,
+    *,
+    change_column: str = "d_beds",
+    first_beds_column: str = "first_shelter_beds",
+) -> pd.Series:
+    """Absolute bed change divided by first-year area year-round beds."""
+    first_beds = frame[first_beds_column]
+    return frame[change_column].abs().div(first_beds.where(first_beds.gt(0)))
+
+
+def within_relative_bed_change(
+    frame: pd.DataFrame,
+    *,
+    change_column: str = "d_beds",
+    first_beds_column: str = "first_shelter_beds",
+) -> pd.Series:
+    return relative_bed_change_share(
+        frame, change_column=change_column, first_beds_column=first_beds_column
+    ).le(RELATIVE_BED_CHANGE_THRESHOLD)
+
+
+def within_absolute_bed_change(
+    frame: pd.DataFrame, *, change_column: str = "d_beds"
+) -> pd.Series:
+    return frame[change_column].abs().le(ABSOLUTE_BED_CHANGE_THRESHOLD)
+
+
+def within_combined_bed_change(
+    frame: pd.DataFrame,
+    *,
+    change_column: str = "d_beds",
+    first_beds_column: str = "first_shelter_beds",
+) -> pd.Series:
+    """Keep pairs that pass both screens, dropping flags from either rule."""
+    passes_absolute = within_absolute_bed_change(frame, change_column=change_column)
+    passes_relative = within_relative_bed_change(
+        frame, change_column=change_column, first_beds_column=first_beds_column
+    )
+    return passes_absolute & passes_relative
+
+
+def substitute_bed_change(frame: pd.DataFrame, alternative_column: str) -> tuple[pd.DataFrame, int]:
+    """Use an alternative bed change where available and primary beds elsewhere."""
+    if alternative_column not in frame:
+        raise ValueError(f"Cannot substitute beds: column {alternative_column!r} is missing.")
+    result = frame.copy()
+    has_alternative = result[alternative_column].notna()
+    result["d_beds"] = result[alternative_column].where(has_alternative, result["d_beds"])
+    return result, int(has_alternative.sum())
+
+
+def fit_skip_reason(
+    frame: pd.DataFrame,
+    *,
+    lagged: bool = False,
+    adjust_current_beds: bool = False,
+) -> str:
+    """Return a reason when a fit is too small or slopes are unidentified."""
+    n_pairs = len(frame)
+    if n_pairs < MIN_FIT_PAIRS:
+        return f"below_min_fit_pairs:{n_pairs}<{MIN_FIT_PAIRS}"
+    exposure = "lag_d_beds" if lagged else "d_beds"
+    design_columns = [exposure, *CONTROLS]
+    if adjust_current_beds:
+        design_columns.append("d_beds")
+    within_year = frame[design_columns].astype(float) - frame.groupby("year")[
+        design_columns
+    ].transform("mean").astype(float)
+    rank = int(np.linalg.matrix_rank(within_year.to_numpy()))
+    if rank < len(design_columns):
+        return f"rank_deficient_after_year_effects:{rank}/{len(design_columns)}"
+    return ""
+
+
+def build_augmented_pairs(
+    panel_path: Path, ledger_path: Path, exclusions: dict[str, str] | None = None
+) -> pd.DataFrame:
+    exclusions = read_study_exclusions() if exclusions is None else exclusions
     panel = pd.read_parquet(panel_path)
     ledger = pd.read_parquet(ledger_path)
     needed = {
@@ -75,9 +191,27 @@ def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
     if panel.duplicated(["area_id", "year"]).any():
         raise ValueError("Panel needs unique area_id/year rows.")
     first = panel.rename(
-        columns={c: "first_" + c for c in panel.columns if c not in {"area_id", "anchor_cbsa"}}
+        columns={
+            c: (
+                "first_panel_all_columns_shelter_beds"
+                if c == "all_columns_shelter_beds"
+                else "first_" + c
+            )
+            for c in panel.columns
+            if c not in {"area_id", "anchor_cbsa"}
+        }
     )
-    last = panel.rename(columns={c: "last_" + c for c in panel.columns if c not in {"area_id"}})
+    last = panel.rename(
+        columns={
+            c: (
+                "last_panel_all_columns_shelter_beds"
+                if c == "all_columns_shelter_beds"
+                else "last_" + c
+            )
+            for c in panel.columns
+            if c not in {"area_id"}
+        }
+    )
     pairs = ledger.merge(
         first, on=["area_id", "anchor_cbsa", "first_year"], how="left", validate="many_to_one"
     )
@@ -96,9 +230,13 @@ def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
     pairs["msa_id"] = pairs["anchor_cbsa"].astype(str)
     pairs["d_unsheltered"] = pairs["last_pit_unsheltered"] - pairs["first_pit_unsheltered"]
     pairs["d_beds"] = pairs["last_shelter_beds"] - pairs["first_shelter_beds"]
-    if {"first_all_columns_shelter_beds", "last_all_columns_shelter_beds"} <= set(pairs):
+    if {
+        "first_panel_all_columns_shelter_beds",
+        "last_panel_all_columns_shelter_beds",
+    } <= set(pairs):
         pairs["d_all_columns_beds"] = (
-            pairs["last_all_columns_shelter_beds"] - pairs["first_all_columns_shelter_beds"]
+            pairs["last_panel_all_columns_shelter_beds"]
+            - pairs["first_panel_all_columns_shelter_beds"]
         )
     if {"sensitivity_first_shelter_beds", "sensitivity_last_shelter_beds"} <= set(pairs):
         pairs["d_sensitivity_beds"] = (
@@ -120,7 +258,7 @@ def build_augmented_pairs(panel_path: Path, ledger_path: Path) -> pd.DataFrame:
     pairs["d_unemployment"] = pairs["last_unemployment_rate"] - pairs["first_unemployment_rate"]
     pairs["complete_counts"] = pairs[["d_unsheltered", "d_beds"]].notna().all(axis=1)
     pairs["complete_controls"] = pairs[CONTROLS].notna().all(axis=1)
-    pairs["exclusion_reason"] = pairs["msa_id"].map(EXCLUDED).fillna("")
+    pairs["exclusion_reason"] = pairs["msa_id"].map(exclusions).fillna("")
     pairs["eligible"] = (
         pairs.disposition.eq(ACCEPTED)
         & pairs.complete_counts
@@ -186,6 +324,17 @@ def _runner(
     lagged: bool = False,
     adjust_current_beds: bool = False,
 ) -> dict:
+    reason = fit_skip_reason(
+        frame, lagged=lagged, adjust_current_beds=adjust_current_beds
+    )
+    if reason:
+        return {
+            "label": label,
+            "status": "skipped",
+            "n_pairs": len(frame),
+            "n_areas": int(frame[geo].nunique()),
+            "reason": reason,
+        }
     panel = frame.copy()
     panel["geo_id"] = panel[geo].astype(str)
     panel["d_beds_per_100"] = panel["d_beds"] / 100
@@ -294,7 +443,14 @@ def _runner(
     verification = verify_bundle(Path(result["bundle_path"])).to_dict()
     if verification.get("integrity") != "pass" or verification.get("reproducibility") != "pass":
         raise RuntimeError(f"Bundle verification failed for {label}: {verification}")
-    return {"label": label, "bundle": result["bundle_path"], "verification": verification}
+    return {
+        "label": label,
+        "status": "complete",
+        "n_pairs": len(frame),
+        "n_areas": int(frame[geo].nunique()),
+        "bundle": result["bundle_path"],
+        "verification": verification,
+    }
 
 
 def main() -> None:
@@ -319,11 +475,12 @@ def main() -> None:
         raise FileExistsError(f"Output directory must be empty: {out}")
     out.mkdir(parents=True, exist_ok=True)
     panel_path, ledger_path = args.input_dir / PANEL_NAME, args.input_dir / LEDGER_NAME
-    augmented = build_augmented_pairs(panel_path, ledger_path)
+    exclusions = read_study_exclusions()
+    augmented = build_augmented_pairs(panel_path, ledger_path, exclusions)
     benchmark_path = args.benchmark_panel
     benchmark = pd.read_parquet(benchmark_path)
     benchmark["msa_id"] = benchmark["msa_id"].astype(str)
-    benchmark["exclusion_reason"] = benchmark.msa_id.map(EXCLUDED).fillna("")
+    benchmark["exclusion_reason"] = benchmark.msa_id.map(exclusions).fillna("")
     benchmark["eligible"] = benchmark.exclusion_reason.eq("")
     benchmark["analysis_flags"] = benchmark.apply(
         lambda r: _flags(
@@ -333,6 +490,8 @@ def main() -> None:
         ),
         axis=1,
     )
+    # Benchmark annotations are narrative notes, not normalized augmented-MSA flags.
+    benchmark["max_flag_level"] = "none"
     augmented["pair_key"] = [
         f"{geo}:{start}:{end}"
         for geo, start, end in zip(
@@ -350,9 +509,61 @@ def main() -> None:
     )
     aug_common = augmented.loc[augmented.eligible & augmented.pair_key.isin(common)]
     bench_common = benchmark.loc[benchmark.eligible & benchmark.pair_key.isin(common)]
+    aug_benchmark_areas = benchmark_common_areas(augmented.loc[augmented.eligible], benchmark)
     aug_triplets, bench_triplets = (
         build_triplets(augmented, "area_id"),
         build_triplets(benchmark, "msa_id"),
+    )
+    alternative_bed_samples = {}
+    bed_substitution_counts = {}
+    eligible_augmented = augmented.loc[augmented.eligible].copy()
+    for exposure, label in (
+        ("d_all_columns_beds", "augmented-all-columns"),
+        ("d_sensitivity_beds", "augmented-matched-category-sensitivity"),
+    ):
+        if exposure not in eligible_augmented:
+            continue
+        substituted_pairs, n_substituted = substitute_bed_change(eligible_augmented, exposure)
+        alternative_bed_samples[label] = {
+            "pairs": substituted_pairs,
+            "triplets": build_triplets(substituted_pairs, "area_id"),
+        }
+        bed_substitution_counts[label] = {
+            "eligible_pairs": len(substituted_pairs),
+            "pairs_using_alternative_beds": n_substituted,
+            "pairs_using_primary_beds": len(substituted_pairs) - n_substituted,
+        }
+    aug_trip_benchmark_areas = benchmark_common_areas(
+        aug_triplets, benchmark
+    )
+    benchmark_area_ids = set(benchmark.loc[benchmark.eligible, "msa_id"].astype(str))
+    new_area_pairs = augmented.loc[
+        augmented.eligible & ~augmented.anchor_cbsa.astype(str).isin(benchmark_area_ids)
+    ]
+    flag_comparison = []
+    for cohort, frame, key_column, first_beds_column in (
+        ("augmented", augmented, "area_id", "first_shelter_beds"),
+        ("benchmark", benchmark, "msa_id", "first_shelter_beds"),
+    ):
+        flagged = frame.loc[frame.eligible].copy()
+        flagged["pair_key"] = [
+            f"{geo}:{start}:{end}"
+            for geo, start, end in zip(
+                flagged[key_column], flagged.first_year, flagged.last_year, strict=True
+            )
+        ]
+        flagged["absolute_1000_flagged"] = flagged.d_beds.abs().gt(
+            ABSOLUTE_BED_CHANGE_THRESHOLD
+        )
+        flagged["relative_60pct_flagged"] = relative_bed_change_share(
+            flagged, first_beds_column=first_beds_column
+        ).gt(RELATIVE_BED_CHANGE_THRESHOLD)
+        flagged["cohort"] = cohort
+        flag_comparison.append(
+            flagged[["cohort", "pair_key", "absolute_1000_flagged", "relative_60pct_flagged"]]
+        )
+    pd.concat(flag_comparison, ignore_index=True).to_csv(
+        out / "bed_change_flag_comparison.csv", index=False
     )
 
     def triplet_key(frame: pd.DataFrame) -> list[str]:
@@ -427,8 +638,22 @@ def main() -> None:
             False,
         ),
         (
-            "augmented-no-huge-bed-change",
-            augmented.loc[augmented.eligible & augmented.d_beds.abs().le(HUGE_BED_CHANGE)],
+            "augmented-no-relative-bed-change-over-60pct",
+            augmented.loc[augmented.eligible & within_relative_bed_change(augmented)],
+            "area_id",
+            geometry_aug,
+            False,
+        ),
+        (
+            "augmented-no-absolute-bed-change-over-1000",
+            augmented.loc[augmented.eligible & within_absolute_bed_change(augmented)],
+            "area_id",
+            geometry_aug,
+            False,
+        ),
+        (
+            "augmented-no-either-bed-change-rule",
+            augmented.loc[augmented.eligible & within_combined_bed_change(augmented)],
             "area_id",
             geometry_aug,
             False,
@@ -441,8 +666,22 @@ def main() -> None:
             False,
         ),
         (
-            "benchmark-no-huge-bed-change",
-            benchmark.loc[benchmark.eligible & benchmark.d_beds.abs().le(HUGE_BED_CHANGE)],
+            "benchmark-no-relative-bed-change-over-60pct",
+            benchmark.loc[benchmark.eligible & within_relative_bed_change(benchmark)],
+            "msa_id",
+            geometry_old,
+            False,
+        ),
+        (
+            "benchmark-no-absolute-bed-change-over-1000",
+            benchmark.loc[benchmark.eligible & within_absolute_bed_change(benchmark)],
+            "msa_id",
+            geometry_old,
+            False,
+        ),
+        (
+            "benchmark-no-either-bed-change-rule",
+            benchmark.loc[benchmark.eligible & within_combined_bed_change(benchmark)],
             "msa_id",
             geometry_old,
             False,
@@ -455,10 +694,8 @@ def main() -> None:
             False,
         ),
         (
-            "augmented-no-new-areas",
-            augmented.loc[
-                augmented.eligible & ~augmented.anchor_cbsa.astype(str).isin(NEW_ANCHORS)
-            ],
+            "augmented-benchmark-common-areas-only",
+            aug_benchmark_areas,
             "area_id",
             geometry_aug,
             False,
@@ -493,10 +730,38 @@ def main() -> None:
             True,
         ),
         (
-            "augmented-lag-no-huge-bed-change",
+            "augmented-lag-no-relative-bed-change-over-60pct",
             aug_triplets.loc[
-                aug_triplets.d_beds.abs().le(HUGE_BED_CHANGE)
-                & aug_triplets.d_beds_prior.abs().le(HUGE_BED_CHANGE)
+                within_relative_bed_change(aug_triplets)
+                & within_relative_bed_change(
+                    aug_triplets,
+                    change_column="d_beds_prior",
+                    first_beds_column="first_shelter_beds_prior",
+                )
+            ],
+            "area_id",
+            geometry_aug,
+            True,
+        ),
+        (
+            "augmented-lag-no-absolute-bed-change-over-1000",
+            aug_triplets.loc[
+                within_absolute_bed_change(aug_triplets)
+                & within_absolute_bed_change(aug_triplets, change_column="d_beds_prior")
+            ],
+            "area_id",
+            geometry_aug,
+            True,
+        ),
+        (
+            "augmented-lag-no-either-bed-change-rule",
+            aug_triplets.loc[
+                within_combined_bed_change(aug_triplets)
+                & within_combined_bed_change(
+                    aug_triplets,
+                    change_column="d_beds_prior",
+                    first_beds_column="first_shelter_beds_prior",
+                )
             ],
             "area_id",
             geometry_aug,
@@ -510,10 +775,38 @@ def main() -> None:
             True,
         ),
         (
-            "benchmark-lag-no-huge-bed-change",
+            "benchmark-lag-no-relative-bed-change-over-60pct",
             bench_triplets.loc[
-                bench_triplets.d_beds.abs().le(HUGE_BED_CHANGE)
-                & bench_triplets.d_beds_prior.abs().le(HUGE_BED_CHANGE)
+                within_relative_bed_change(bench_triplets)
+                & within_relative_bed_change(
+                    bench_triplets,
+                    change_column="d_beds_prior",
+                    first_beds_column="first_shelter_beds_prior",
+                )
+            ],
+            "msa_id",
+            geometry_old,
+            True,
+        ),
+        (
+            "benchmark-lag-no-absolute-bed-change-over-1000",
+            bench_triplets.loc[
+                within_absolute_bed_change(bench_triplets)
+                & within_absolute_bed_change(bench_triplets, change_column="d_beds_prior")
+            ],
+            "msa_id",
+            geometry_old,
+            True,
+        ),
+        (
+            "benchmark-lag-no-either-bed-change-rule",
+            bench_triplets.loc[
+                within_combined_bed_change(bench_triplets)
+                & within_combined_bed_change(
+                    bench_triplets,
+                    change_column="d_beds_prior",
+                    first_beds_column="first_shelter_beds_prior",
+                )
             ],
             "msa_id",
             geometry_old,
@@ -527,8 +820,8 @@ def main() -> None:
             True,
         ),
         (
-            "augmented-lag-no-new-areas",
-            aug_triplets.loc[~aug_triplets.anchor_cbsa.astype(str).isin(NEW_ANCHORS)],
+            "augmented-lag-benchmark-common-areas-only",
+            aug_trip_benchmark_areas,
             "area_id",
             geometry_aug,
             True,
@@ -548,14 +841,8 @@ def main() -> None:
             adjust_current_beds=True,
         )
     )
-    for exposure, label in (
-        ("d_all_columns_beds", "augmented-all-columns"),
-        ("d_sensitivity_beds", "augmented-matched-category-sensitivity"),
-    ):
-        if exposure not in augmented:
-            continue
-        robust_pairs = augmented.loc[augmented.eligible & augmented[exposure].notna()].copy()
-        robust_pairs["d_beds"] = robust_pairs[exposure]
+    for label, sample in alternative_bed_samples.items():
+        robust_pairs = sample["pairs"]
         outputs.append(
             _runner(
                 robust_pairs,
@@ -565,14 +852,7 @@ def main() -> None:
                 geometry=geometry_aug,
             )
         )
-        lag_exposure = f"lag_{exposure}"
-        if lag_exposure not in aug_triplets:
-            continue
-        robust_triplets = aug_triplets.loc[
-            aug_triplets[exposure].notna() & aug_triplets[lag_exposure].notna()
-        ].copy()
-        robust_triplets["d_beds"] = robust_triplets[exposure]
-        robust_triplets["lag_d_beds"] = robust_triplets[lag_exposure]
+        robust_triplets = sample["triplets"]
         outputs.append(
             _runner(
                 robust_triplets,
@@ -624,7 +904,22 @@ def main() -> None:
         ]
     ].to_csv(out / "benchmark_pair_coverage_reasons.csv", index=False)
     estimates = []
+    skipped_fits = [record for record in outputs if record["status"] == "skipped"]
+    pd.DataFrame(
+        [
+            {
+                "fit": record["label"],
+                "n_pairs": record["n_pairs"],
+                "n_areas": record["n_areas"],
+                "reason": record["reason"],
+            }
+            for record in skipped_fits
+        ],
+        columns=["fit", "n_pairs", "n_areas", "reason"],
+    ).to_csv(out / "skipped_fits.csv", index=False)
     for record in outputs:
+        if record["status"] == "skipped":
+            continue
         bundle = Path(record["bundle"])
         coefficient = pd.read_csv(bundle / "tables/coefficients.csv")
         fit = pd.read_csv(bundle / "tables/fit.csv")
@@ -642,6 +937,7 @@ def main() -> None:
                 "p": exposure_term["p"],
                 "n": fit_row["n"],
                 "n_clusters": fit_row["n_clusters"],
+                "areas": fit_row["n_clusters"],
             }
         )
     pd.DataFrame(estimates).to_csv(out / "coefficient_comparison.csv", index=False)
@@ -660,18 +956,13 @@ def main() -> None:
             f"| {row['sample']} | {row['n']} | {row['n_clusters']} | {row['estimate']:.2f} | "
             f"[{row['ci_lo']:.2f}, {row['ci_hi']:.2f}] |"
         )
-    new_pairs = augmented.loc[
-        augmented.eligible & augmented.anchor_cbsa.astype(str).isin(NEW_ANCHORS)
-    ]
-    new_pair_text = ", ".join(
-        f"{NEW_ANCHORS[str(row.anchor_cbsa)]} {int(row.first_year)}–{int(row.last_year)}"
-        for row in new_pairs.sort_values(["anchor_cbsa", "first_year"]).itertuples()
-    )
     without_controls = augmented.loc[
         augmented.disposition.eq(ACCEPTED) & ~augmented.complete_controls
     ]
     n_benchmark = int(benchmark.eligible.sum())
-    new_triplet_count = int(aug_triplets.msa_id.isin(NEW_ANCHORS).sum())
+    new_triplet_count = int(
+        (~aug_triplets.anchor_cbsa.astype(str).isin(benchmark_area_ids)).sum()
+    )
     supplemental_north_port = augmented.loc[
         augmented.eligible & augmented.anchor_cbsa.eq("35840") & augmented.last_year.eq(2025)
     ]
@@ -711,7 +1002,10 @@ def main() -> None:
         *rendered_rows,
         "",
         "The [full comparison](coefficient_comparison.csv) includes standard errors, p-values, "
-        "and cluster counts. All Results V2 bundles passed integrity and replay checks.",
+        "and cluster counts. All fitted Results V2 bundles passed integrity and replay checks.",
+        "",
+        f"{len(skipped_fits)} fits were skipped by the minimum sample or rank check. "
+        "See [skipped_fits.csv](skipped_fits.csv) for each fit's sample size and reason.",
         "",
         "## Coverage and composition",
         "",
@@ -722,9 +1016,11 @@ def main() -> None:
         f"The benchmark has {n_benchmark} eligible pairs, including {len(common)} eligible "
         f"in both samples. {north_port_note}".rstrip(),
         "",
-        f"The new areas contribute {len(new_pairs)} pairs and {new_triplet_count} lag triplets. "
-        f"The eligible pairs are {new_pair_text}. The model comparisons include fits "
-        "that omit Denver and fits that omit all three new areas.",
+        f"Areas present in the augmented scope but absent from the benchmark contribute "
+        f"{len(new_area_pairs)} pairs and {new_triplet_count} lag triplets. "
+        f"The benchmark-common-areas-only fits retain "
+        f"{aug_benchmark_areas.anchor_cbsa.nunique()} augmented areas and "
+        f"{aug_trip_benchmark_areas.anchor_cbsa.nunique()} areas in the lag fit.",
         "",
         "The [coverage matrix](cohort_year_coverage.csv) summarizes pair counts. "
         "The [augmented pair ledger](pair_coverage_reasons.csv) and "
@@ -736,8 +1032,12 @@ def main() -> None:
         "Unflagged fits retain the historical definition: they omit any pair with a flag. "
         "No-caution fits omit pairs or triplets whose strongest flag is caution or material; "
         "no-material fits omit only pairs or triplets whose strongest flag is material. "
-        "The large-change fits omit observations when a bed change exceeds "
-        f"{HUGE_BED_CHANGE:,} beds in absolute value.",
+        "Relative bed-change fits omit a pair when the absolute bed change exceeds "
+        f"{RELATIVE_BED_CHANGE_THRESHOLD:.0%} of first-year area year-round beds. "
+        f"Absolute fits omit changes greater than {ABSOLUTE_BED_CHANGE_THRESHOLD:,} beds. "
+        "Combined fits omit pairs that cross either threshold. All three fit families include "
+        "augmented, benchmark, and lagged samples. Pair flags under both screens are listed in "
+        "bed_change_flag_comparison.csv.",
         "",
         "Run this command from the repository root to rebuild from the bundled inputs.",
         "",
@@ -761,24 +1061,29 @@ def main() -> None:
                 "benchmark_panel_sha256": _hash(benchmark_path),
                 "common_pair_count": len(common),
                 "common_triplet_count": len(common_triplets),
-                "explicit_exclusions": EXCLUDED,
-                "sensitivity_threshold_abs_beds": HUGE_BED_CHANGE,
+                "explicit_exclusions": exclusions,
+                "relative_bed_change_threshold": RELATIVE_BED_CHANGE_THRESHOLD,
+                "absolute_bed_change_threshold": ABSOLUTE_BED_CHANGE_THRESHOLD,
+                "minimum_fit_pairs": MIN_FIT_PAIRS,
+                "bed_substitution_counts": bed_substitution_counts,
                 "results": outputs,
             },
             indent=2,
         )
         + "\n"
     )
-    print(
-        json.dumps(
-            {
-                "status": "complete",
-                "output_dir": str(out),
-                "common_pairs": len(common),
-                "common_triplets": len(common_triplets),
-            }
-        )
-    )
+    run_summary = {
+        "status": "complete",
+        "output_dir": str(out),
+        "common_pairs": len(common),
+        "common_triplets": len(common_triplets),
+        "verified_bundle_count": sum(record["status"] == "complete" for record in outputs),
+        "skipped_fit_count": len(skipped_fits),
+        "skipped_fits": [record["label"] for record in skipped_fits],
+        "bed_substitution_counts": bed_substitution_counts,
+    }
+    (out / "run_summary.json").write_text(json.dumps(run_summary, indent=2) + "\n")
+    print(json.dumps(run_summary))
 
 
 if __name__ == "__main__":

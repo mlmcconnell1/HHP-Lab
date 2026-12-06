@@ -336,6 +336,54 @@ HUD's changes in how it prints CoC names are label changes, not scope changes. F
 - Denver CO-503 2024: the matched-category sensitivity (7,654 beds) moves from the endpoint to the 2024–25 pair, the only comparison it applies to.
 - Five held pairs now carry a material flag that names their hold reason (`hic_column_move_over_threshold` or `pit_method_break`).
 
+## Wave 5 follow-up
+
+The December 5 review finished the two-year spans, corrected Tucson's county controls, completed 2024 unemployment controls and reran the shelter pilot. No annual pair disposition or PIT/HIC endpoint value changed.
+
+### Two-year spans
+
+The two-year ledger now keeps only spans that bridge a missing middle-year unsheltered count: 226 spans, down from 924. The other 698 have an observed middle year, so annual pairs already cover them. The screens compare PIT source CoCs and count operations at both endpoints and HIC sources in all three years, and they apply the annual boundary review threshold (1% and 1 km²) to both annual steps. A span that passes these screens still needs local method evidence before it is accepted.
+
+Local evidence is needed only for members with no observed middle-year count; members that count every year are covered by the annual screens. Accepting a span requires dated reports for both endpoints showing no change that alters unsheltered coverage or estimation. Ordinary refinements are not breaks: count apps, survey questions, coordinators and youth-count supplements. A count moved outside late January is accepted with `pit_count_date_outside_january`.
+
+Of the 226 spans, 16 are accepted: Chico (2011–19, four spans), Santa Cruz–Watsonville (2011–17, three), San Luis Obispo (2015–19, two), Santa Rosa (2011–15, two), Vallejo (2015–19, two), San Jose (2013–15), El Paso (2017–19) and Portland (2015–17). Portland's 2017 count was postponed to February 22 after snowstorms, and Butte County's 2019 count to March after the Camp Fire, so both carry the date flag. 115 spans are held and 95 are unavailable:
+- **Documented method breaks (32).** Examples:
+  - LAHSA covered 922 census tracts in 2011 and 1,355 in 2013.
+  - Alameda County replaced a service-site sample with a full street canvass in 2017 ([2017 report](https://web.archive.org/web/20191214145923id_/http://everyonehome.org/wp-content/uploads/2016/02/2017-Alameda-County-8.1-2.pdf), p. 17).
+  - Contra Costa moved to a full census in 2015, and San Mateo stopped counting RVs on private property.
+  - Sacramento used a stratified census-tract sample in 2024, against 143 sampled areas in 2022.
+  - Southern Nevada enumerated every tract in 2011 but extrapolated for the 6% not canvassed in 2013.
+  - Maricopa switched from a night tally to a morning survey in 2013.
+  - In Lane County in 2015, 245 people counted in warming shelters would otherwise have been unsheltered.
+  - Multnomah's 2015 East County count says it improved surveying.
+  - FY2013 materials describe a more comprehensive FL-502 count.
+- **Incomplete local evidence (60).** A required member's endpoint report was not found on the publisher site or in the Internet Archive. Each reason lists the searches. San Francisco 2017–19 lacks only San Mateo's 2017 report.
+- **Middle-year boundary review (22).** A member's annual boundary step is missing from the archive or reaches the review threshold.
+
+### Tucson controls and other polygon gaps
+
+The roster now gives Tucson whole-county Pima support, like the Denver, Buffalo and Houston overrides. This follows HUD's 2024 jurisdiction crosswalk and the countywide TPCH count, and it corrects the archive hole described in wave 4. Tucson's population control rises by 41,253 in 2010 and 45,277 in 2025. The unemployment rate does not change, because Pima is the only county. A screen of every frozen member found no other uncovered gap over 0.5% of an area's population, apart from three cases:
+- Austin's Hays County gap lies inside TX-607.
+- Naples (Collier, 1.04%) and North Port (Sarasota, 0.52%) have mostly coastal and Everglades land that no 2024 CoC polygon covers. These are tracked in a follow-up bead.
+
+### 2024 unemployment controls
+
+2024 annual and matched 2024–25 county unemployment was missing for 347 counties. It now comes from the BLS LAUS API (retrieved December 5, 2026) and BLS state flat files (dated December 2, 2026). No existing value changed. Dallas–Fort Worth, St. Louis, Virginia Beach and Washington gain complete 2024 controls. Every area is now complete except Bridgeport: BLS replaced Connecticut counties with planning regions, which do not map onto the former counties.
+
+### Shelter pilot sample
+
+The December 5 rerun has 889 eligible pairs in 97 areas and 670 one-year lag triplets in 90 areas. The December 2 package had 791 pairs in 90 areas and 600 triplets in 82 areas.
+- **Change.** 105 pairs were added and 7 dropped. The dropped pairs are Denver 2024–25 and Springfield 2023–25 (column moves over 10%) and Memphis and Providence 2017–19 (unresolved 2018 bed counts).
+- **New areas.** Boston, Chicago, New York, Philadelphia, St. Louis, Virginia Beach and Washington.
+- **Large metros with no eligible pair.**
+  - Los Angeles, San Francisco, Sacramento, Atlanta, Portland and Detroit: members count unsheltered people every other year, and their two-year spans are held, apart from Portland 2015–17.
+  - Hartford and San Juan: no member CoC.
+- **Large metros with one eligible pair.**
+  - Chicago, Baltimore and San Jose: unsheltered counts carried forward.
+  - Boston: the pre-2021 coverage gap.
+
+The per-area [coverage matrix](augmented-msa-coverage-matrix.md) lists accepted, held and eligible pairs, triplets and accepted two-year spans.
+
 ## Joint review complete
 
 The eligibility ledgers contain 791 controlled same-year pairs and 600 one-year lag triplets. Milwaukee adds the 2022–23 pair and the 2022–24 triplet. All cases tracked in bead `coclab-augmented-msa-scope-review-fa6tx` have a disposition.

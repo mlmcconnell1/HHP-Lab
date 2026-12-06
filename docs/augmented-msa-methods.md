@@ -169,11 +169,20 @@ The [December 2026 reporting-scope review](augmented-msa-reporting-scope-review.
 records the later curation of 277 pairs with complete PIT and HIC. It includes
 the documented reporting changes and the questions still open for joint review.
 
-The county-control release is under
-`~/HHP-Output/augmented-msa-v1-20261201/controls-release/`. It uses county
-population from January PEP estimates, USDA ERS republications of BLS LAUS
-county history, the BLS county API snapshot, and FRED-hosted BLS LAUS series
-for the reviewed Manatee/Sarasota and North Port corrections. Census supplies
+The current county-control release is under
+`~/HHP-Output/augmented-msa-v1-20261201/controls-w5/`, built from the
+`roster-w5/` roster (the release roster plus Tucson's whole-county Pima
+support). It uses county population from January PEP estimates, USDA ERS
+republications of BLS LAUS county history, the BLS county API snapshot,
+FRED-hosted BLS LAUS series for the reviewed Manatee/Sarasota and North Port
+corrections, a BLS LAUS API supplement retrieved December 5, 2026, and BLS
+LAUS state flat files dated December 2, 2026. The two new supplements fill
+2024 annual and matched 2024–25 periods for 347 counties without changing any
+existing value; `scripts/build_augmented_msa_controls.py` accepts repeated
+`--laus-supplement` arguments and rejects overlapping county periods. Only
+Bridgeport's Connecticut counties remain without 2024 values, because BLS
+replaced Connecticut counties with planning regions that do not map onto them.
+The earlier `controls-release/` is kept unchanged. Census supplies
 population inputs only. Rent uses prior-year ZORI with fixed-composition
 county weights. The exact source files and SHA-256 fingerprints are in
 `controls-release/source_manifest.json`. Matched 2024–25 unemployment omits
@@ -242,6 +251,14 @@ outside the shelter study sample.
 Every reported 95% interval includes zero. The full release README links the
 coverage and coefficient tables, describes the flagged and large-bed-change
 sensitivity fits, and gives the pinned replay command and source hashes.
+
+The December 5 rerun after pair recovery is
+`~/HHP-Output/augmented-msa-v1-20261201/shelter-pilot-w5/`, built from
+`recipe-inputs-w5/`. It has 889 eligible pairs in 97 areas and 670 lag
+triplets in 90 areas, compared with 791 pairs and 600 triplets in the
+December 2 package; all 37 bundles passed verification. Its estimates have not
+yet been reviewed and are not reported here. The
+[coverage matrix](augmented-msa-coverage-matrix.md) gives per-area counts.
 
 The final rent pilot package is
 `~/HHP-Output/augmented-msa-v1-20261201/rent-pilot-final/`. Its strict sample
@@ -328,7 +345,7 @@ These rules were added on December 4, 2026. They do not change any pair disposit
 
 **Merger predecessors.** HUD's 2024-vintage PIT workbook reports historical counts under the successor CoC, while the annual HIC files list a predecessor separately until its merger. `recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv` lists the predecessors from the workbook's "CoC Mergers" tab, resolves chains to the final successor, and adds KS-501 (Wyandotte County, merged into MO-604), which the tab omits. When a predecessor has its own HIC row before its merger year, the endpoint builder adds it to the successor's year-round bed total and marks the endpoint `hic_predecessor_auto_sum`. The build stops if a frozen-member endpoint still leaves out a predecessor that has its own HIC or PIT row, unless `HIC_PREDECESSOR_OMISSION_ALLOWLIST` in `hhplab/sources/augmented_msa_counts.py` names the case with a reason. LA-501, CA-615 and TX-625 are not in the list, because no source establishes a successor for them.
 
-**All-columns shelter beds.** The primary exposure is year-round ES+TH+SH beds. For a gross-capacity sensitivity, `hhplab/sources/augmented_msa_audit.py` adds seasonal and overflow/voucher ES beds from HUD's 2007–2025 HIC counts-by-CoC workbook (its SHA-256 is recorded in the build provenance), summed over each endpoint's HIC source CoCs. A reviewed all-columns total in the count curation takes precedence. Every observed endpoint has a total; the 57 without one have no year-round total either. Pairs carry `first_all_columns_shelter_beds` and `last_all_columns_shelter_beds`. Matched-category values for HIC column moves are pair fields (`sensitivity_first_shelter_beds`, `sensitivity_last_shelter_beds`, `pair_sensitivity_note`), because they apply to only one comparison. The pilot reports a fit on all-columns beds and one on matched-category beds where they exist.
+**All-columns shelter beds.** The primary exposure is year-round ES+TH+SH beds. For a gross-capacity sensitivity, `hhplab/sources/augmented_msa_audit.py` adds seasonal and overflow/voucher ES beds from HUD's 2007–2025 HIC counts-by-CoC workbook (its SHA-256 is recorded in the build provenance), summed over each endpoint's HIC source CoCs. A reviewed all-columns total in the count curation takes precedence. Every observed endpoint has a total; the 57 without one have no year-round total either. Pairs carry `first_all_columns_shelter_beds` and `last_all_columns_shelter_beds`. Matched-category values for HIC column moves are pair fields (`sensitivity_first_shelter_beds`, `sensitivity_last_shelter_beds`, `pair_sensitivity_note`), because they apply to only one comparison. The pilot reports an all-columns fit and a matched-category fit; both substitute the alternative values where they exist (see the pilot sensitivity definitions below).
 
 **Audit flags.** The audit adds informational flags in a separate `audit_flags` column, which never enters `flags` or a sensitivity sample:
 - `sheltered_pit_exceeds_year_round_beds`: sheltered PIT is more than 1.3 times year-round beds. The threshold was fixed before any estimates were examined. Accepted pairs reach it in 15 areas, most persistently Kingston (13 pairs), Trenton–Princeton (6), Oxnard–Thousand Oaks–Ventura (6) and Springfield, Massachusetts (5). In these areas year-round beds understate the shelter capacity people were counted in, so read results with the all-columns sensitivity in view.
@@ -345,4 +362,13 @@ These rules were added on December 4, 2026. They do not change any pair disposit
 
 Accepted pairs therefore top out at caution, and a test enforces this. Pairs and triplets carry `max_flag_level`; a triplet takes the higher level of its two pairs. Every pair touching 2022 carries `pandemic_2022_endpoint`, because the shelter system was still unwinding non-congregate placements. The pilot keeps the historical "unflagged" fits for comparability, which drop any pair with any flag, and adds "no-caution" fits (levels none and info) and "no-material" fits (none, info and caution).
 
-**Two-year pairs.** Areas whose member CoCs count unsheltered people only every other year get a separate ledger, `augmented_msa_biennial_pair_ledger_v1.parquet`, keyed by two-year spans with both endpoints observed and no span crossing 2021. Its decisions are in `recipes/site-inputs/augmented-msa/biennial-count-curation.json`. It is never mixed into the annual ledger or the triplets.
+**Two-year pairs.** Areas whose member CoCs count unsheltered people only every other year get a separate ledger, `augmented_msa_biennial_pair_ledger_v1.parquet`, keyed by two-year spans with both endpoints observed and no span crossing 2021. Its decisions are in `recipes/site-inputs/augmented-msa/biennial-count-curation.json`. It is never mixed into the annual ledger or the triplets. Since December 5 it keeps only spans in which at least one member lacks an observed middle-year unsheltered count. Its scope screen compares PIT source CoCs and count operations at both endpoints and HIC sources in all three years. Its boundary screen applies the annual review threshold (1% and 1 km²) to both annual steps. A span that passes these screens is held with `local_method_evidence_pending` until curation documents the unsheltered method and geography at both endpoints for each member that lacks the middle-year count.
+
+**Pilot sensitivity definitions (December 5).**
+- **Study exclusions.** These are read from `recipes/site-inputs/augmented-msa/study-exclusions.csv` (Manchester–Nashua and Bridgeport, with reasons and evidence).
+- **Benchmark-common-areas-only fits.** These keep the areas whose anchor is in the eligible 99% benchmark package; they replace the old "no-new-areas" fits, which dropped only Buffalo, Denver and Houston.
+- **Bed-change screens.** Two screens are reported, plus a combined fit that drops pairs flagged by either:
+  - an absolute screen (change over 1,000 beds), which flags only large areas;
+  - a relative screen (change over 60% of first-year year-round beds), which flags mostly small areas.
+- **Substitution fits.** The all-columns and matched-category fits substitute the alternative bed change where it exists and keep primary beds otherwise, so they use the full eligible sample.
+- **Skipped fits.** A fit with fewer than 10 pairs, or with a design that is rank-deficient after outcome-year effects, is skipped and listed in `skipped_fits.csv`.

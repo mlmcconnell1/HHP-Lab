@@ -67,6 +67,24 @@ ADMINISTRATIVE_COUNTY_OVERRIDES = {
             "use whole-county support."
         ),
     },
+    "augmented-46060": {
+        "coc_id": "AZ-501",
+        "county_fips": ("04019",),
+        "area_name": "Tucson",
+        "source_ref": (
+            "https://files.hudexchange.info/resources/documents/"
+            "CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf; "
+            "https://tpch.net/point-in-time-count/; "
+            "https://files.hudexchange.info/reports/published/"
+            "CoC_Perf_CoC_AZ-501-2023_AZ_2023.pdf"
+        ),
+        "review_note": (
+            "HUD's 2024 jurisdiction crosswalk assigns all of Pima County to AZ-501, "
+            "and TPCH describes its PIT as countywide. The 2023-2025 AZ-501 boundary "
+            "archive omits 314.537 km2 containing 51,417 2020 residents; use whole-county "
+            "support to correct this confirmed archive defect (reviewed 2026-12-05)."
+        ),
+    },
 }
 
 AREA_COLUMNS = (
@@ -441,7 +459,7 @@ def _apply_administrative_county_overrides(
     county_population: pd.DataFrame,
     memberships: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Apply documented county-scope decisions for Denver, Buffalo and Houston."""
+    """Apply documented county-scope decisions for Denver, Buffalo, Houston and Tucson."""
     county_areas = county_geometries[["GEOID", "geometry"]].copy()
     county_areas["county_fips"] = county_areas["GEOID"].astype(str).str.zfill(5)
     county_areas = county_areas.to_crs(ALBERS_EQUAL_AREA_CRS)

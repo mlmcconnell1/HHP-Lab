@@ -20,6 +20,7 @@ from hhplab.sources.augmented_msa_controls import (
     aggregate_zori_to_area,
     load_census_intercensal_2009_population,
     load_ers_laus_annual_counts,
+    merge_laus_supplements,
 )
 from hhplab.storage.provenance import (
     ProvenanceBlock,
@@ -76,7 +77,7 @@ def build_controls(
     source_cache: Path,
     output_dir: Path,
     data_dir: Path,
-    laus_supplement: Path | None = None,
+    laus_supplement: Path | list[Path] | None = None,
 ) -> dict[str, int]:
     """Materialize the controls and retain the full county support audit."""
     paths = {
@@ -88,8 +89,13 @@ def build_controls(
         "laus_api": source_cache / RECENT_LAUS,
         "zori": data_dir / "curated/zori/zori__county__Z2026.parquet",
     }
-    if laus_supplement is not None:
-        paths["laus_supplement"] = laus_supplement
+    supplement_paths = (
+        [laus_supplement]
+        if isinstance(laus_supplement, Path)
+        else list(laus_supplement or [])
+    )
+    for index, path in enumerate(supplement_paths, start=1):
+        paths[f"laus_supplement_{index}"] = path
     hashes = {key: _sha256(path) for key, path in paths.items()}
     geography = read_provenance(paths["county_crosswalk"])
     if geography is None or geography.definition_version != AUGMENTED_ROSTER_VERSION:
@@ -112,15 +118,7 @@ def build_controls(
     )
     historical = load_ers_laus_annual_counts(paths["laus_ers"])
     recent = pd.read_parquet(paths["laus_api"])
-    if laus_supplement is not None:
-        extra = pd.read_parquet(laus_supplement)
-        keys = ["county_fips", "year", "period"]
-        overlap = extra.merge(recent[keys], on=keys, how="inner")
-        if not overlap.empty:
-            raise ValueError(
-                "The LAUS supplement must supply county periods absent from the API capture."
-            )
-        recent = pd.concat([recent, extra], ignore_index=True)
+    recent = merge_laus_supplements(recent, supplement_paths)
     # Use one recent BLS release for both endpoints in the 2023–24 pair.
     # Where a 2023 API county is missing, its published ERS count remains
     # discoverable and source_vintage records any mix of releases.
@@ -184,7 +182,7 @@ def main() -> None:
     parser.add_argument("--source-cache", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
-    parser.add_argument("--laus-supplement", type=Path)
+    parser.add_argument("--laus-supplement", type=Path, action="append")
     args = parser.parse_args()
     result = build_controls(
         args.roster_dir, args.source_cache, args.output_dir, args.data_dir, args.laus_supplement

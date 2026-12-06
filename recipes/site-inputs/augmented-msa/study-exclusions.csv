@@ -1,0 +1,3 @@
+area_id,anchor_cbsa,area_name,decision,reason,evidence,decided_on
+augmented-31700,31700,Manchester-Nashua,exclude,CoC coverage omits part of the metro population,"NH-501 and NH-502 cover 74.1% of the metro's population; 20 Hillsborough County towns with 109570 residents remain in NH-500 Balance of State.",2026-12-05
+augmented-14860,14860,Bridgeport,exclude,Published counts cannot be reallocated after a boundary change,"CT-503's boundary moves from Fairfield County towns to the planning-region footprint: Shelton leaves, while Bridgewater and New Milford enter.",2026-12-05

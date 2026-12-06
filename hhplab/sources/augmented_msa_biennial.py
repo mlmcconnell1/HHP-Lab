@@ -39,6 +39,8 @@ PATTERN_VOCABULARY = {
     "isolated_recent_gap": "irregular",
 }
 MASK_REASON = "2021 is masked; a biennial comparison cannot bridge the masked year."
+LOCAL_METHOD_PENDING_FLAG = "local_method_evidence_pending"
+LOCAL_METHOD_PENDING_REASON = "screens pass; awaiting local count-method review"
 
 
 def normalize_count_pattern(value: object) -> str:
@@ -70,31 +72,121 @@ def _usable(row: pd.Series | None, key: str) -> bool:
     return row is not None and bool(row.get(key, True))
 
 
-def _boundary_stable(
-    audit: pd.DataFrame, coc_ids: list[str], years: tuple[int, int, int]
+def _read_archive_comparisons() -> pd.DataFrame:
+    """Read the same corrected annual archive used by the annual ledger build."""
+    # The panel build already reads this file for the annual ledger. A shared
+    # loader is not currently exposed, so import its configured path lazily.
+    from hhplab.sources.augmented_msa_panel import DEFAULT_ARCHIVE_COMPARISONS
+
+    archive_path = Path(DEFAULT_ARCHIVE_COMPARISONS)
+    if not archive_path.is_file():
+        raise FileNotFoundError(
+            f"Missing corrected annual CoC boundary comparisons {archive_path}; "
+            "provide the pinned corrected archive path to screen biennial spans."
+        )
+    return pd.read_csv(archive_path)
+
+
+def _boundary_archive_stable(
+    archive: pd.DataFrame,
+    coc_ids: list[str],
+    steps: tuple[tuple[int, int], tuple[int, int]],
 ) -> bool:
-    """Require reviewed per-source boundary vintages to agree across the span."""
-    if not {"coc_id", "year"}.issubset(audit.columns):
-        return False
-    rows = audit.loc[audit["coc_id"].astype(str).isin(coc_ids) & audit["year"].isin(years)]
-    if rows.empty:
-        return False
-    boundary_columns = [
-        column for column in ("pit_boundary_vintage", "hic_boundary_vintage")
-        if column in rows.columns
-    ]
-    if not boundary_columns:
+    """Pass when archive rows exist and no member step meets the review threshold."""
+    required = {"coc_id", "old_year", "new_year", "review_ge_1pct_and_1km2"}
+    if not required.issubset(archive.columns):
         return False
     for coc_id in coc_ids:
-        coc_rows = rows.loc[rows["coc_id"].astype(str).eq(coc_id)]
-        for year in years:
-            year_rows = coc_rows.loc[coc_rows["year"].eq(year)]
-            if len(year_rows) != 1:
+        for old_year, new_year in steps:
+            step_rows = archive.loc[
+                archive["coc_id"].astype(str).eq(coc_id)
+                & archive["old_year"].eq(old_year)
+                & archive["new_year"].eq(new_year)
+            ]
+            if step_rows.empty:
                 return False
-        for column in boundary_columns:
-            vals = coc_rows.loc[coc_rows["year"].isin(years), column].dropna().astype(str).unique()
-            if len(vals) != 1:
+            reviews = step_rows["review_ge_1pct_and_1km2"]
+            flagged = reviews.map(
+                lambda value: (
+                    value is True
+                    or str(value).strip().lower() in {"true", "1", "yes"}
+                )
+                if not pd.isna(value)
+                else False
+            )
+            if flagged.any():
                 return False
+    return True
+
+
+def _middle_missing_members(
+    endpoint_audit: pd.DataFrame, area_id: str, members: list[str], year: int
+) -> set[str]:
+    """Return members without an observed unsheltered count in the middle year."""
+    if not {"area_id", "coc_id", "year", "pit_unsheltered"}.issubset(
+        endpoint_audit.columns
+    ):
+        return set()
+    rows = endpoint_audit.loc[
+        endpoint_audit["area_id"].astype(str).eq(area_id)
+        & endpoint_audit["coc_id"].astype(str).isin(members)
+        & endpoint_audit["year"].eq(year)
+    ]
+    observed = {
+        str(row.coc_id)
+        for row in rows.itertuples(index=False)
+        if pd.notna(row.pit_unsheltered)
+        and getattr(row, "pit_status", "observed") == "observed"
+    }
+    return set(members) - observed
+
+
+def _scope_stable_with_missing_middle_pit(
+    endpoint_audit: pd.DataFrame,
+    area_id: str,
+    members: list[str],
+    years: tuple[int, int, int],
+) -> bool:
+    """Compare HIC scope throughout and PIT scope where PIT is observed.
+
+    A missing middle-year PIT value can alter that year's PIT source signature.
+    In that case only the middle PIT source set and operation are excluded;
+    endpoint PIT scope and all three HIC scopes must still match.
+    """
+    required = {
+        "area_id", "coc_id", "year", "pit_unsheltered", "pit_source_coc_ids",
+        "pit_count_operation", "hic_source_coc_ids", "hic_count_operation",
+    }
+    if not required.issubset(endpoint_audit.columns):
+        return False
+    selected = endpoint_audit.loc[
+        endpoint_audit["area_id"].astype(str).eq(area_id)
+        & endpoint_audit["coc_id"].astype(str).isin(members)
+        & endpoint_audit["year"].isin(years)
+    ]
+    for coc_id in members:
+        coc_rows = selected.loc[selected["coc_id"].astype(str).eq(coc_id)]
+        by_year = {int(row.year): row for row in coc_rows.itertuples(index=False)}
+        if set(by_year) != set(years):
+            return False
+        hic_signatures = {
+            (str(by_year[year].hic_source_coc_ids), str(by_year[year].hic_count_operation))
+            for year in years
+        }
+        if len(hic_signatures) != 1:
+            return False
+        pit_years = (years[0], years[2])
+        middle = by_year[years[1]]
+        if pd.notna(middle.pit_unsheltered) and getattr(
+            middle, "pit_status", "observed"
+        ) == "observed":
+            pit_years = years
+        pit_signatures = {
+            (str(by_year[year].pit_source_coc_ids), str(by_year[year].pit_count_operation))
+            for year in pit_years
+        }
+        if len(pit_signatures) != 1:
+            return False
     return True
 
 
@@ -102,12 +194,17 @@ def build_augmented_msa_biennial_pair_ledger(
     endpoints: pd.DataFrame,
     endpoint_audit: pd.DataFrame,
     curation: pd.DataFrame | None = None,
+    *,
+    archive_comparisons: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Build a separate biennial ledger with the annual ledger's decision fields.
 
-    The gap list determines eligible areas. Candidate spans cover every pair of
-    years two years apart; missing observations make the span unavailable.
-    HIC readiness remains independently reported. Curated rows use annual fields.
+    The gap list determines eligible areas, while member audit observations
+    restrict spans to those with at least one missing middle-year PIT count.
+    A missing middle PIT may explain a middle-year PIT signature artifact, but
+    endpoint PIT scope, all HIC scope, and both annual boundary steps remain
+    screened against corrected annual archive comparisons.
+    Uncurated spans passing the mechanical screens remain held for local review.
     """
     required = {"area_id", "anchor_cbsa", "year", "pit_status", "hic_status"}
     absent = required - set(endpoints.columns)
@@ -116,6 +213,11 @@ def build_augmented_msa_biennial_pair_ledger(
     if endpoints.duplicated(["area_id", "year"]).any():
         raise ValueError("endpoints must contain one row per area_id and year.")
     gaps = _read_gap_list()
+    archive = (
+        archive_comparisons.copy()
+        if archive_comparisons is not None
+        else _read_archive_comparisons()
+    )
     areas = sorted(gaps["area_id"].astype(str).unique())
     curated = curation.copy() if curation is not None else pd.DataFrame()
     lookup = {}
@@ -162,6 +264,11 @@ def build_augmented_msa_biennial_pair_ledger(
             has_middle = (area_id, middle_year) in endpoint_lookup.index
             middle = endpoint_lookup.loc[(area_id, middle_year)] if has_middle else None
             last = endpoint_lookup.loc[(area_id, last_year)]
+            missing_middle_members = _middle_missing_members(
+                endpoint_audit, area_id, members, middle_year
+            )
+            if not missing_middle_members:
+                continue
             masked_span = any(
                 year in MASKED_YEARS for year in (first_year, middle_year, last_year)
             )
@@ -181,21 +288,28 @@ def build_augmented_msa_biennial_pair_ledger(
             hic_complete = first["hic_status"] == "observed" and last["hic_status"] == "observed"
             custom = lookup.get((area_id, first_year, last_year), {})
             scope_rows = [first, middle, last]
-            scope_reviewed = all(
-                row is not None and bool(row.get("scope_reviewed", False))
-                for row in scope_rows
+            # Compare the recorded source sets and operations directly. The
+            # general scope_reviewed marker is always false for this historical
+            # extract and does not distinguish count-method evidence, which is
+            # handled by local_method_evidence_pending below.
+            stable_signature = _scope_stable_with_missing_middle_pit(
+                endpoint_audit,
+                area_id,
+                members,
+                (first_year, middle_year, last_year),
             )
-            stable_signature = (
-                scope_reviewed
-                and len({row.get("scope_signature") for row in scope_rows}) == 1
+            usable = (
+                all(
+                    _usable(row, f"{source}_scope_usable")
+                    for row in (first, last)
+                    for source in ("pit", "hic")
+                )
+                and _usable(middle, "hic_scope_usable")
             )
-            usable = all(
-                _usable(row, f"{source}_scope_usable")
-                for row in (first, last)
-                for source in ("pit", "hic")
-            )
-            boundary_stable = _boundary_stable(
-                endpoint_audit, members, (first_year, middle_year, last_year)
+            boundary_stable = _boundary_archive_stable(
+                archive,
+                members,
+                ((first_year, middle_year), (middle_year, last_year)),
             )
             cited = bool(_text(custom.get("evidence"))) and bool(_text(custom.get("disposition")))
             if custom:
@@ -224,7 +338,7 @@ def build_augmented_msa_biennial_pair_ledger(
                 disp = "held"
                 pit_disp = "held"
                 reason = (
-                    "A contributing endpoint source scope is unresolved, unsupported, "
+                    "A contributing source scope is unresolved, unsupported, "
                     "or incompatible."
                 )
                 evidence = "recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv"
@@ -242,8 +356,8 @@ def build_augmented_msa_biennial_pair_ledger(
                 disp = "held"
                 pit_disp = "held"
                 reason = (
-                    "Annual boundary evidence does not establish stable member "
-                    "geometry across the two-year span and middle year."
+                    "A member annual archive step is missing or meets the material "
+                    "geometry review threshold."
                 )
                 evidence = (
                     "historical-site-selection/full-period-boundary-curation-20261027/"
@@ -251,17 +365,14 @@ def build_augmented_msa_biennial_pair_ledger(
                 )
                 flags = "middle_year_boundary_review_required"
             else:
-                disp = pit_disp = "accepted"
-                reason = (
-                    "Observed endpoints and reviewed, stable source scope and "
-                    "boundary vintages support the two-year comparison."
-                )
+                disp = pit_disp = "held"
+                reason = LOCAL_METHOD_PENDING_REASON
                 evidence = "|".join(
                     _text(row.get("scope_evidence"))
                     for row in scope_rows
                     if _text(row.get("scope_evidence"))
                 )
-                flags = ""
+                flags = LOCAL_METHOD_PENDING_FLAG
             endpoint_flags = sorted(
                 {
                     flag

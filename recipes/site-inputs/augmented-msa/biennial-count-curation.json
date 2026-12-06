@@ -1,15 +1,35 @@
 {
   "curation_version": "augmented_msa_biennial_counts_v1",
-  "review_date": "2026-12-04",
+  "review_date": "2026-12-05",
   "rules": {
     "span": "Two-year spans only; both PIT endpoints and both year-round HIC endpoints must be observed for all members.",
     "masked_years": [
       2021
     ],
     "middle_year": "The middle year's reviewed scope and boundary evidence must agree with both endpoints or the span requires a curated decision.",
-    "evidence_standard": "Acceptance requires dated local count or CoC documents for every member CoC in both endpoint years that identify the count geography and unsheltered method, plus review for a method break; HUD PopSub/HIC identity, boundary residual and HIC column-move screens; middle-year scope review; and HIC column-move below the 10% rule."
+    "evidence_standard": "Acceptance requires dated local count or CoC documents, for both endpoint years, for every member CoC that lacks an observed unsheltered count in the middle year; the documents must identify the count geography and unsheltered method and show no coverage-altering change. Members with an observed middle-year count are covered by the annual screens. HUD identity, boundary-residual, middle-year scope and HIC column-move screens also apply. A count moved outside late January is accepted with pit_count_date_outside_january."
   },
   "pairs": [
+    {
+      "area_id": "augmented-11460",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held: MI-509\u2019s local 2013 report documents that the 2013 count used a \u201cmore all-encompassing methodology,\u201d with interview teams sent to more locations than previously and some locations surveyed multiple times (Washtenaw County/Washtenaw Housing Alliance, 2013 PIT report, p. 3). This is a coverage change from 2011.",
+      "evidence": "Washtenaw County/Washtenaw Housing Alliance, 2013 PIT report, https://annarborchronicle.com/wp-content/uploads/2013/07/Washtenaw-County-PIT-Report-2013-FINAL-FINAL.pdf; downloaded and first page/year checked.",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-11460",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-509; endpoint reports searched for 2013 and 2015. Washtenaw County / Washtenaw Housing Alliance local PIT reports; the 2013 PDF is available from the Ann Arbor Chronicle mirror, while a 2015 local-method report was not located. Publisher search: https://www.washtenaw.org/ and the local 2013 report page. Wayback CDX search was attempted for the publisher-domain PIT PDFs. HUD Exchange FY2015 CoC application/attachment search for MI-509 was also run; no 2015 local method report was surfaced. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Washtenaw County / Washtenaw Housing Alliance local PIT reports; the 2013 PDF is available from the Ann Arbor Chronicle mirror, while a 2015 local-method report was not located. Publisher search: https://www.washtenaw.org/ and the local 2013 report page. Wayback CDX search was attempted for the publisher-domain PIT PDFs. HUD Exchange FY2015 CoC application/attachment search for MI-509 was also run; no 2015 local method report was surfaced.",
+      "flags": "local_method_evidence_incomplete"
+    },
     {
       "area_id": "augmented-12060",
       "first_year": 2013,
@@ -26,8 +46,8 @@
       "last_year": 2017,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-500-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-500-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-502-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-502-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-506-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-506-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-508-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-508-2017_GA_2017.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-500-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-500-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-502-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-502-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-506-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-506-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-508-2015_GA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-508-2017_GA_2017.pdf; PopSub names and PIT dates: GA-500 'Atlanta CoC' (1/22/2015) \u2192 'Atlanta CoC' (1/23/2017); GA-502 'Fulton County CoC' (1/22/2015) \u2192 'Fulton County CoC' (1/26/2017); GA-506 'Marietta/Cobb County CoC' (1/28/2015) \u2192 'Marietta/Cobb County CoC' (1/25/2017); GA-508 'DeKalb County CoC' (1/22/2015) \u2192 'DeKalb County CoC' (1/26/2017); dated local geography/count sources: https://partnersforhome.org/pit-count/ | https://dca.georgia.gov/affordable-housing/homelessness-assistance/point-time-homeless-count/pit-reports-data-and-resources; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Atlanta local method materials: Partners for HOME 2021 PIT (2021 count waiver context and 2015\u20132020 series) https://partnersforhome.org/wp-content/uploads/2020/07/2021-PIT.pdf; FY2019 Atlanta CoC application (2019 unsheltered implementation and 2018\u21922019 method statement) https://partnersforhome.org/wp-content/uploads/2020/07/FY19-CoC-Consolidated-Application.pdf#page=26; Partners for HOME 2024 PIT report (Atlanta city geography, Jan. 22, 2024 night count and survey method) https://partnersforhome.org/wp-content/uploads/2020/07/PfH_PIT2024-2.pdf#page=3; Fulton County 2022 waiver/revised date and service-provider method https://fultoncountyga.gov/news/2022/01/24/fulco-receives-waiver-from-department-of-housing-and-urban-development-to-extend-point-in-time-count; Fulton County FY2024 CoC application (GA-502 2024 method-change response) https://www.fultoncountyga.gov/-/media/Departments/Community-Development/FY-2024--2025-CoC-Application-10212024-draft.pdf#page=44. These sources do not establish endpoint-year count method for every GA-500/502/506/508 CoC in all reviewed spans.",
+      "reason": "Held with local_method_evidence_incomplete: no Cobb/Marietta GA-506 2015 or 2017 PIT method report was located. Cobb Homeless Alliance\u2019s data page lists the 2019 presentation and current count information but not these endpoint reports; the Wayback CDX query for archived Cobb Homeless Alliance PIT PDFs returned no records. Georgia DCA statewide PIT reports were checked but do not establish the GA-506 unsheltered method and geography at both endpoints. No method break is inferred from unavailable endpoint reports. Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -36,8 +56,8 @@
       "last_year": 2019,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-500-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-500-2019_GA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-502-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-502-2019_GA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-506-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-506-2019_GA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-508-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_GA-508-2019_GA_2019.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-500-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-500-2019_GA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-502-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-502-2019_GA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-506-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-506-2019_GA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-508-2017_GA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_GA-508-2019_GA_2019.pdf; PopSub names and PIT dates: GA-500 'Atlanta CoC' (1/23/2017) \u2192 'Atlanta CoC' (1/22/2019); GA-502 'Fulton County CoC' (1/26/2017) \u2192 'Fulton County CoC' (1/24/2019); GA-506 'Marietta/Cobb County CoC' (1/25/2017) \u2192 'Marietta/Cobb County CoC' (1/30/2019); GA-508 'DeKalb County CoC' (1/26/2017) \u2192 'DeKalb County CoC' (1/24/2019); dated local geography/count sources: https://partnersforhome.org/pit-count/ | https://dca.georgia.gov/affordable-housing/homelessness-assistance/point-time-homeless-count/pit-reports-data-and-resources; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Atlanta local method materials: Partners for HOME 2021 PIT (2021 count waiver context and 2015\u20132020 series) https://partnersforhome.org/wp-content/uploads/2020/07/2021-PIT.pdf; FY2019 Atlanta CoC application (2019 unsheltered implementation and 2018\u21922019 method statement) https://partnersforhome.org/wp-content/uploads/2020/07/FY19-CoC-Consolidated-Application.pdf#page=26; Partners for HOME 2024 PIT report (Atlanta city geography, Jan. 22, 2024 night count and survey method) https://partnersforhome.org/wp-content/uploads/2020/07/PfH_PIT2024-2.pdf#page=3; Fulton County 2022 waiver/revised date and service-provider method https://fultoncountyga.gov/news/2022/01/24/fulco-receives-waiver-from-department-of-housing-and-urban-development-to-extend-point-in-time-count; Fulton County FY2024 CoC application (GA-502 2024 method-change response) https://www.fultoncountyga.gov/-/media/Departments/Community-Development/FY-2024--2025-CoC-Application-10212024-draft.pdf#page=44. These sources do not establish endpoint-year count method for every GA-500/502/506/508 CoC in all reviewed spans.",
+      "reason": "Held with local_method_evidence_incomplete: no Cobb/Marietta GA-506 2017 PIT method report was located after checking Cobb Homeless Alliance\u2019s data page and its Wayback CDX listing. The publisher lists a 2019 presentation, but the 2017 endpoint is unavailable; Georgia DCA statewide materials do not establish the local unsheltered method and geography for GA-506. No method break is inferred from the missing endpoint. Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -51,14 +71,314 @@
       "flags": "pit_method_break"
     },
     {
+      "area_id": "augmented-12540",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The publisher PIT-count page and its archived report list were checked; neither exposes dated 2011 or 2013 count reports. A Wayback CDX listing of bkrhc.org PDFs contains no 2011/2013 PIT count report. Searches of HUD Exchange CoC application/attachment records for CA-604 in 2011 and 2013 did not locate a local endpoint count-method report. The 2018 BKRHC plan retrospectively describes both years as within one countywide approach (sheltered evening count and unsheltered daylight count the next day), but it is not a dated 2011 or 2013 endpoint count report. Thus method continuity is plausible, but the required endpoint evidence is incomplete.",
+      "evidence": "Publisher PIT reports page: https://bkrhc.org/pit-count-reports/ | Wayback CDX: https://web.archive.org/cdx/search/cdx?url=bkrhc.org%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&filter=original%3A.%2A%5BPp%5D%5BIi%5D%5BTt%5D.%2A&collapse=urlkey | HUD Exchange CoC search: https://www.hudexchange.info/ | 2018 local retrospective: https://bkrhc.org/wp-content/uploads/2020/09/2018-BKRHC-10-Year-Plan-to-End-Homelessness.pdf#page=14",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-12580",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held: Baltimore City\u2019s 2013 local PIT report says unsheltered counts in 2009 and 2011 included imprecise day-resource-provider estimates, excluded from the 2013 PIT. This changes the unsheltered estimation method (City of Baltimore 2013 PIT Count Report, p. 3).",
+      "evidence": "Baltimore City 2013 PIT report, Mayor\u2019s Office of Human Services, PDF p. 17; downloaded via archived publisher-domain URL after current publisher URL returned 404: https://web.archive.org/web/20161228125917id_/http://human-services.baltimorecity.gov/sites/default/files/2013%20City%20of%20Baltimore%20Homeless%20Point%20In%20Time%20Count%20Report.pdf",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-12580",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held: Baltimore City\u2019s 2015 PIT results webinar lists changes from 2013: web-based surveys, seven days of site surveys, more survey sites, a youth magnet event, paid youth volunteers and improved incentives; it identifies increased unsheltered count as their potential impact (2015 webinar, slide 9).",
+      "evidence": "Baltimore City 2015 PIT/HIC Results Webinar, PDF slide/page 12; archived publisher URL https://web.archive.org/web/20210507181653id_/https://homeless.baltimorecity.gov/sites/default/files/2015%20PIT-HIC%20Results%20Webinar.pdf; downloaded via fetch.sh.",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-12580",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held: Baltimore City\u2019s 2017 report documents a street-count schedule change from midnight\u20136 a.m. to 8 p.m.\u2013midnight over two nights, additional service-provider recruitment, more volunteers/subteams to cover the full geography, and larger incentives, with likely unsheltered-count effects (2017 PIT report, p. 6).",
+      "evidence": "Baltimore City 2017 PIT/HIC report, PDF p. 6; https://baltimorecitycoc.com/wp-content/uploads/2025/09/Full-2017-PIT-HIC-Report_0.pdf; downloaded via fetch.sh.",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-12580",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held: MD-501 Baltimore City\u2019s unsheltered count method is described as the same two-night street count plus three days of drop-in surveys in both local endpoint reports (2017 report p. 6; 2019 report p. 1). But required member MD-506 Carroll County\u2019s FY2019 CoC application documents a coverage-altering change from 2017 to 2019: it added outreach teams, county leadership and law enforcement to find new encampment locations, then found people in locations not previously discovered (FY2019 CoC application, p. 29).",
+      "evidence": "MD-501 2017 PIT report https://baltimorecitycoc.com/wp-content/uploads/2025/09/Full-2017-PIT-HIC-Report_0.pdf p. 6; MD-501 2019 PIT report https://web.archive.org/web/20210307124838id_/https://homeless.baltimorecity.gov/sites/default/files/PIT%20Report%20Draft%202019_Update%208.30.19_Update.pdf p. 1; MD-506 Carroll County FY2019 CoC application https://www.carrollcountymd.gov/media/10186/2019-coc-application-md506-final.pdf p. 29; downloaded/read, first page confirms CoC/year.",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-13460",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. Required endpoint method reports were not available for comparison. The publisher's PIT page (https://cohomeless.org/what-we-do/point-in-time-count/) and its PDF Wayback CDX listing were reviewed. The archive contains a 2011 results report, a 2013 press release, a 2015 data sheet, and FY2015 application; these do not provide separate endpoint count reports with method/geography for both years. The FY2015 CoC application (printed pp. 34\u201335) does say its complete census and service-based survey method had been used since 2013 and covered the entire CoC, but it does not supply an endpoint report for the 2013 count. No 2017 local count report was found in the publisher listing. Targeted searches for OR-503 FY2013 and FY2017 CoC applications/attachments returned generic HUD guidance and no OR-503 application/report attachment; the publisher archive lists FY2015 and FY2016 applications but no FY2017 PIT report. The located 2011 report gives results only, and the 2013 press release identifies a tri-county count but does not describe the unsheltered enumeration method. This is an evidence-availability hold, not a finding of a method break.",
+      "evidence": "https://cohomeless.org/what-we-do/point-in-time-count/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=cohomeless.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; 2011 report https://web.archive.org/web/20110406022859id_/http://www.cohomeless.org/pdf/ONHC%20Report%202011%20-%20TRI%20COUNTY.pdf; 2013 local release https://web.archive.org/web/20130825114737id_/http://cohomeless.org/pdf/Point-in-time-results-PR-2013.pdf; searched HUD FY2013 CoC application and attachments, no OR-503 result located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-13460",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. Required endpoint method reports were not available for comparison. The publisher's PIT page (https://cohomeless.org/what-we-do/point-in-time-count/) and its PDF Wayback CDX listing were reviewed. The archive contains a 2011 results report, a 2013 press release, a 2015 data sheet, and FY2015 application; these do not provide separate endpoint count reports with method/geography for both years. The FY2015 CoC application (printed pp. 34\u201335) does say its complete census and service-based survey method had been used since 2013 and covered the entire CoC, but it does not supply an endpoint report for the 2013 count. No 2017 local count report was found in the publisher listing. Targeted searches for OR-503 FY2013 and FY2017 CoC applications/attachments returned generic HUD guidance and no OR-503 application/report attachment; the publisher archive lists FY2015 and FY2016 applications but no FY2017 PIT report. The located 2011 report gives results only, and the 2013 press release identifies a tri-county count but does not describe the unsheltered enumeration method. This is an evidence-availability hold, not a finding of a method break.",
+      "evidence": "https://cohomeless.org/what-we-do/point-in-time-count/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=cohomeless.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; 2013 local release https://web.archive.org/web/20130825114737id_/http://cohomeless.org/pdf/Point-in-time-results-PR-2013.pdf; 2015 local CoC application https://web.archive.org/web/20160404183624id_/http://cohomeless.org/pdf/FY2015%20CoC%20Application.pdf#page=35",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-13460",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. Required endpoint method reports were not available for comparison. The publisher's PIT page (https://cohomeless.org/what-we-do/point-in-time-count/) and its PDF Wayback CDX listing were reviewed. The archive contains a 2011 results report, a 2013 press release, a 2015 data sheet, and FY2015 application; these do not provide separate endpoint count reports with method/geography for both years. The FY2015 CoC application (printed pp. 34\u201335) does say its complete census and service-based survey method had been used since 2013 and covered the entire CoC, but it does not supply an endpoint report for the 2013 count. No 2017 local count report was found in the publisher listing. Targeted searches for OR-503 FY2013 and FY2017 CoC applications/attachments returned generic HUD guidance and no OR-503 application/report attachment; the publisher archive lists FY2015 and FY2016 applications but no FY2017 PIT report. The located 2011 report gives results only, and the 2013 press release identifies a tri-county count but does not describe the unsheltered enumeration method. This is an evidence-availability hold, not a finding of a method break.",
+      "evidence": "https://cohomeless.org/what-we-do/point-in-time-count/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=cohomeless.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; 2015 local CoC application https://web.archive.org/web/20160404183624id_/http://cohomeless.org/pdf/FY2015%20CoC%20Application.pdf#page=35; searched publisher 2017 PIT materials and HUD FY2017 CoC application/attachments, no OR-503 endpoint report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-16980",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: IL-500, IL-511, IL-514, IL-517; endpoint reports searched for 2017 and 2019. McHenry County CoC reports page https://www.mchenrycountyhomeless.org/plans-reports-documents; Cook County CoC publisher search (cookcountyil.gov); DuPage archive https://www.dupagehomeless.org/homeless-and-poverty-data/homeless-point-in-time-pit-data/; Kane CoC report page https://www.kanehealth.com/Pages/HousingCoC.aspx. Wayback CDX PDF indexes were queried for mchenrycountyhomeless.org, dupagehomeless.org, kanehealth.com, and the Cook County publisher domain. HUD Exchange/e-snaps FY2017 and FY2019 CoC application/attachment searches were run for IL-500, IL-511, IL-514, and IL-517. DuPage 2017/2019 methodology PDFs were found and read; Kane 2017/2019 result PDFs were found and read but contain results tables without method. No complete pair of local method reports was found for McHenry and Cook. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. McHenry County CoC reports page https://www.mchenrycountyhomeless.org/plans-reports-documents; Cook County CoC publisher search (cookcountyil.gov); DuPage archive https://www.dupagehomeless.org/homeless-and-poverty-data/homeless-point-in-time-pit-data/; Kane CoC report page https://www.kanehealth.com/Pages/HousingCoC.aspx. Wayback CDX PDF indexes were queried for mchenrycountyhomeless.org, dupagehomeless.org, kanehealth.com, and the Cook County publisher domain. HUD Exchange/e-snaps FY2017 and FY2019 CoC application/attachment searches were run for IL-500, IL-511, IL-514, and IL-517. DuPage 2017/2019 methodology PDFs were found and read; Kane 2017/2019 result PDFs were found and read but contain results tables without method. No complete pair of local method reports was found for McHenry and Cook.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-17020",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "CA-519's 2011 and 2013 local reports describe the same countywide, one-day street census and survey: trained volunteer teams surveyed or tallied people at key locations in the four population centers and surrounding county. Both reports use the same countywide geography and street-based survey approach. Survey instrument updates and annual respondent differences do not document a change in unsheltered coverage or estimation.",
+      "evidence": "https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/butte_coc_2011_homeless_census_survey_report.pdf#page=5 | https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/butte_coc_2013_homeless_census_survey_report.pdf#page=5",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-17020",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both dated reports describe Butte Countywide CoC street census/survey coverage throughout Butte County. The 2015 report adds a youth survey developed with We Count California and adds youth-focused locations; this is a youth-count supplement, while the unsheltered street census remains countywide and uses volunteer teams, command centers and established key locations. No coverage-altering change is documented.",
+      "evidence": "https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/butte_coc_2013_homeless_census_survey_report.pdf#page=5 | https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/2015_pit_report_ht.pdf#page=9",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-17020",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2015 report describes trained volunteer teams canvassing Butte County and collecting unsheltered street-census surveys across Chico, Gridley/Biggs, Oroville and Paradise. The dated 2017 CoC report describes its January 25 county PIT as a 24-hour survey study; the 2019 local report's retrospective confirms 2017 and 2015 unsheltered counts as the same county PIT series. The youth supplement in 2015 is a minor addition and no coverage-altering change is documented for this span.",
+      "evidence": "https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/2015_pit_report_ht.pdf#page=9 | https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/2017_butte_pit_summary_community_report_-_final.pdf#page=1 | https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/final_2019_point_in_time_executive_summary_report_published_on_june_17_2019.pdf#page=4",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-17020",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both endpoint reports describe Butte Countywide CoC unsheltered street-based counts. In 2019 the CoC used a mobile app for the first time, revised questions to follow HUD guidance, increased volunteer participation and planned encampment outreach; these are documented collection/outreach refinements within the same countywide street-count frame, not a new or dropped count area or a switch to estimation. The report states the March 28 count was postponed from January after the Camp Fire and HUD approved a waiver. Accept with the date flag.",
+      "evidence": "https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/2017_butte_pit_summary_community_report_-_final.pdf#page=1 | https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/final_2019_point_in_time_executive_summary_report_published_on_june_17_2019.pdf#page=2",
+      "flags": "pit_count_date_outside_january"
+    },
+    {
+      "area_id": "augmented-18880",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-505 endpoint method reports for 2013 and 2015 were not found. The publisher, Homelessness and Housing Alliance, serves FL-505; its Funding Opportunities and Archived Funding Opportunities pages were reviewed and do not list local PIT count reports or FY2013/FY2015 CoC applications. The publisher-domain Wayback PDF CDX listing was reviewed; its available records contain no 2013/2015 PIT report. Targeted HUD CoC application searches for FL-505 FY2013 and FY2015 produced no local application or PIT attachment. HUD PopSub/HIC and Florida state reports contain counts but not endpoint unsheltered method/geography, so they do not establish comparability.",
+      "evidence": "https://hhalliance.org/funding-opportunities/ | https://hhalliance.org/archived-funding-opportunities/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=hhalliance.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; HUD searches for FL-505 FY2013/FY2015 CoC application/attachments returned no local method report",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-19820",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-501, MI-502, MI-503, MI-504, MI-518; endpoint reports searched for 2011 and 2013. Publisher sites checked: Homeless Action Network of Detroit PIT archive https://hand2014.squarespace.com/reports, Out-Wayne CoC reports https://outwaynehomeless.org/data-reports/, Macomb CoC https://www.macombcoc.org/resources, Oakland County CoC/county publications, and Livingston County CoC https://milivcounty.gov/hscb/homeless-care/. Wayback CDX PDF indexes were queried for HAND, Out-Wayne, Macomb, Oakland County, and Livingston County domains; the Livingston County request timed out before yielding a usable listing. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-501, MI-502, MI-503, MI-504, and MI-518. Available CoC/HUD materials did not yield dated local-method endpoint reports for every required member. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher sites checked: Homeless Action Network of Detroit PIT archive https://hand2014.squarespace.com/reports, Out-Wayne CoC reports https://outwaynehomeless.org/data-reports/, Macomb CoC https://www.macombcoc.org/resources, Oakland County CoC/county publications, and Livingston County CoC https://milivcounty.gov/hscb/homeless-care/. Wayback CDX PDF indexes were queried for HAND, Out-Wayne, Macomb, Oakland County, and Livingston County domains; the Livingston County request timed out before yielding a usable listing. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-501, MI-502, MI-503, MI-504, and MI-518. Available CoC/HUD materials did not yield dated local-method endpoint reports for every required member.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-19820",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-501, MI-502, MI-503, MI-504, MI-518; endpoint reports searched for 2015 and 2017. Publisher sites checked: Homeless Action Network of Detroit PIT archive https://hand2014.squarespace.com/reports, Out-Wayne CoC reports https://outwaynehomeless.org/data-reports/, Macomb CoC https://www.macombcoc.org/resources, Oakland County CoC/county publications, and Livingston County CoC https://milivcounty.gov/hscb/homeless-care/. Wayback CDX PDF indexes were queried for HAND, Out-Wayne, Macomb, Oakland County, and Livingston County domains; the Livingston County request timed out before yielding a usable listing. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-501, MI-502, MI-503, MI-504, and MI-518. Available CoC/HUD materials did not yield dated local-method endpoint reports for every required member. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher sites checked: Homeless Action Network of Detroit PIT archive https://hand2014.squarespace.com/reports, Out-Wayne CoC reports https://outwaynehomeless.org/data-reports/, Macomb CoC https://www.macombcoc.org/resources, Oakland County CoC/county publications, and Livingston County CoC https://milivcounty.gov/hscb/homeless-care/. Wayback CDX PDF indexes were queried for HAND, Out-Wayne, Macomb, Oakland County, and Livingston County domains; the Livingston County request timed out before yielding a usable listing. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-501, MI-502, MI-503, MI-504, and MI-518. Available CoC/HUD materials did not yield dated local-method endpoint reports for every required member.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-19820",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-501, MI-502, MI-503, MI-504, MI-518; endpoint reports searched for 2017 and 2019. Publisher sites checked: Homeless Action Network of Detroit PIT archive https://hand2014.squarespace.com/reports, Out-Wayne CoC reports https://outwaynehomeless.org/data-reports/, Macomb CoC https://www.macombcoc.org/resources, Oakland County CoC/county publications, and Livingston County CoC https://milivcounty.gov/hscb/homeless-care/. Wayback CDX PDF indexes were queried for HAND, Out-Wayne, Macomb, Oakland County, and Livingston County domains; the Livingston County request timed out before yielding a usable listing. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-501, MI-502, MI-503, MI-504, and MI-518. Available CoC/HUD materials did not yield dated local-method endpoint reports for every required member. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher sites checked: Homeless Action Network of Detroit PIT archive https://hand2014.squarespace.com/reports, Out-Wayne CoC reports https://outwaynehomeless.org/data-reports/, Macomb CoC https://www.macombcoc.org/resources, Oakland County CoC/county publications, and Livingston County CoC https://milivcounty.gov/hscb/homeless-care/. Wayback CDX PDF indexes were queried for HAND, Out-Wayne, Macomb, Oakland County, and Livingston County domains; the Livingston County request timed out before yielding a usable listing. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-501, MI-502, MI-503, MI-504, and MI-518. Available CoC/HUD materials did not yield dated local-method endpoint reports for every required member.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-21340",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. The El Paso publisher PIT page and full publisher-domain PDF Wayback CDX listing were reviewed. A dated 2011 count report was found and read; p. 3 identifies coverage as shelters, streets, arroyos, and desert areas in both city limits and county, but it does not state the unsheltered enumeration method. No 2013 local endpoint method report was located on the publisher site or in the CDX listing. Targeted searches for the TX-603 FY2013 CoC application/attachments found no local endpoint method report. A later FY2016 application says the process had been in place about nine years, but it is not a 2011/2013 endpoint report. Thus method and geography cannot be compared from both required endpoint reports.",
+      "evidence": "https://epchomeless.org/pit/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=epchomeless.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; 2011 report https://www.epchomeless.org/wp-content/uploads/2014/08/Face-of-Homelessness-2011.pdf#page=3; searched HUD TX-603 FY2013 application/attachments, no endpoint method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-21340",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. The El Paso publisher PIT page and full publisher-domain PDF Wayback CDX listing were reviewed. The FY2016 TX-603 CoC application records a 2016 known-locations method and says there were no changes from the previous street count, but it is not a 2013 or 2015 endpoint count report. No 2013 local report was found, and no 2015 method report was found in publisher/CDX records or targeted HUD FY2015 application/attachment searches. HUD data tables and later trend charts give counts but do not establish the endpoint method/geography. Therefore both endpoint count reports required by the rule are unavailable for method comparison.",
+      "evidence": "https://epchomeless.org/pit/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=epchomeless.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; FY2016 application method for 2016 only https://web.archive.org/web/20240609180900id_/http://www.epchomeless.org/wp-content/uploads/2016/09/FY-2016-Consolidated-Application.pdf#page=31; searched HUD TX-603 FY2015 application/attachments and publisher 2013/2015 reports, no endpoint method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-21340",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Accept TX-603 unsheltered PIT comparison for 2017\u201319. The dated FY2017 application identifies the 2017 count date as January 26 and reports no change in the unsheltered implementation, methodology, or data quality from 2016 to 2017 (printed pp. 17\u201319). It describes a thorough unsheltered process and says case managers from homeless service providers served as PIT volunteers (p. 19). The FY2019 application identifies January 24, 2019 and describes a thorough count of people in places not meant for human habitation; it says the only implementation change was use of the CountingUs app, with no change in the amount of data collected (printed pp. 23\u201325). This is a minor recording refinement, not a coverage or estimation change. Both reports identify TX-603 El Paso City & County CoC. Both dates are within the last ten days of January.",
+      "evidence": "https://web.archive.org/web/20240619160734id_/http://www.epchomeless.org/wp-content/uploads/2017/09/FINAL-FY2017-Consolidated-Application.pdf#page=18 | https://web.archive.org/web/20230607031730id_/https://www.epchomeless.org/wp-content/uploads/2019/09/FY-2019-Final-Consolidated-Application.pdf#page=24",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-21660",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. Lane County's publisher page and its available PIT archive were reviewed; the current archive lists 2023\u201326 count materials and provides one FY2015 methodology attachment, but no 2011 or 2013 endpoint method reports. A broad publisher-domain Wayback CDX PDF query (lanecounty.org/*) was attempted through fetch.sh but timed out at 60 seconds after receiving an incomplete 1.45 MB response; it did not yield a usable listing. Targeted HUD searches for the OR-500 FY2013 CoC application/attachments found no endpoint method report. The 2015 methodology attachment says that an unsheltered count occurred in 2013 and gives 2013's count, but does not state the 2013 method. Thus no required paired endpoint method comparison can be made.",
+      "evidence": "https://www.lanecounty.org/government/county_departments/health_and_human_services/human_services_division/hmis_cmis_servicepoint/hmisdata | Lane County 2015 methodology attachment https://www.lanecounty.org/common/pages/DisplayFile.aspx?itemId=8648181 (printed p. 12 states 2013 count only); attempted publisher Wayback CDX https://web.archive.org/cdx/search/cdx?url=lanecounty.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey timed out after 60 sec with incomplete response; searched HUD OR-500 FY2013 application/attachments, no endpoint method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-21660",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold Eugene-Springfield for a documented 2015 unsheltered coverage/category break. Lane County's dated 2015 CoC PIT methodology attachment describes the unsheltered approach as night-of-count canvassing in a subset of areas, plus post-night surveys within seven days and HMIS street-outreach/provider data (printed pp. 3, 5). It documents: \u201cLane County Providers decided to open the inclement weather shelters on the night of the count in an effort to assist with the count. 245 people were counted in the inclement weather emergency shelter count who would have otherwise been counted as Unsheltered had the warming center not been open\u201d (printed p. 12). This moved a substantial number of otherwise unsheltered people into emergency shelter on the 2015 count night, altering unsheltered coverage/classification. The report identifies OR-500 Eugene/Springfield/Lane County CoC and compares its 2015 count with the 2013 unsheltered count. Hold with pit_method_break.",
+      "evidence": "https://www.lanecounty.org/common/pages/DisplayFile.aspx?itemId=8648181#page=5 | https://www.lanecounty.org/common/pages/DisplayFile.aspx?itemId=8648181#page=12",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-23420",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The dated 2011 FMCoC report (printed p. 8) describes a one-day volunteer count across Fresno and Madera city/county sections, plus a new rural extrapolation in which counts in selected high-, medium-, and low-density communities were applied to similar municipalities; it also adds verified unsheltered school-student counts. The current FMCoC PIT publisher page exposes only recent reports. A Wayback CDX listing of PDF captures on fresnomaderahomeless.org yielded the 2011 report but no 2013 PIT report. HUD Exchange searches for CA-514 2013 CoC application/attachments and the 2013 population report did not locate a dated local 2013 count-method report. Without the required 2013 endpoint report, method/geography continuity cannot be assessed.",
+      "evidence": "https://web.archive.org/web/20140611060804id_/http://www.fresnomaderahomeless.org/docs/FMCoC_PIT_672011.pdf#page=8 | https://fresnomaderahomeless.org/point-in-time | https://web.archive.org/cdx/search/cdx?url=www.fresnomaderahomeless.org%2Fdocs%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/ | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-514-2012_CA_2013.pdf",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-27060",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: NY-510; endpoint reports searched for 2011 and 2013. Publisher: Human Services Coalition of Tompkins County PIT page https://hsctc.org/housingdata/. Its linked historical PIT results are 2019 and later; archived publisher-domain PDFs were checked through the Wayback CDX listing for hsctc.org, which includes 2015/2017/2019-era files but no 2011 or 2013 local method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for NY-510; neither surfaced a dated local method report for both endpoints. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Human Services Coalition of Tompkins County PIT page https://hsctc.org/housingdata/. Its linked historical PIT results are 2019 and later; archived publisher-domain PDFs were checked through the Wayback CDX listing for hsctc.org, which includes 2015/2017/2019-era files but no 2011 or 2013 local method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for NY-510; neither surfaced a dated local method report for both endpoints.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-27100",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-517; endpoint reports searched for 2011 and 2013. Publisher: Jackson County annual-report page https://mijackson.org/299/Annual-Reports was checked, including its 2011 and 2013 county reports. A full Wayback CDX PDF listing for mijackson.org was downloaded and searched for PIT/count reports; it contained no endpoint local PIT-method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-517; no dated local method reports for both endpoint counts were located. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Jackson County annual-report page https://mijackson.org/299/Annual-Reports was checked, including its 2011 and 2013 county reports. A full Wayback CDX PDF listing for mijackson.org was downloaded and searched for PIT/count reports; it contained no endpoint local PIT-method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-517; no dated local method reports for both endpoint counts were located.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-27100",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-517; endpoint reports searched for 2013 and 2015. Publisher: Jackson County annual-report page https://mijackson.org/299/Annual-Reports was checked, including its 2011 and 2013 county reports. A full Wayback CDX PDF listing for mijackson.org was downloaded and searched for PIT/count reports; it contained no endpoint local PIT-method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-517; no dated local method reports for both endpoint counts were located. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Jackson County annual-report page https://mijackson.org/299/Annual-Reports was checked, including its 2011 and 2013 county reports. A full Wayback CDX PDF listing for mijackson.org was downloaded and searched for PIT/count reports; it contained no endpoint local PIT-method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-517; no dated local method reports for both endpoint counts were located.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-27100",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-517; endpoint reports searched for 2015 and 2017. Publisher: Jackson County annual-report page https://mijackson.org/299/Annual-Reports was checked, including its 2011 and 2013 county reports. A full Wayback CDX PDF listing for mijackson.org was downloaded and searched for PIT/count reports; it contained no endpoint local PIT-method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-517; no dated local method reports for both endpoint counts were located. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Jackson County annual-report page https://mijackson.org/299/Annual-Reports was checked, including its 2011 and 2013 county reports. A full Wayback CDX PDF listing for mijackson.org was downloaded and searched for PIT/count reports; it contained no endpoint local PIT-method report. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-517; no dated local method reports for both endpoint counts were located.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-27260",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold the FL-512 member span for local_method_evidence_incomplete. St. Johns County CoC's PIT Results page and governance documents were reviewed; the results archive begins with 2019 and contains no 2013 or 2015 count report. The publisher-domain Wayback PDF CDX listing for stjohnscountycoc.org returned an empty listing (saved . Targeted HUD searches for FL-512 FY2013 and FY2015 CoC applications/attachments returned no local application or endpoint count report. The CoC's available 2019 report and 2020 method report postdate these endpoints; Florida state and HUD tables report counts but not the required methods. Therefore no endpoint method comparison can be made.",
+      "evidence": "https://www.stjohnscountycoc.org/pit-and-gaps | https://www.stjohnscountycoc.org/governance-and-policy-documents | Wayback CDX https://web.archive.org/cdx/search/cdx?url=stjohnscountycoc.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (empty; saved; HUD searches for FL-512 FY2013/FY2015 CoC application/attachments returned no endpoint method report",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-28020",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-507; endpoint reports searched for 2015 and 2017. Publisher: Kalamazoo CoC current reports/resources at https://kzoococ.org/ and its PIT report archive were searched for 2015 and 2017 dated method reports. A Wayback CDX PDF listing search for the publisher domain was attempted; it did not yield endpoint method reports. HUD Exchange/e-snaps FY2015 and FY2017 CoC application/attachment searches were run for MI-507; no pair of local count-method endpoint reports was located. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Kalamazoo CoC current reports/resources at https://kzoococ.org/ and its PIT report archive were searched for 2015 and 2017 dated method reports. A Wayback CDX PDF listing search for the publisher domain was attempted; it did not yield endpoint method reports. HUD Exchange/e-snaps FY2015 and FY2017 CoC application/attachment searches were run for MI-507; no pair of local count-method endpoint reports was located.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-29820",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold Las Vegas\u2013Henderson for a coverage and estimation break. The 2011 report says, \u201cOver the two-day census period, all U.S. Census Tracts in Southern Nevada were enumerated\u201d (printed p. 54). The 2013 report says, \u201cCensus enumerators canvassed 94% of the U.S. Census tracts in Southern Nevada with similar census tract extrapolations for those census tracts not enumerated\u201d (printed p. 16). The 2013 approach adds extrapolated estimates for tracts not fully enumerated, unlike 2011 full tract enumeration.",
+      "evidence": "https://web.archive.org/web/20250822083539id_/https://housing.nv.gov/uploadedFiles/housingnvgov/content/programs/ESG/2011_Southern_Nevada_Homeless_Report_FINALv2.pdf#page=54 | https://web.archive.org/web/20221129073332id_/https://housing.nv.gov/uploadedFiles/housingnvgov/Content/Programs/ESG/2013SouthernNevadaCensusFINAL.pdf#page=16",
+      "flags": "pit_method_break"
+    },
+    {
       "area_id": "augmented-31080",
       "first_year": 2011,
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-600-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-600-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-602-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-602-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-606-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-606-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-607-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-607-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-612-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-612-2012_CA_2013.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-600-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-600-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-602-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-602-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-606-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-606-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-607-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-607-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-612-2011_CA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-612-2012_CA_2013.pdf; PopSub names and PIT dates: CA-600 'Los Angeles City & County CoC' (1/25/2011) \u2192 'Los Angeles City & County CoC' (1/29/2013); CA-602 'Santa Ana/Anaheim/Orange County CoC' (1/22/2011) \u2192 'Santa Ana/Anaheim/Orange County CoC' (1/25/2013); CA-606 'Long Beach CoC' (1/27/2011) \u2192 'Long Beach CoC' (1/24/2013); CA-607 'Pasadena CoC' (1/26/2011) \u2192 'Pasadena CoC' (1/23/2013); CA-612 'Glendale CoC' (1/26/2011) \u2192 'Glendale CoC' (1/30/2013); dated local geography/count sources: https://www.lahsa.org/data-refresh | https://www.lahsa.org/news?article=740-revised-2019-homeless-count-data-summaries | https://www.lahsa.org/news?article=976-2024-greater-los-angeles-; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: LAHSA 2015 volunteer/count description https://www.lahsa.org/news?article=38-los-angeles-homeless-services-authority-launches-volunteer-campaign-for-largest-homeless-count-in-the-nation; LAHSA 2017 methodology report notice https://www.lahsa.org/news?article=303-2017-homeless-count-methodology-report-usc-released; LAHSA 2017 youth count adjustment https://www.lahsa.org/news?article=379-statement-on-the-2017-youth-count-adjustment; Orange County HMIS PIT report archive (2015, 2017 and 2019 CA-602 reports) https://ochmis.org/point-in-time-count-pit/; 2019 Orange County final report https://ochealthinfo.com/sites/hca/files/import/data/files/98466.pdf. The Orange County report archive and endpoint reports document a change from sample-based estimation to full street enumeration in 2019. These sources do not establish endpoint-year count method for every CA-600/602/606/607/612 CoC in all reviewed spans.",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "Held with pit_method_break: LAHSA\u2019s 2013 report documents a substantial expansion of the Los Angeles County CoC street-count geography: \u201c1,355 census tracts were covered in 2013 vs. 922 census tracts covered in 2011 (+ 433 more census tracts).\u201d That is a documented increase in unsheltered coverage. Orange County\u2019s 2013 report is in the table; the missing Glendale and Long Beach endpoint reports do not erase the documented break in CA-600. The Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "CA-600 2011: https://cdn.ca9.uscourts.gov/datastore/library/2013/02/26/Lavan_HomelessCount.pdf; CA-600 2013: https://oclawin.org/wp-content/uploads/2015/08/los-angeles-homeless-services-authority-2013.pdf; CA-602 2013: https://ochmis.org/reports/FINAL%20OCP_2013_PITReport_FINAL%20REPORT_082013.pdf; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-31080",
@@ -66,8 +386,8 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held after re-review: the HUD report-name differences are label changes, not evidence of scope change. The recorded boundary and HIC screens pass, but available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC; acceptance evidence is incomplete.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-600-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-600-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-602-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-602-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-606-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-606-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-607-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-607-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-612-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-612-2015_CA_2015.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-600-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-600-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-602-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-602-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-606-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-606-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-607-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-607-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-612-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-612-2015_CA_2015.pdf; PopSub names and PIT dates: CA-600 'Los Angeles City & County CoC' (1/29/2013) \u2192 'Los Angeles City & County CoC' (1/29/2015); CA-602 'Santa Ana/Anaheim/Orange County CoC' (1/25/2013) \u2192 'Santa Ana, Anaheim/Orange County CoC' (1/23/2015); CA-606 'Long Beach CoC' (1/24/2013) \u2192 'Long Beach CoC' (1/29/2015); CA-607 'Pasadena CoC' (1/23/2013) \u2192 'Pasadena CoC' (1/28/2015); CA-612 'Glendale CoC' (1/30/2013) \u2192 'Glendale CoC' (1/28/2015); dated local geography/count sources: https://www.lahsa.org/data-refresh | https://www.lahsa.org/news?article=740-revised-2019-homeless-count-data-summaries | https://www.lahsa.org/news?article=976-2024-greater-los-angeles-; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: LAHSA 2015 volunteer/count description https://www.lahsa.org/news?article=38-los-angeles-homeless-services-authority-launches-volunteer-campaign-for-largest-homeless-count-in-the-nation; LAHSA 2017 methodology report notice https://www.lahsa.org/news?article=303-2017-homeless-count-methodology-report-usc-released; LAHSA 2017 youth count adjustment https://www.lahsa.org/news?article=379-statement-on-the-2017-youth-count-adjustment; Orange County HMIS PIT report archive (2015, 2017 and 2019 CA-602 reports) https://ochmis.org/point-in-time-count-pit/; 2019 Orange County final report https://ochealthinfo.com/sites/hca/files/import/data/files/98466.pdf. The Orange County report archive and endpoint reports document a change from sample-based estimation to full street enumeration in 2019. These sources do not establish endpoint-year count method for every CA-600/602/606/607/612 CoC in all reviewed spans.; CA-602 HUD name punctuation change \u201cSanta Ana/Anaheim\u201d \u2192 \u201cSanta Ana, Anaheim\u201d is treated as a label change only.",
+      "reason": "Held with local_method_evidence_incomplete. Required members are CA-600, CA-602, CA-606 and CA-612, which lack a 2014 unsheltered count. LAHSA's 2013 report shows partial street-count coverage (1,355 census tracts), and a 2015 LAHSA presentation reportedly gives 89% tract coverage against 72% in 2013, which would be a coverage break; that 2015 document could not be retrieved for verification (the publisher and City Clerk copies return HTML). Orange County's 2013 and 2015 reports were retrieved. Long Beach (CA-606) and Glendale (CA-612) endpoint reports were not found on the publisher sites or in Wayback CDX listings. Wave 4 boundary and HIC screens carry forward.",
+      "evidence": "CA-600 2013: https://oclawin.org/wp-content/uploads/2015/08/los-angeles-homeless-services-authority-2013.pdf; CA-600 2015: https://www.lahsa.org/news?article=18-lahsa-releases-2015-greater-los-angeles-homeless-count-results; CA-602 2013: https://ochmis.org/reports/FINAL%20OCP_2013_PITReport_FINAL%20REPORT_082013.pdf; CA-602 2015: https://ochmis.org/wp-content/uploads/2012/10/211OC-2015_FINAL-PITReport_FUNDERS-8-5-2015.pdf; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -101,13 +421,173 @@
       "flags": "pit_method_break"
     },
     {
+      "area_id": "augmented-33100",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold FL-605 2015\u201317 for local_method_evidence_incomplete. The publisher HHA page and its Wayback PDF CDX listing were reviewed; the accessible publisher archive did not surface a 2015 endpoint PIT count report. The located November 20, 2014 HHA minutes are pre-count planning notes (p. 1), not a report of the completed 2015 count; they say the planned count date and that the goal was 20 teams covering smaller areas. The FY2017 FL-605 application (pp. 19, 21) reports the 2017 date and countywide area coverage, plus HMIS/questionnaire/team refinements, but this does not supply the required 2015 endpoint count report with its actual unsheltered method and geography. Targeted HUD FY2015 FL-605 application/attachment searches did not locate that endpoint report. Consequently no paired endpoint comparison can be made, and this is not a finding of a method break.",
+      "evidence": "Publisher HHA page https://discover.pbc.gov/communityservices/humanservices/pages/hha.aspx; publisher Wayback PDF CDX https://web.archive.org/cdx/search/cdx?url=discover.pbc.gov/communityservices/humanservices/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; reviewed, no 2015 endpoint count report); 2015 pre-count HHA meeting minutes https://discover.pbc.gov/communityservices/humanservices/Meetings/2014_HHA_November_minutes.pdf#page=1; FY2017 FL-605 CoC application https://discover.pbc.gov/communityservices/humanservices/PDF/2017_NOFA-CoC-Application.pdf#page=21; targeted HUD FY2015 FL-605 application/attachment search did not locate endpoint method report",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-33700",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. Checked Stanislaus County\u2019s published Point-in-Time/news and Board agenda materials; the 2011 and 2013 agenda reports confirm count dates and results but do not document unsheltered count method/geography. A Wayback CDX search of stancounty.com PDFs filtered for PIT/homeless report names surfaced no dated 2011/2013 count report. HUD Exchange searches for CA-510 2011/2013 CoC materials surfaced HIC reports but no local endpoint method report or application attachment. Required dated endpoint method evidence could not be located.",
+      "evidence": "https://www.stancounty.com/intheknow/ | https://web.archive.org/cdx/search/cdx?url=stancounty.com%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&filter=original%3A.%2A%28PIT%7Chomeless%29.%2A&collapse=urlkey | https://www.stancounty.com/bos/agenda/2012/20120417/PH635.pdf#page=43 | https://www.stancounty.com/bos/agenda/2013/20130917/PH635.pdf#page=42 | https://www.hudexchange.info/",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-33780",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-515; endpoint reports searched for 2011 and 2013. Publisher searches were made for Monroe City & County CoC (MI-515) local PIT count reports through Monroe County/city homeless-services pages and Michigan CoC materials. The Wayback CDX publisher-domain PDF listing was queried for the local CoC publisher; no dated endpoint-method reports were surfaced. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 application/attachment searches were run for MI-515; count-result tables were available, but not local reports documenting both endpoint methods and geography. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher searches were made for Monroe City & County CoC (MI-515) local PIT count reports through Monroe County/city homeless-services pages and Michigan CoC materials. The Wayback CDX publisher-domain PDF listing was queried for the local CoC publisher; no dated endpoint-method reports were surfaced. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 application/attachment searches were run for MI-515; count-result tables were available, but not local reports documenting both endpoint methods and geography.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-33780",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-515; endpoint reports searched for 2013 and 2015. Publisher searches were made for Monroe City & County CoC (MI-515) local PIT count reports through Monroe County/city homeless-services pages and Michigan CoC materials. The Wayback CDX publisher-domain PDF listing was queried for the local CoC publisher; no dated endpoint-method reports were surfaced. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 application/attachment searches were run for MI-515; count-result tables were available, but not local reports documenting both endpoint methods and geography. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher searches were made for Monroe City & County CoC (MI-515) local PIT count reports through Monroe County/city homeless-services pages and Michigan CoC materials. The Wayback CDX publisher-domain PDF listing was queried for the local CoC publisher; no dated endpoint-method reports were surfaced. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 application/attachment searches were run for MI-515; count-result tables were available, but not local reports documenting both endpoint methods and geography.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-34740",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-516; endpoint reports searched for 2011 and 2013. Publisher: Muskegon County / CoC resources, including county document archives and https://www.muskegon-mi.gov/, were searched for 2011, 2013, and 2015 local PIT method reports. The Wayback CDX PDF index for co.muskegon.mi.us was queried but timed out before a complete listing was returned. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for MI-516; HUD tables and local count summaries did not supply both endpoint method/geography reports. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Muskegon County / CoC resources, including county document archives and https://www.muskegon-mi.gov/, were searched for 2011, 2013, and 2015 local PIT method reports. The Wayback CDX PDF index for co.muskegon.mi.us was queried but timed out before a complete listing was returned. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for MI-516; HUD tables and local count summaries did not supply both endpoint method/geography reports.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-34740",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-516; endpoint reports searched for 2013 and 2015. Publisher: Muskegon County / CoC resources, including county document archives and https://www.muskegon-mi.gov/, were searched for 2011, 2013, and 2015 local PIT method reports. The Wayback CDX PDF index for co.muskegon.mi.us was queried but timed out before a complete listing was returned. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for MI-516; HUD tables and local count summaries did not supply both endpoint method/geography reports. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Muskegon County / CoC resources, including county document archives and https://www.muskegon-mi.gov/, were searched for 2011, 2013, and 2015 local PIT method reports. The Wayback CDX PDF index for co.muskegon.mi.us was queried but timed out before a complete listing was returned. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for MI-516; HUD tables and local count summaries did not supply both endpoint method/geography reports.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-34900",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. Napa County's current PIT publisher page was checked; it describes the current countywide tract canvass but links no dated 2011 or 2013 endpoint reports. A Wayback CDX query of napa county PDF captures filtered for PIT/point/homeless filenames returned no matches. HUD Exchange searches for CA-517 2011/2013 CoC applications and attachments did not locate local count-method reports. A county planning document references a 2013 CA-517 PIT summary and reports counts, but it provides no dated local endpoint report or method description. Required method/geography comparison therefore remains unavailable.",
+      "evidence": "https://www.napacounty.gov/4123/Point-in-Time-Count | https://web.archive.org/cdx/search/cdx?url=napacounty.gov%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&filter=original%3A.%2A%28PIT%7Cpoint%7Chomeless%29.%2A&collapse=urlkey | https://www.hudexchange.info/ | https://services.napacounty.gov/AgendaNet/DownloadDocument.aspx?doctype=ATTACHMENT&id=30736&type=PlanningAgenda#page=76",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-34980",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. TN-504 endpoint method reports for 2011 and 2013 could not be located after checking the Nashville/MDHA publisher materials and count pages, the Nashville.gov publisher-domain PDF Wayback CDX query (attempted through fetch.sh; it did not return a usable listing before timeout), and targeted searches for FY2011 and FY2013 TN-504 CoC applications/attachments. The FY2015 application and later count-method documents do not provide the required paired 2011/2013 endpoint method and geography. The available Nashville trend materials report counts only, so comparability cannot be established.",
+      "evidence": "https://www.nashville-mdha.org/ | https://www.nashville.gov/departments/homelessness-services | Wayback CDX https://web.archive.org/cdx/search/cdx?url=nashville.gov/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (attempted; timed out without usable listing); FY2015 TN-504 CoC application https://www.nashville-mdha.org/wp-content/uploads/2015/02/FY2015-CoC-Application-for-TN-504-Nashville-Davidson-County-TN.pdf is later context only; searched HUD FY2011/FY2013 TN-504 application/attachments with no endpoint method reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-35840",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-500 endpoint count reports stating method and geography for 2011 and 2013 were not found. The Suncoast Partnership publisher site was searched; its publisher-domain Wayback PDF CDX listing includes later materials such as 2016 training/competition files but no paired 2011/2013 count-method reports. Targeted HUD searches for FY2011 and FY2013 FL-500 CoC applications/attachments returned no local endpoint method reports. HUD/state count tables and later local materials provide counts but not the required endpoint method comparison.",
+      "evidence": "https://suncoastpartnership.org/ | https://www.fchonline.org/coc/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=suncoastpartnership.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; 291 records reviewed, no 2011/2013 PIT method report); searched HUD FY2011/FY2013 FL-500 CoC applications/attachments, no endpoint method reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-36100",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-514 endpoint method reports for 2011 and 2013 could not be located. The Marion/Ocala CoC publisher site and its available documents were searched; a current publisher-domain Wayback PDF CDX listing returned only one 2024 document. The located 2013 county consolidated-plan section reports PIT results but not enumeration method/geography, and no 2011 method report was found. Targeted HUD searches for FY2011/FY2013 FL-514 applications/attachments did not locate endpoint method reports. Thus the required paired method comparison is unavailable.",
+      "evidence": "https://www.marionflcoc.org/ | https://www.marionflcoc.org/home/showpublisheddocument/6794/635614946026830000 (2013 consolidated-plan count context only); Wayback CDX https://web.archive.org/cdx/search/cdx?url=marionflcoc.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; one 2024 record); searched HUD FY2011/FY2013 FL-514 applications/attachments, no endpoint method reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-36100",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-514 endpoint method reports for 2015 and 2017 were not found after searching the Marion/Ocala CoC publisher site and its document archive, reviewing its publisher-domain Wayback PDF CDX listing; one 2024 record), and targeting HUD FY2015/FY2017 FL-514 application/attachment searches. Available county/HUD materials report PIT totals but do not state both endpoint unsheltered methods and geographic coverage. The missing paired local method reports prevent a decision about comparability.",
+      "evidence": "https://www.marionflcoc.org/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=marionflcoc.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; one 2024 record); searched HUD FY2015/FY2017 FL-514 CoC applications/attachments, no paired endpoint method reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-37340",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-513 endpoint method reports for 2017 and 2019 were not located. Brevard Homeless Coalition\u2019s publisher Data and Re and prior grant-material pages were reviewed; its publisher-domain Wayback PDF CDX listing was reviewed, but it did not identify paired local PIT method reports for these endpoints. Targeted HUD FY2017/FY2019 FL-513 CoC application/attachment searches did not locate the endpoint method reports. HUD performance profiles summarize counts only and do not state the unsheltered method/geography needed for comparison.",
+      "evidence": "https://brevardhomelesscoalition.org/join-the-coc/ | https://brevardhomelesscoalition.org/coc/about/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=brevardhomelesscoalition.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; 13,390-byte listing reviewed); searched HUD FY2017/FY2019 FL-513 CoC applications/attachments, no paired endpoint method reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-37980",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: NJ-512; endpoint reports searched for 2011 and 2013. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-37980",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: NJ-512; endpoint reports searched for 2013 and 2015. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-37980",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: NJ-512; endpoint reports searched for 2015 and 2017. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-38060",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold the Phoenix span for a documented unsheltered-method break. MAG\u2019s 2017 local PIT report describes the 2009\u20132011 unsheltered count as a visual tally with no interviews (printed p. 6), then says, \u201c2013 \u2013 The methodology was significantly changed from a tally to an in-depth survey. Furthermore, the time changed from a night time count to an early morning count\u201d (printed p. 6). This changes both collection method and count timing across the endpoints.",
+      "evidence": "https://azmag.gov/Portals/0/Documents/MagContent/2017-08_PIT-Report.pdf?ver=2017-12-14-075807-823#page=6 | https://azmag.gov/Portals/0/Documents/CoC_2015-01-22_PIT-Count-2013_Homeless-Count-Report.pdf?ver=ZfYPnTh-qt-qwbTe0ZX7bQ%3D%3D#page=1",
+      "flags": "pit_method_break"
+    },
+    {
       "area_id": "augmented-38900",
       "first_year": 2011,
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-501-2011_OR_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-501-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-506-2011_OR_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-506-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-507-2011_OR_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-507-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WA-508-2011_WA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WA-508-2012_WA_2013.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-501-2011_OR_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-501-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-506-2011_OR_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-506-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-507-2011_OR_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-507-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WA-508-2011_WA_2011.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WA-508-2012_WA_2013.pdf; PopSub names and PIT dates: OR-501 'Portland-Gresham-Multnomah County CoC' (1/26/2011) \u2192 'Portland-Gresham-Multnomah County CoC' (1/30/2013); OR-506 'Hillsboro/Beaverton/Washington County CoC' (1/26/2011) \u2192 'Hillsboro/Beaverton/Washington County CoC' (1/30/2013); OR-507 'Clackamas County CoC' (1/28/2011) \u2192 'Clackamas County CoC' (1/30/2013); WA-508 'Vancouver/Clark County CoC' (1/27/2011) \u2192 'Vancouver/Clark County CoC' (1/31/2013); dated local geography/count sources: https://www.portland.gov/homeless/homeless-data | https://www.portland.gov/phb/documents/consortium-section-portland-first-year-action-plan/download#page=57; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: 2019 Multnomah PIT report (Portland/Multnomah geography and statement that 2019 was more comprehensive than earlier counts) https://hsd.multco.us/wp-content/uploads/2023/05/2019-PIT-Report.pdf; 2023 Tri-County PIT street-count methods report https://www.pdx.edu/homelessness/sites/homelessness.web.wdt.pdx.edu/files/2024-06/Tri-County%20PITC%202023%20Methods%20Report%20-%20Dec%202023.pdf; 2023 findings report for Clackamas, Multnomah and Washington https://johs.us/wp-content/uploads/2024/07/FINAL-PITC-2023-Findings-Report-April-2024.pdf; 2025 Tri-County findings report https://hsd.multco.us/wp-content/uploads/2025/11/2025-Tri-County-PITC-Report-11.04.25.pdf; 2025 report summary https://www.pdx.edu/homelessness/2025-portland-tri-county-point-time-count. The 2025 report documents that Multnomah added administrative data substantially to the unsheltered count; the 2023 and 2025 reports cover OR-501, OR-506, OR-507 and WA-508. These materials do not establish endpoint-year count method for every member in every reviewed span.",
+      "reason": "Held with local_method_evidence_incomplete: the Multnomah reports for 2011 and 2013 were found and describe the county street count, but the Clackamas publisher\u2019s count page says earlier reports are available by contacting the county; no 2011 Clackamas endpoint report was located after checking that page and the Wayback CDX listing. The 2013 Clackamas report was found. No method break is inferred from the missing endpoint. The Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "OR-501 2011: https://hsd.multco.us/wp-content/uploads/2023/05/2011-PIT-Report.pdf; OR-501 2013: https://hsd.multco.us/wp-content/uploads/2023/05/2013-PIT-Report.pdf; OR-507 2013: https://dochub.clackamas.us/documents/drupal/7e664b57-dfbf-4e13-8b90-2502cd28d646; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -116,19 +596,19 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held after re-review: the HUD report-name differences are label changes, not evidence of scope change. The recorded boundary and HIC screens pass, but available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC; acceptance evidence is incomplete.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-501-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-501-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-506-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-506-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-507-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-507-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WA-508-2012_WA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WA-508-2015_WA_2015.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-501-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-501-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-506-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-506-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-507-2012_OR_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-507-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WA-508-2012_WA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WA-508-2015_WA_2015.pdf; PopSub names and PIT dates: OR-501 'Portland-Gresham-Multnomah County CoC' (1/30/2013) \u2192 'Portland, Gresham/Multnomah County CoC' (1/28/2015); OR-506 'Hillsboro/Beaverton/Washington County CoC' (1/30/2013) \u2192 'Hillsboro, Beaverton/Washington County CoC' (1/28/2015); OR-507 'Clackamas County CoC' (1/30/2013) \u2192 'Clackamas County CoC' (1/22/2015); WA-508 'Vancouver/Clark County CoC' (1/31/2013) \u2192 'Vancouver/Clark County CoC' (1/29/2015); dated local geography/count sources: https://www.portland.gov/homeless/homeless-data | https://www.portland.gov/phb/documents/consortium-section-portland-first-year-action-plan/download#page=57; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: 2019 Multnomah PIT report (Portland/Multnomah geography and statement that 2019 was more comprehensive than earlier counts) https://hsd.multco.us/wp-content/uploads/2023/05/2019-PIT-Report.pdf; 2023 Tri-County PIT street-count methods report https://www.pdx.edu/homelessness/sites/homelessness.web.wdt.pdx.edu/files/2024-06/Tri-County%20PITC%202023%20Methods%20Report%20-%20Dec%202023.pdf; 2023 findings report for Clackamas, Multnomah and Washington https://johs.us/wp-content/uploads/2024/07/FINAL-PITC-2023-Findings-Report-April-2024.pdf; 2025 Tri-County findings report https://hsd.multco.us/wp-content/uploads/2025/11/2025-Tri-County-PITC-Report-11.04.25.pdf; 2025 report summary https://www.pdx.edu/homelessness/2025-portland-tri-county-point-time-count. The 2025 report documents that Multnomah added administrative data substantially to the unsheltered count; the 2023 and 2025 reports cover OR-501, OR-506, OR-507 and WA-508. These materials do not establish endpoint-year count method for every member in every reviewed span.; OR-501/OR-506 HUD display-name edits are treated as label changes only.",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "Held with pit_method_break: Multnomah County\u2019s 2015 report says the East County increase was \u201clargely the result of improved surveying of the area\u201d and that the 2015 number was closer to what actually existed in 2013 than what the 2013 street count reported. This is an explicit coverage change in OR-501. The Clackamas 2013 and 2015 reports were also retrieved and describe county counts using staff/volunteers surveying outdoor and service locations. The Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "OR-501 2013: https://hsd.multco.us/wp-content/uploads/2023/05/2013-PIT-Report.pdf; OR-501 2015: https://hsd.multco.us/wp-content/uploads/2023/05/2015-PIT-Report.pdf; OR-507 2013: https://dochub.clackamas.us/documents/drupal/7e664b57-dfbf-4e13-8b90-2502cd28d646; OR-507 2015: https://dochub.clackamas.us/documents/drupal/d46f9f78-0af7-490a-9619-4c18cd755720; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-38900",
       "first_year": 2015,
       "last_year": 2017,
-      "disposition": "held",
-      "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-501-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-501-2017_OR_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-506-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-506-2017_OR_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-507-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_OR-507-2017_OR_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WA-508-2015_WA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_WA-508-2017_WA_2017.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-501-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-501-2017_OR_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-506-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-506-2017_OR_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-507-2015_OR_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_OR-507-2017_OR_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WA-508-2015_WA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_WA-508-2017_WA_2017.pdf; PopSub names and PIT dates: OR-501 'Portland, Gresham/Multnomah County CoC' (1/28/2015) \u2192 'Portland, Gresham/Multnomah County CoC' (2/22/2017); OR-506 'Hillsboro, Beaverton/Washington County CoC' (1/28/2015) \u2192 'Hillsboro, Beaverton/Washington County CoC' (1/25/2017); OR-507 'Clackamas County CoC' (1/22/2015) \u2192 'Clackamas County CoC' (1/23/2017); WA-508 'Vancouver/Clark County CoC' (1/29/2015) \u2192 'Vancouver/Clark County CoC' (1/26/2017); dated local geography/count sources: https://www.portland.gov/homeless/homeless-data | https://www.portland.gov/phb/documents/consortium-section-portland-first-year-action-plan/download#page=57; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: 2019 Multnomah PIT report (Portland/Multnomah geography and statement that 2019 was more comprehensive than earlier counts) https://hsd.multco.us/wp-content/uploads/2023/05/2019-PIT-Report.pdf; 2023 Tri-County PIT street-count methods report https://www.pdx.edu/homelessness/sites/homelessness.web.wdt.pdx.edu/files/2024-06/Tri-County%20PITC%202023%20Methods%20Report%20-%20Dec%202023.pdf; 2023 findings report for Clackamas, Multnomah and Washington https://johs.us/wp-content/uploads/2024/07/FINAL-PITC-2023-Findings-Report-April-2024.pdf; 2025 Tri-County findings report https://hsd.multco.us/wp-content/uploads/2025/11/2025-Tri-County-PITC-Report-11.04.25.pdf; 2025 report summary https://www.pdx.edu/homelessness/2025-portland-tri-county-point-time-count. The 2025 report documents that Multnomah added administrative data substantially to the unsheltered count; the 2023 and 2025 reports cover OR-501, OR-506, OR-507 and WA-508. These materials do not establish endpoint-year count method for every member in every reviewed span.",
-      "flags": "local_method_evidence_incomplete"
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Accepted with pit_count_date_outside_january. Required members are OR-501 (Multnomah) and OR-507 (Clackamas), which lack a 2016 unsheltered count; WA-508 and OR-506 count annually and are covered by the annual screens. Multnomah's 2017 report says the street count and one-night shelter count 'used the same basic methodology that was used in 2015'; the listed differences are a new PSU coordination partnership, standardized data collection, a few form questions, a refusal-tracking form and rescheduling to February 22, 2017 after January snowstorms (pp. 20, 117). These are not coverage-altering changes; the weather postponement moves the count outside late January, so the span carries the caution flag. Clackamas's 2015 and 2017 reports describe countywide counts on January 22 and 23 using staff and volunteers at outdoor and service locations. Wave 4 boundary and HIC screens carry forward.",
+      "evidence": "OR-501 2015: https://hsd.multco.us/wp-content/uploads/2023/05/2015-PIT-Report.pdf; OR-501 2017: https://hsd.multco.us/wp-content/uploads/2023/05/2017-PIT-Report.pdf; OR-507 2015: https://dochub.clackamas.us/documents/drupal/d46f9f78-0af7-490a-9619-4c18cd755720; OR-507 2017: https://dochub.clackamas.us/documents/drupal/076cb68c-57c8-413d-b393-102c4d324e02; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "flags": "pit_count_date_outside_january"
     },
     {
       "area_id": "augmented-38900",
@@ -151,13 +631,63 @@
       "flags": "pit_method_break"
     },
     {
+      "area_id": "augmented-40140",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with pit_method_break. The Riverside 2013 report explicitly says the 2011 count used multipliers to estimate people not seen in vehicles, vacant buildings, and encampments, whereas 2013 tallied each person seen by counters who self-identified as homeless; it says these methodological differences challenge comparison. This is a coverage/estimation change. The San Bernardino 2011 report is indexed at the publisher domain, but the assigned fetch helper received an HTML anti-bot response rather than the PDF; that endpoint was therefore not read. The documented Riverside method break independently requires a hold.",
+      "evidence": "https://riversideca.gov/endhomelessness/pdf/2011_Riverside_Homeless_Report.pdf#page=5 | https://riversideca.gov/endhomelessness/pdf/2013/Riverside%20County%202013%20HomelessCount%20and%20Subpopulation%20Survey.pdf#page=28 | https://www.sbcounty.gov/Uploads/DBH/SBCHP/Projects/Point%20In%20Time/SBC_PointInTime_7-20-11-300dpi%20%282%29.pdf#page=5 | https://sbchp.sbcounty.gov/wp-content/uploads/sites/96/community-projects/pitc/SBC-Homeless-Count-Final-Report.pdf#page=17",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-40140",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. San Bernardino's 2013 and 2015 local reports were obtained and read; both describe countywide volunteer canvassing of green count zones using geographic planning areas and count zones. Riverside's publisher report index and HUD CoC resources were checked; the linked 2015 report URL on the former DPSS domain was tried over HTTPS (certificate hostname mismatch) and HTTP (503), and the publisher's current replacement site does not expose the dated 2015 report. A Wayback CDX listing for the publisher domain did not yield an obtainable PDF. Without Riverside's 2015 dated endpoint report, the required member comparison cannot be completed.",
+      "evidence": "https://riversideca.gov/endhomelessness/Reports.asp | https://dpss.co.riverside.ca.us/files/pdf/homeless/hp-2015-riverside-county-pit-count-report-updated-6-29-15-final.pdf | https://www.sbcounty.gov/Uploads/DBH/SBCHP/Projects/Point%20In%20Time/SBC-Homeless-Count-Final-Report.pdf#page=17 | https://sbchp.sbcounty.gov/wp-content/uploads/sites/96/community-projects/pitc/SBC2015HomelessCountandSubpopulationFinalReport.pdf#page=15",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-40380",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: NY-500; endpoint reports searched for 2011 and 2013. Publisher: Partners Ending Homelessness PIT reports archive https://letsendhomelessness.org/data/pit-reports/ was checked. A Wayback CDX listing for letsendhomelessness.org was queried for PIT PDFs; currently listed historical report material centers on 2017 onward and no 2011/2013 endpoint method reports surfaced. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for NY-500; no dated local method reports for both endpoints were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Partners Ending Homelessness PIT reports archive https://letsendhomelessness.org/data/pit-reports/ was checked. A Wayback CDX listing for letsendhomelessness.org was queried for PIT PDFs; currently listed historical report material centers on 2017 onward and no 2011/2013 endpoint method reports surfaced. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for NY-500; no dated local method reports for both endpoints were obtained.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
       "area_id": "augmented-40900",
       "first_year": 2022,
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-503-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-503-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-515-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-515-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-521-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-521-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-525-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-525-2024_CA_2024.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-503-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-503-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-515-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-515-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-521-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-521-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-525-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-525-2024_CA_2024.pdf; PopSub names and PIT dates: CA-503 'Sacramento City & County CoC' (2/23/2022) \u2192 'Sacramento City & County CoC' (1/24/2024); CA-515 'Roseville, Rocklin/Placer County CoC' (2/23/2022) \u2192 'Roseville, Rocklin/Placer County CoC' (1/23/2024); CA-521 'Davis, Woodland/Yolo County CoC' (2/22/2022) \u2192 'Davis, Woodland/Yolo County CoC' (1/24/2024); CA-525 'El Dorado County CoC' (2/23/2022) \u2192 'El Dorado County CoC' (1/24/2024); dated local geography/count sources: https://www.sacramentostepsforward.org/data-and-analytics/sacramento-point-in-time-count/ | https://homelessstrategy.com/wp-content/uploads/2022/12/2022-California-Count-Comparison-Final.pdf; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: Sacramento Steps Forward report archive with 2013, 2015, 2017, 2019, 2022 and 2024 endpoint reports https://www.sacramentostepsforward.org/data-and-analytics/sacramento-point-in-time-count/; 2022 Sacramento City/County report https://www.sacramentostepsforward.org/wp-content/uploads/2025/08/PIT-Report-2022.pdf; 2024 Sacramento City/County report https://www.sacramentostepsforward.org/wp-content/uploads/2026/05/2024-PIT-Count-Report-update-2026-05.pdf. Sacramento\u2019s sources document sampling design and a 2022 delay/vendor-era change; the linked Sacramento City/County reports do not cover all four member CoCs CA-503/515/521/525, so per-CoC endpoint method review remains incomplete.",
+      "reason": "Held with pit_method_break: Sacramento Steps Forward\u2019s 2022 report describes selecting 143 geographic areas and statistically extrapolating for other locations not canvassed. Its 2024 report describes a different stratified design: census tracts were designated high or low probability, all high-probability tracts and a random sample of low-probability tracts were canvassed. This changes the sampling frame and estimation procedure for CA-503. Yolo\u2019s 2024 report was located, but the required 2022 Yolo and both El Dorado endpoint reports were not located after checking the named publisher pages and CDX queries; those gaps do not remove the documented Sacramento break. The Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "CA-503 2022: https://www.sacramentostepsforward.org/wp-content/uploads/2025/08/PIT-Report-2022.pdf; CA-503 2024: https://www.sacramentostepsforward.org/wp-content/uploads/2025/08/PIT-Report-2024-06-04-Final-with-Cover.pdf; CA-521 2024: https://yolohpac.org/wp-content/uploads/2025/02/2024-Yolo-County-Homeless-Count.pdf; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-40980",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MI-510; endpoint reports searched for 2011 and 2013. Publisher: Saginaw City & County CoC / Saginaw County Community Action Committee resources at https://scchap.org/ were searched for 2011 and 2013 local PIT-method reports. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-510. The Wayback CDX PDF index for the publisher domain was queried; no dated local endpoint method reports were surfaced. State/HUD count tables report results but not unsheltered method and geography. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: Saginaw City & County CoC / Saginaw County Community Action Committee resources at https://scchap.org/ were searched for 2011 and 2013 local PIT-method reports. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for MI-510. The Wayback CDX PDF index for the publisher domain was queried; no dated local endpoint method reports were surfaced. State/HUD count tables report results but not unsheltered method and geography.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-41180",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: MO-501; endpoint reports searched for 2013 and 2015. Publisher: City of St. Louis Homeless Services document and CoC application pages https://www.stlouis.missouri.org/government/departments/human-services/homeless-services/documents/ and https://www.stlouis.missouri.org/government/departments/human-services/homeless-services/funding/documents/ were searched. They contain a 2014 census report and FY2015 CoC application materials, but no local-method report for both the 2013 and 2015 endpoint counts. A Wayback CDX PDF listing was attempted for stlouis.missouri.org but timed out before completion. HUD Exchange/e-snaps FY2013/FY2015 application and attachment searches were run for MO-501; no pair of dated local method reports was obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: City of St. Louis Homeless Services document and CoC application pages https://www.stlouis.missouri.org/government/departments/human-services/homeless-services/documents/ and https://www.stlouis.missouri.org/government/departments/human-services/homeless-services/funding/documents/ were searched. They contain a 2014 census report and FY2015 CoC application materials, but no local-method report for both the 2013 and 2015 endpoint counts. A Wayback CDX PDF listing was attempted for stlouis.missouri.org but timed out before completion. HUD Exchange/e-snaps FY2013/FY2015 application and attachment searches were run for MO-501; no pair of dated local method reports was obtained.",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -176,9 +706,9 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held after re-review: the HUD report-name differences are label changes, not evidence of scope change. The recorded boundary and HIC screens pass, but available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC; acceptance evidence is incomplete.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2015_CA_2015.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2012_CA_2013.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2015_CA_2015.pdf; PopSub names and PIT dates: CA-501 'San Francisco CoC' (1/24/2013) \u2192 'San Francisco CoC' (1/29/2015); CA-502 'Oakland/Alameda County CoC' (1/29/2013) \u2192 'Oakland, Berkeley/Alameda County CoC' (1/28/2015); CA-505 'Richmond/Contra Costa County CoC' (1/30/2013) \u2192 'Richmond/Contra Costa County CoC' (1/27/2015); CA-507 'Marin County CoC' (1/24/2013) \u2192 'Marin County CoC' (1/29/2015); CA-512 'Daly/San Mateo County CoC' (1/24/2013) \u2192 'Daly City/San Mateo County CoC' (1/22/2015); dated local geography/count sources: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf | https://www.sf.gov/sites/default/files/2022-06/2020-2024%20Consolidated%20Plan%20and%202020-2021%20Action%20Plan.pdf#page=72 | https://media.api.sf.gov/documents/2024-San-Francisco-Point-in-Time-Count-Research-Notes-1_pBRTkFe.pdf#page=6; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: San Francisco 2017 PIT report https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf; San Francisco 2022 methodology report https://hsh.archive.sf.gov/wp-content/uploads/2022/08/2022-PIT-Count-Report-San-Francisco-Updated-8.19.22.pdf; San Francisco 2024 PIT report https://media.api.sf.gov/documents/2024_San_Francisco_Point-in-Time_Count_Report_8_13_24.pdf; Contra Costa Health 2022 no-contact/multiplier method notice https://www.cchealth.org/Home/Components/News/News/408/415?arch=1&npage=3; Contra Costa 2024 observational count and random survey method infographic https://www.cchealth.org/home/showpublisheddocument/30271/638732359799630000#page=2; Alameda PIT report archive https://health.alamedacountyca.gov/data-and-reports/point-in-time-count/; San Mateo PIT report archive https://www.smcgov.org/hsa/one-day-homeless-count-reports. Contra Costa CoC CA-505 documents a method break in 2022 versus 2024. The local sources do not establish endpoint-year methods for all CA-501/502/505/507/512 members in all other spans.; CA-502/CA-512 HUD display-name edits are treated as label changes only.",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "Held with pit_method_break: Contra Costa County\u2019s 2015 report says the county changed to a full census \u201cinstead of sampling across the community,\u201d after extending volunteer/outreach days and adding service-site surveys. This is a change to unsheltered coverage/estimation in CA-505. San Mateo County\u2019s 2015 report also documents an unsheltered count rule change: \u201cIn 2013, enumerators counted a number of RVs that were parked on private property\u201d; in 2015 they were \u201cinstructed to only count RVs parked on public property that had sleeping occupants and did not appear to be connected to services.\u201d The report says this tighter inclusion rule likely reduced the count. This alters unsheltered coverage in CA-512. The Contra Costa 2013 endpoint report was not retrieved. San Francisco youth-count refinements are not used as an independent break. Wave 4 boundary and HIC screens are carried forward.",
+      "evidence": "CA-501 2013: https://static1.squarespace.com/static/5176dcd7e4b0e5c0dba41ee0/t/53ebf20be4b085b2d23e14db/1437427161154/San%2BFrancisco%2BComprehensive%2BReport%2B-%2B2013.pdf; CA-501 2015: https://hsh.archive.sf.gov/wp-content/uploads/2016/06/2015-San-Francisco-Homeless-Count-Report_0-1.pdf; CA-502 2013: https://everyonehome.org/wp-content/uploads/2016/02/resources_homeless-count13.pdf; CA-502 2015: https://everyonehome.org/wp-content/uploads/2016/02/EOC_Full2.pdf; CA-505 2015: https://cchealth.org/h3/coc/pdf/PIT-report-2015.pdf; CA-512 2013: https://www.smcgov.org/media/32041/download?inline=; CA-512 2015: https://www.smcgov.org/media/32566/download?inline=; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-41860",
@@ -186,9 +716,9 @@
       "last_year": 2017,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2017_CA_2017.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2015_CA_2015.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2017_CA_2017.pdf; PopSub names and PIT dates: CA-501 'San Francisco CoC' (1/29/2015) \u2192 'San Francisco CoC' (1/26/2017); CA-502 'Oakland, Berkeley/Alameda County CoC' (1/28/2015) \u2192 'Oakland, Berkeley/Alameda County CoC' (1/30/2017); CA-505 'Richmond/Contra Costa County CoC' (1/27/2015) \u2192 'Richmond/Contra Costa County CoC' (1/25/2017); CA-507 'Marin County CoC' (1/29/2015) \u2192 'Marin County CoC' (1/27/2017); CA-512 'Daly City/San Mateo County CoC' (1/22/2015) \u2192 'Daly City/San Mateo County CoC' (1/25/2017); dated local geography/count sources: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf | https://www.sf.gov/sites/default/files/2022-06/2020-2024%20Consolidated%20Plan%20and%202020-2021%20Action%20Plan.pdf#page=72 | https://media.api.sf.gov/documents/2024-San-Francisco-Point-in-Time-Count-Research-Notes-1_pBRTkFe.pdf#page=6; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: San Francisco 2017 PIT report https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf; San Francisco 2022 methodology report https://hsh.archive.sf.gov/wp-content/uploads/2022/08/2022-PIT-Count-Report-San-Francisco-Updated-8.19.22.pdf; San Francisco 2024 PIT report https://media.api.sf.gov/documents/2024_San_Francisco_Point-in-Time_Count_Report_8_13_24.pdf; Contra Costa Health 2022 no-contact/multiplier method notice https://www.cchealth.org/Home/Components/News/News/408/415?arch=1&npage=3; Contra Costa 2024 observational count and random survey method infographic https://www.cchealth.org/home/showpublisheddocument/30271/638732359799630000#page=2; Alameda PIT report archive https://health.alamedacountyca.gov/data-and-reports/point-in-time-count/; San Mateo PIT report archive https://www.smcgov.org/hsa/one-day-homeless-count-reports. Contra Costa CoC CA-505 documents a method break in 2022 versus 2024. The local sources do not establish endpoint-year methods for all CA-501/502/505/507/512 members in all other spans.",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "Held with pit_method_break. Alameda County's 2017 Homeless Census & Survey report (p. 17) says the 2017 unsheltered methodology 'was a significant departure from prior counts': earlier counts were 'derived from a site based sample of individuals accessing services', while in 2017 the entire county was canvassed by street teams. This changes CA-502 unsheltered coverage between the 2015 and 2017 endpoints. Marin's 2015 report (archived) describes a complete countywide canvass on January 29, 2015. Wave 4 boundary and HIC screens carry forward.",
+      "evidence": "CA-501 2015: https://hsh.archive.sf.gov/wp-content/uploads/2016/06/2015-San-Francisco-Homeless-Count-Report_0-1.pdf; CA-501 2017: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/2017-SF-Point-in-Time-Count-General-FINAL-6.21.17-1.pdf; CA-502 2015: https://everyonehome.org/wp-content/uploads/2016/02/EOC_Full2.pdf; CA-507 2017: https://assets.marincounty.gov/hhs-prod/public/2025-09/2017%20PIT%20Report.pdf; CA-512 2015: https://www.smcgov.org/media/32566/download?inline=; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.; CA-502 2017: https://web.archive.org/web/20191214145923id_/http://everyonehome.org/wp-content/uploads/2016/02/2017-Alameda-County-8.1-2.pdf (p. 17); CA-507 2015: https://web.archive.org/web/20170718181221id_/https://www.marinhhs.org/sites/default/files/files/servicepages/2015_06/marincounty_homelessreport_2015_final-6.23review.pdf",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-41860",
@@ -196,8 +726,8 @@
       "last_year": 2019,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: available dated local materials do not establish the unsheltered count geography and method at both endpoints for every member CoC in this span. HUD PopSub identity, boundary residuals, and HIC project-move screens pass the recorded checks, but the per-member local method evidence threshold for acceptance is unmet.",
-      "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2019_CA_2019.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2019_CA_2019.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2017_CA_2017.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2019_CA_2019.pdf; PopSub names and PIT dates: CA-501 'San Francisco CoC' (1/26/2017) \u2192 'San Francisco CoC' (1/24/2019); CA-502 'Oakland, Berkeley/Alameda County CoC' (1/30/2017) \u2192 'Oakland, Berkeley/Alameda County CoC' (1/29/2019); CA-505 'Richmond/Contra Costa County CoC' (1/25/2017) \u2192 'Richmond/Contra Costa County CoC' (1/29/2019); CA-507 'Marin County CoC' (1/27/2017) \u2192 'Marin County CoC' (1/27/2019); CA-512 'Daly City/San Mateo County CoC' (1/25/2017) \u2192 'Daly City/San Mateo County CoC' (1/30/2019); dated local geography/count sources: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf | https://www.sf.gov/sites/default/files/2022-06/2020-2024%20Consolidated%20Plan%20and%202020-2021%20Action%20Plan.pdf#page=72 | https://media.api.sf.gov/documents/2024-San-Francisco-Point-in-Time-Count-Research-Notes-1_pBRTkFe.pdf#page=6; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: San Francisco 2017 PIT report https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf; San Francisco 2022 methodology report https://hsh.archive.sf.gov/wp-content/uploads/2022/08/2022-PIT-Count-Report-San-Francisco-Updated-8.19.22.pdf; San Francisco 2024 PIT report https://media.api.sf.gov/documents/2024_San_Francisco_Point-in-Time_Count_Report_8_13_24.pdf; Contra Costa Health 2022 no-contact/multiplier method notice https://www.cchealth.org/Home/Components/News/News/408/415?arch=1&npage=3; Contra Costa 2024 observational count and random survey method infographic https://www.cchealth.org/home/showpublisheddocument/30271/638732359799630000#page=2; Alameda PIT report archive https://health.alamedacountyca.gov/data-and-reports/point-in-time-count/; San Mateo PIT report archive https://www.smcgov.org/hsa/one-day-homeless-count-reports. Contra Costa CoC CA-505 documents a method break in 2022 versus 2024. The local sources do not establish endpoint-year methods for all CA-501/502/505/507/512 members in all other spans.",
+      "reason": "Held with local_method_evidence_incomplete. Required members are CA-501, CA-502, CA-507 and CA-512, which lack a 2018 unsheltered count. Alameda's 2017 and 2019 reports both describe an observation-based canvass of every census tract (the 2019 youth-count change is a supplement, not a break); San Francisco's and Marin's 2017 and 2019 reports describe countywide ASR counts; San Mateo's 2019 report was found. San Mateo's 2017 One Day Homeless Count report was not retrieved: the file the worker saved as 2017 is the 2019 report, and the publisher archive and Wayback listing did not yield the 2017 report. Wave 4 boundary and HIC screens carry forward.",
+      "evidence": "CA-501 2017: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/2017-SF-Point-in-Time-Count-General-FINAL-6.21.17-1.pdf; CA-507 2017: https://assets.marincounty.gov/hhs-prod/public/2025-09/2017%20PIT%20Report.pdf; CA-507 2019: https://assets.marincounty.gov/hhs-prod/public/2025-09/2019%20PIT%20Report_0.pdf; CA-512 2019: https://www.smcgov.org/media/142648/download?inline=; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.; CA-502 2017: https://web.archive.org/web/20191214145923id_/http://everyonehome.org/wp-content/uploads/2016/02/2017-Alameda-County-8.1-2.pdf (p. 17); CA-502 2019: https://web.archive.org/web/20190801195342id_/http://everyonehome.org/wp-content/uploads/2019/07/2019_HIRDReport_Alameda_FinalDraft_7.23.19.pdf",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -209,6 +739,356 @@
       "reason": "Held: Contra Costa CoC CA-505 used no direct contact and multipliers in its 2022 COVID-era count, while its 2024 source describes an observational night count followed by a random sample survey. This documented member-CoC method break prevents acceptance of the SF-anchored union span.",
       "evidence": "HUD PopSub endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-501-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-502-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-505-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-507-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_CA-512-2024_CA_2024.pdf; HUD HIC endpoint PDFs: https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-501-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-502-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-505-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-507-2024_CA_2024.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2022_CA_2022.pdf | https://files.hudexchange.info/reports/published/CoC_HIC_CoC_CA-512-2024_CA_2024.pdf; PopSub names and PIT dates: CA-501 'San Francisco CoC' (2/23/2022) \u2192 'San Francisco CoC' (1/30/2024); CA-502 'Oakland, Berkeley/Alameda County CoC' (2/22/2022) \u2192 'Oakland, Berkeley/Alameda County CoC' (1/25/2024); CA-505 'Contra Costa County CoC' (2/23/2022) \u2192 'Contra Costa County CoC' (1/23/2024); CA-507 'Marin County CoC' (2/16/2022) \u2192 'Marin County CoC' (1/22/2024); CA-512 'Daly City/San Mateo County CoC' (2/23/2022) \u2192 'Daly City/San Mateo County CoC' (1/24/2024); dated local geography/count sources: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf | https://www.sf.gov/sites/default/files/2022-06/2020-2024%20Consolidated%20Plan%20and%202020-2021%20Action%20Plan.pdf#page=72 | https://media.api.sf.gov/documents/2024-San-Francisco-Point-in-Time-Count-Research-Notes-1_pBRTkFe.pdf#page=6; reviewed HUD report identities and count dates, HIC column moves, and filtered annual boundary residuals (2026-12-04).; local count/method evidence reviewed: Local method materials: San Francisco 2017 PIT report https://hsh.archive.sf.gov/wp-content/uploads/2017/06/San-Francisco-PIT-Executive-Summary-FINAL-6.21.17.pdf; San Francisco 2022 methodology report https://hsh.archive.sf.gov/wp-content/uploads/2022/08/2022-PIT-Count-Report-San-Francisco-Updated-8.19.22.pdf; San Francisco 2024 PIT report https://media.api.sf.gov/documents/2024_San_Francisco_Point-in-Time_Count_Report_8_13_24.pdf; Contra Costa Health 2022 no-contact/multiplier method notice https://www.cchealth.org/Home/Components/News/News/408/415?arch=1&npage=3; Contra Costa 2024 observational count and random survey method infographic https://www.cchealth.org/home/showpublisheddocument/30271/638732359799630000#page=2; Alameda PIT report archive https://health.alamedacountyca.gov/data-and-reports/point-in-time-count/; San Mateo PIT report archive https://www.smcgov.org/hsa/one-day-homeless-count-reports. Contra Costa CoC CA-505 documents a method break in 2022 versus 2024. The local sources do not establish endpoint-year methods for all CA-501/502/505/507/512 members in all other spans.",
       "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-41940",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with pit_method_break. The 2011 Santa Clara report says unsheltered counts included people \u2018estimated to be living in occupied cars, vans, RVs, encampments, and abandoned buildings\u2019 (p. 3). In 2013 the county describes direct two-day enumeration of all 341 tracts and a new dedicated pre-sunrise vehicle outreach worker; teams recorded license-plate digits to prevent duplicate vehicle counts (pp. 43\u201344). This changes how the hard-to-observe vehicle population was captured and estimated, so unsheltered coverage/estimation is not demonstrably comparable.",
+      "evidence": "https://asr-admin-web-owner.squarespace.com/s/Santa-Clara-Comprehensive-Report-2011.pdf#page=5 | https://asr-admin-web-owner.squarespace.com/s/Santa-Clara-Comprehensive-Report-2013.pdf#page=44",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-41940",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2013 and 2015 local ASR reports describe a complete countywide street count with a targeted youth component. The 2013 report describes dedicated pre-sunrise vehicle outreach and license-digit deduplication (printed p. 44). The 2015 report says the count was a complete enumeration and that general street and shelter methods were similar to 2013 (printed p. 15); it also says the vehicle and encampment outreach approach remained similar. The dedicated youth count and shelter reporting via HMIS are refinements, not changes to unsheltered coverage or estimation.",
+      "evidence": "https://asr-admin-web-owner.squarespace.com/s/Santa-Clara-Comprehensive-Report-2013.pdf#page=44 | https://www.billwilsoncenter.org/file_download/40bdb8e2-f4a7-4ace-8dbb-3327ab86cc46#page=15",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-41940",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The dated 2015 local ASR report was fetched and read. The 2017 County report is publisher-indexed and its report text describes a complete countywide enumeration similar to 2015, with youth-count improvements, but the required PDF could not be obtained: the County report URL returned HTTP 403 through fetch.sh, the City of San Jos\u00e9 hosted copy also returned HTTP 403, and the archived ASR report endpoint did not yield a working report. HUD Exchange application/attachment searches did not surface an alternate downloadable 2017 local method report. Because the dated 2017 report could not be downloaded and read as required, evidence remains incomplete.",
+      "evidence": "https://www.billwilsoncenter.org/file_download/40bdb8e2-f4a7-4ace-8dbb-3327ab86cc46 | https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf | https://www.sanjoseca.gov/home/showpublisheddocument/14097/636677134388370000 | https://asr-admin-web-owner.squarespace.com/homelessness-reports/2014/8/15/santa-clara-county-homeless-census-and-survey | https://web.archive.org/cdx/search/cdx?url=sccgov.org%2Fsites%2Fosh%2FContinuumofCare%2FReportsandPublications%2FDocuments%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-41940",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The 2017 County endpoint report was publisher-indexed but could not be obtained via fetch.sh: County and City-hosted file URLs returned HTTP 403, and the attempted archived publisher-domain listing timed out. The 2019 County report is indexed and states the census used a complete countywide enumeration, but the County file URL and City of San Jos\u00e9 hosted copy returned HTTP 403 through fetch.sh. HUD Exchange application/attachment searches did not yield alternate downloadable local endpoint method reports. Thus both dated endpoint PDFs could not be downloaded and read as required.",
+      "evidence": "https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf | https://files.santaclaracounty.gov/migrated/2019%20SCC%20Homeless%20Census%20and%20Survey%20Report.pdf | https://www.sanjoseca.gov/home/showpublisheddocument/38890/636987964835130000 | https://asr-admin-web-owner.squarespace.com/homelessness-reports/2014/8/15/santa-clara-county-homeless-census-and-survey | https://web.archive.org/cdx/search/cdx?url=sccgov.org%2Fsites%2Fosh%2FContinuumofCare%2FReportsandPublications%2FDocuments%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-42020",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with pit_method_break. The 2013 SLO local report\u2019s procedural comparison states the 2011 count used a broader Department of Education definition and included school-reported children identified as homeless at any point from September 2010 through January 2011; 2013 limited school data to unsheltered children or motel stays and required verification that children remained homeless in January. The report also notes 2011 used different definitions by region, including RV/trailer parks in North County. These alter PIT-night unsheltered coverage/eligibility. The 2011 report page was found in the county publisher index, but the helper URL returned 404; the dated 2013 report itself documents the specific 2011-to-2013 differences (PDF p. 6).",
+      "evidence": "https://www.slocounty.ca.gov/departments/social-services/homeless-services-division/point-in-time-count/media-kit/2011/2011-slo-county-homeless-enumeration-report | https://web.archive.org/web/20170125144514id_/http://www.slocounty.ca.gov/Assets/PL/Housing/2013+Homeless+Point-In-Time+Count.pdf#page=6 | https://web.archive.org/cdx/search/cdx?url=www.slocounty.ca.gov%2FAssets%2FPL%2FHousing%2F2013%2BHomeless%2BPoint-In-Time%2BCount.pdf&output=json&filter=statuscode%3A200&collapse=urlkey",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-42020",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with pit_method_break. The 2015 SLO report says the 2013 PIT incorporated 316 unsheltered persons from school-district data after validation, while in 2015 school districts did not verify students\u2019 housing status for the count night and therefore no COE data could be reported. The report states this omission could account for around half of the observed count change. This is a documented loss of an unsheltered coverage component, not ordinary survey refinement.",
+      "evidence": "https://web.archive.org/web/20170125144514id_/http://www.slocounty.ca.gov/Assets/PL/Housing/2013+Homeless+Point-In-Time+Count.pdf#page=6 | https://eadn-wc05-13283899.nxedge.io/wp-content/uploads/2016/02/PUB-2015-Point-In-Time-Count-Report.pdf#page=12",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-42020",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both endpoint reports describe a complete countywide street and shelter enumeration. The 2017 report says the count included complete enumeration of unsheltered and sheltered persons (printed p. 10); the 2015 endpoint report describes the countywide point-in-time effort. The dedicated youth-count improvements and refinements in survey/outreach are supplements and do not document a change to the core unsheltered count frame.",
+      "evidence": "https://eadn-wc05-13283899.nxedge.io/wp-content/uploads/2016/02/PUB-2015-Point-In-Time-Count-Report.pdf#page=12 | https://web.archive.org/web/20171111074653id_/http://www.slocounty.ca.gov/getdoc/97678e2e-81b9-44e4-86d5-5d16a0f5e261/2017-Homeless-Census-and-Survey.aspx#page=10",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-42020",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2017 and 2019 reports describe complete enumeration of unsheltered and sheltered people countywide. The 2019 report states the general street and shelter count methodology was similar to 2017, with a slightly different survey effort (printed p. 10). The survey refinement does not document an altered count geography or estimation method.",
+      "evidence": "https://web.archive.org/web/20171111074653id_/http://www.slocounty.ca.gov/getdoc/97678e2e-81b9-44e4-86d5-5d16a0f5e261/2017-Homeless-Census-and-Survey.aspx#page=10 | https://web.archive.org/web/20240414201033id_/https://www.slocounty.ca.gov/Departments/Social-Services/Homeless-Services-Division/Point-in-Time-Count/Previous-PIT-Count-Reports/2019-SLO-County-PIT-Count-Report.pdf#page=10",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-42020",
+      "first_year": 2022,
+      "last_year": 2024,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with pit_method_break because the 2024 local report explicitly says the 2022 PIT used a sample survey in which a subset was surveyed and data extrapolated to produce a comprehensive snapshot, while the 2024 PIT adopted a full census (printed p. 3). That is a documented sampling/extrapolation-to-enumeration method change. The 2022 report\u2019s executive summary also describes complete enumeration of unsheltered and sheltered people and separately identifies a representative sample survey used to profile characteristics (printed p. 9), so the endpoint reports are internally inconsistent about whether sampling/extrapolation affected the PIT count totals. The explicit 2024 comparison documents a coverage/estimation break; the report conflict is retained as a limitation.",
+      "evidence": "https://web.archive.org/web/20240112183125id_/https://www.slocounty.ca.gov/Departments/Social-Services/Homeless-Services-Division/Point-in-Time-Count/Previous-PIT-Count-Reports/2022-SLO-County-PIT-Count-Report.pdf#page=9 | https://www.slocounty.ca.gov/getmedia/3eb220e5-a230-4c31-9a87-e2bc24e648be/2024_pitcount_communityreport#page=3",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-42100",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both local reports describe countywide street enumeration. In 2011 teams canvassed all 52 U.S. Census tracts and directly observed people in non-shelter, non-service public locations (printed p. 4); the report separately estimates occupancy within counted vehicles/encampments from survey multipliers. The 2013 report describes a street enumeration, shelter/institution enumeration, and teams covering all 52 county census tracts (printed pp. 38\u201339). The youth outreach supplement in 2013 is not a change to the countywide street-count geography. No endpoint report documents a switch in the core street census to sampling/extrapolation or a changed area frame.",
+      "evidence": "https://www.housingforhealthpartnership.org/Portals/29/HAP/Providers/Data/2011PITFullReport.pdf#page=4 | https://static1.squarespace.com/static/5176dcd7e4b0e5c0dba41ee0/t/53ee6197e4b08be4e39a873b/1408131479031/Santa%2BCruz%2BComprehensive%2BReport%2B-%2B2013.pdf#page=39",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-42100",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2013 and 2015 reports retain a countywide, census-tract street count. The 2015 report states the ASR street-count method was mature and used since 2001; it adds dedicated youth outreach (begun in 2013) and special teams to improve enumeration of harder-to-reach places, while continuing to assign teams and routes across the county\u2019s tracts (printed pp. 60\u201361). These are supplements/refinements, with no new or dropped count area or switch to a service-based count documented.",
+      "evidence": "https://static1.squarespace.com/static/5176dcd7e4b0e5c0dba41ee0/t/53ee6197e4b08be4e39a873b/1408131479031/Santa%2BCruz%2BComprehensive%2BReport%2B-%2B2013.pdf#page=39 | https://static1.squarespace.com/static/5176dcd7e4b0e5c0dba41ee0/t/559465c9e4b0cd952416aec0/1435788745095/SantaCruzCounty_HomelessReport_2015_FINAL.pdf#page=60",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-42100",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both reports describe the established countywide street census. The 2017 report says the methodology was mostly unchanged cycle to cycle and describes focus groups/hot-spot map updates, earlier start, increased youth participation and veteran outreach as improvements (printed p. 55). Its limitation section notes a small number of northern county roads were inaccessible due to weather and may have limited coverage (p. 35); this is a localized access issue, not a documented new/dropped census tract or large change in the countywide count frame. The youth and veteran outreach changes are supplements.",
+      "evidence": "https://static1.squarespace.com/static/5176dcd7e4b0e5c0dba41ee0/t/559465c9e4b0cd952416aec0/1435788745095/SantaCruzCounty_HomelessReport_2015_FINAL.pdf#page=60 | https://www.nhipdata.org/local/upload/file/2017%20SantaCruzCounty_HomelessReport_2017_FINAL.pdf#page=55",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-42100",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with pit_method_break. The 2017 report states the County Office of Education effort to include schoolchildren was unsuccessful (printed p. 35). In 2019, seven school districts called households known to have recently experienced homelessness to establish where they stayed on count night, reviewed the results against the street count, and removed potential duplicates (printed p. 50). This adds a separate school-district count source/component to the PIT population frame after the earlier effort had not succeeded, changing coverage of families with children; the reports do not characterize it as only a survey supplement.",
+      "evidence": "https://www.nhipdata.org/local/upload/file/2017%20SantaCruzCounty_HomelessReport_2017_FINAL.pdf#page=35 | https://housingmatterssc.org/wp-content/uploads/2019/08/2019-PIT-Count-Full-Report.pdf#page=50",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-42200",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The current County/Central Coast CoC PIT pages were checked; they expose recent reports but not a dated local endpoint method report for this year. A Wayback CDX PDF listing for the former C3H publisher domain returned no PDF captures. HUD Exchange searches for the CA-603 application/attachments and year-specific records did not surface a local endpoint count-method report. The 2015 County Housing Element retrospectively says the 2013 count was a two-day volunteer count and compares 2011/2013 results, but it is not a dated 2013 count-method report. The required 2013 endpoint report could not be located.",
+      "evidence": "https://www.countyofsb.org/ | https://www.c3homes.org/ | https://web.archive.org/cdx/search/cdx?url=www.c3homes.org%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/ | https://www.hcd.ca.gov/housing-elements/docs/santa-barbara-county-5th-adopted021315.pdf#page=49 | https://static1.squarespace.com/static/54616176e4b06e0eeca7f651/t/5a9d758053450a7eb89bc60f/1791319471972/2017Report.pdf#page=2 | https://santabarbaraca.gov/sites/default/files/2024-06/Point%20In%20Time%20Count%202024%20Report.pdf#page=6",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-42200",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The current County/Central Coast CoC PIT pages were checked; they expose recent reports but not a dated local endpoint method report for this year. A Wayback CDX PDF listing for the former C3H publisher domain returned no PDF captures. HUD Exchange searches for the CA-603 application/attachments and year-specific records did not surface a local endpoint count-method report. A County Housing Element retrospectively describes the 2013 count, but is not an endpoint count-method report; dated local 2013 and 2015 method reports were not located. The required endpoint comparison is unavailable.",
+      "evidence": "https://www.countyofsb.org/ | https://www.c3homes.org/ | https://web.archive.org/cdx/search/cdx?url=www.c3homes.org%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/ | https://www.hcd.ca.gov/housing-elements/docs/santa-barbara-county-5th-adopted021315.pdf#page=49 | https://static1.squarespace.com/static/54616176e4b06e0eeca7f651/t/5a9d758053450a7eb89bc60f/1791319471972/2017Report.pdf#page=2 | https://santabarbaraca.gov/sites/default/files/2024-06/Point%20In%20Time%20Count%202024%20Report.pdf#page=6",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-42200",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The current County/Central Coast CoC PIT pages were checked; they expose recent reports but not a dated local endpoint method report for this year. A Wayback CDX PDF listing for the former C3H publisher domain returned no PDF captures. HUD Exchange searches for the CA-603 application/attachments and year-specific records did not surface a local endpoint count-method report. The dated 2017 local report was retrieved and read: it describes a census-style survey of known locations and says remote Los Padres National Forest was excluded because there was no information of a stable homeless population and no local surveyors (printed p. 15). However, the required 2015 endpoint count-method report was not found, so the two endpoints cannot be compared.",
+      "evidence": "https://www.countyofsb.org/ | https://www.c3homes.org/ | https://web.archive.org/cdx/search/cdx?url=www.c3homes.org%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/ | https://www.hcd.ca.gov/housing-elements/docs/santa-barbara-county-5th-adopted021315.pdf#page=49 | https://static1.squarespace.com/static/54616176e4b06e0eeca7f651/t/5a9d758053450a7eb89bc60f/1791319471972/2017Report.pdf#page=2 | https://santabarbaraca.gov/sites/default/files/2024-06/Point%20In%20Time%20Count%202024%20Report.pdf#page=6",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-42200",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold with local_method_evidence_incomplete. The current County/Central Coast CoC PIT pages were checked; they expose recent reports but not a dated local endpoint method report for this year. A Wayback CDX PDF listing for the former C3H publisher domain returned no PDF captures. HUD Exchange searches for the CA-603 application/attachments and year-specific records did not surface a local endpoint count-method report. The dated 2017 local report was retrieved and read (printed pp. 2 and 15); it describes a census-style count of known locations and exclusion of remote Los Padres National Forest. A 2019 County slide deck and later retrospective reports provide results and say a standardized approach was adopted in 2019, but they are not a dated 2019 local count-method report. The required endpoint method comparison is therefore unavailable.",
+      "evidence": "https://www.countyofsb.org/ | https://www.c3homes.org/ | https://web.archive.org/cdx/search/cdx?url=www.c3homes.org%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/ | https://www.hcd.ca.gov/housing-elements/docs/santa-barbara-county-5th-adopted021315.pdf#page=49 | https://static1.squarespace.com/static/54616176e4b06e0eeca7f651/t/5a9d758053450a7eb89bc60f/1791319471972/2017Report.pdf#page=2 | https://santabarbaraca.gov/sites/default/files/2024-06/Point%20In%20Time%20Count%202024%20Report.pdf#page=6",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-42220",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both local ASR reports document one-day countywide street enumeration with separate shelter counts. In 2011 the entire county was canvassed through five deployment locations by trained guides and community volunteers (printed p. 1). In 2013 the street count covered 99 Sonoma County census tracts and used volunteers/guides to traverse accessible streets and roads (printed pp. 42\u201343). The 2013 youth count was a dedicated supplement, and no change in the countywide unsheltered count frame or switch to estimation is documented.",
+      "evidence": "https://static1.squarespace.com/static/5176dcd7e4b0e5c0dba41ee0/t/53ee7145e4b07b4e476c9816/1408135493304/Sonoma%2BComprehensive%2BReport%2B-%2B2011.pdf#page=1 | https://asr-admin-web-owner.squarespace.com/s/Sonoma-Comprehensive-Report-2013.pdf#page=42",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-42220",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "The 2015 report explicitly states that the complete countywide street and shelter count methodology was similar to 2013 (printed p. 15). The 2015 street method followed the mature HUD-approved approach used in the 2009, 2011, and 2013 counts (p. 62). A dedicated youth count and improved deduplication are supplements/refinements, not changes to unsheltered coverage or estimation.",
+      "evidence": "https://asr-admin-web-owner.squarespace.com/s/Sonoma-Comprehensive-Report-2013.pdf#page=42 | https://sonomacounty.gov/Main%20County%20Site/General/Sonoma/Sample%20Dept/Divisions/Housing%20Authority/Services/A%20Service/_Documents/SonomaCounty_HomelessReport_2015-10%2029%2015.pdf#page=15",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-44700",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: the SJCoC publisher resources page exposes its 2017 and 2019 reports but no 2011 or 2013 dated local method reports. The publisher-domain Wayback PDF listing has no 2011/2013 report, and HUD Exchange searches for CA-511 2011/2013 applications and attachments did not locate a local count-method report. The 2011 and 2013 endpoints therefore cannot be compared under the required report standard.",
+      "evidence": "Publisher resources: https://www.sanjoaquincoc.org/resources/ | publisher Wayback CDX PDF listing (queried 2026-12-05; no 2011/2013 PIT report): https://web.archive.org/cdx/search/cdx?url=sanjoaquincoc.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey | HUD Exchange searches for CA-511 2011 and 2013 CoC applications/attachments; no local method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-44700",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: the 2015 San Joaquin local report was retrieved and describes Homeless Connection events in Stockton, Tracy, Lodi, and Manteca (p. 1), but the required 2013 local count-method report was not found. The SJCoC publisher resources page and its Wayback PDF listing were checked; HUD Exchange searches for CA-511 2013 applications and attachments did not locate the missing endpoint report.",
+      "evidence": "2015 report: https://bloximages.chicago2.vip.townnews.com/goldenstatenewspapers.com/content/tncms/assets/v3/editorial/a/ef/aefb1d7a-4dcf-11e5-8a1a-8f04a1dc047a/55e0d99a7b93e.pdf.pdf#page=1 | publisher resources: https://www.sanjoaquincoc.org/resources/ | publisher Wayback CDX PDF listing (queried 2026-12-05; no 2013 PIT report): https://web.archive.org/cdx/search/cdx?url=sanjoaquincoc.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey | HUD Exchange searches for CA-511 2013 CoC application/attachments; no local method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-44700",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with pit_method_break. The 2015 report centers its count on Homeless Connection events in four major cities. In 2017 the report describes an expanded census using events plus mobile outreach to known encampments and says it covered the largest geographic area through outreach; it also documents that Ripon, Escalon, and unincorporated areas were not covered. This is a documented change in outreach reach and area coverage, so the span is not treated as method-stable.",
+      "evidence": "2015 report, p. 1: https://bloximages.chicago2.vip.townnews.com/goldenstatenewspapers.com/content/tncms/assets/v3/editorial/a/ef/aefb1d7a-4dcf-11e5-8a1a-8f04a1dc047a/55e0d99a7b93e.pdf.pdf#page=1 | 2017 report, p. 1: http://www.sanjoaquincoc.org/wp-content/uploads/2018/12/Final_Unsheltered_Report_2017.pdf#page=2",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-44700",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with pit_method_break. The dated 2017 report says the count did not cover Ripon, Escalon, or unincorporated areas and relied on connection events plus limited outreach. The 2019 report says volunteers collected data throughout San Joaquin County through surveys, observations, and supportive-service events (p. 1), while contemporaneous local planning material describes the 2019 effort as a major outreach expansion. The documented extension of outreach across the county changes count-area coverage.",
+      "evidence": "2017 report, p. 1: http://www.sanjoaquincoc.org/wp-content/uploads/2018/12/Final_Unsheltered_Report_2017.pdf#page=2 | 2019 report, p. 1: http://www.sanjoaquincoc.org/wp-content/uploads/2019/04/San-Joaquin-Continuum-of-Care-Report-on-the-2019-Point-in-Time-Count.pdf#page=1 | 2020\u20132025 County Consolidated Plan, p. 56: https://www.sjgov.org/commdev/cgi-bin/cdyn.exe/file/Neighborhood%20Preservation/Consolidated%20Plan%20Documents/2020%20-%202025%20Con%20Plan%20Annual%20Plan.pdf#page=56",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-44700",
+      "first_year": 2022,
+      "last_year": 2024,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with pit_method_break. The 2022 report describes volunteer collection throughout the CoC through surveys, observations, and supportive-service events; 56% of counted unsheltered people were surveyed and the rest counted by observation (p. 1). The 2024 ASR report explicitly cautions that methodology changed significantly since 2022 (p. 12) and documents a redesigned general street count plus a separate youth street count and post-count survey used to refine estimates (p. 11 and Appendix A). This is a documented change to the unsheltered estimation/count process.",
+      "evidence": "2022 local report, p. 1: http://www.sanjoaquincoc.org/wp-content/uploads/2022/06/PIT-Count-Report-2022-FINAL.pdf#page=3 | 2024 ASR report, pp. 11\u201312 and 34: http://www.sanjoaquincoc.org/wp-content/uploads/2024/09/2024-San-Joaquin-County-Point-In-Time-Count-Report.pdf#page=12",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-45300",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold the 2011\u201313 Tampa union for a documented FL-502 unsheltered coverage break. FL-502\u2019s FY2013 CoC application compares the 2013 unsheltered count directly with 2011 and says: \u201cthe 2013 unsheltered count was more comprehensive than in 2011 & reached more people\u201d; it also states that 2011 resources were directed to a large Project Homeless Connect event (printed p. 24). This is a documented material change in reach/area coverage for one required member and is sufficient to hold the frozen union with pit_method_break. The other required members, FL-501 and FL-519, were also checked through their publisher and HUD routes; paired endpoint methods for those members were not located, as recorded in the route-search notes.",
+      "evidence": "FL-502 FY2013 CoC application https://web.archive.org/web/20141031120613id_/http://pinellashomeless.org/Portals/0/2013%20FL-502%20CoC%20Application%20Final%20020114.pdf#page=24 (downloaded/read as /.txt; printed p. 24 comparison, p. 25 method); publisher CDX https://web.archive.org/cdx/search/cdx?url=pinellashomeless.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (saved; includes FY2013 application, no 2011 local endpoint report); FL-501 and FL-519 publisher/CDX and targeted HUD FY2011/FY2013 application searches are listed above; other member route searches did not locate paired endpoint method reports",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-45300",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-519 endpoint method reports for 2013 and 2015 were not found. Pasco CoC publisher PIT/funding pages and the Coalition\u2019s archived agency documents were searched; the publisher-domain Wayback CDX listing previously reviewed includes older 2011/2013 report-book material but no 2013/2015 endpoint method reports. Targeted HUD FY2013/FY2015 FL-519 CoC application/attachment searches yielded no paired endpoint method reports. State and HUD tables report counts only, so the unsheltered method and geography cannot be compared.",
+      "evidence": "https://www.pascocountycoc.org/funding/ | https://pascohomelesscoalition.org/agency-documents/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=pascohomelesscoalition.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey; reviewed); searched HUD FY2013/FY2015 FL-519 applications/attachments, no endpoint method reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-45300",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-519 endpoint method reports for 2015 and 2017 were not located. The Pasco publisher site and archived agency-documents listing were reviewed; the publisher-domain CDX listing does not contain paired 2015/2017 endpoint method reports. The 2018\u20132022 county consolidated plan describes the 2017 method but is not a paired 2015/2017 endpoint report. Targeted HUD FY2015/FY2017 FL-519 application/attachment searches did not locate the missing 2015 report or a paired endpoint set. Therefore the required comparison remains incomplete.",
+      "evidence": "https://www.pascocountycoc.org/funding/ | https://pascohomelesscoalition.org/agency-documents/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=pascohomelesscoalition.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey; reviewed); 2018\u20132022 consolidated plan https://www.pascocountyfl.net/Documents/Services/Community%20Development/Plans/2018-2022%20Consolidated%20Plan.pdf#page=41 describes 2017 only; searched HUD FY2015/FY2017 FL-519 applications/attachments, no paired endpoint reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-45300",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Hold for local_method_evidence_incomplete. FL-519 endpoint method reports for 2017 and 2019 were not located. The Pasco CoC publisher pages and publisher-domain Wayback CDX listing were reviewed; no paired local endpoint method reports were present. A 2018\u20132022 county consolidated plan describes 2017 collection, while a 2019 news report quotes the CoC lead on a switch from observational paper sheets to an app and interviews; neither is the required pair of dated endpoint count reports. Targeted HUD FY2017/FY2019 FL-519 CoC application/attachment searches did not locate both endpoint reports. Because the source standard requires the dated local endpoint reports, this remains local_method_evidence_incomplete rather than a method-break finding.",
+      "evidence": "https://www.pascocountycoc.org/funding/ | https://pascohomelesscoalition.org/agency-documents/ | Wayback CDX https://web.archive.org/cdx/search/cdx?url=pascohomelesscoalition.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey; reviewed); 2018\u20132022 consolidated plan https://www.pascocountyfl.net/Documents/Services/Community%20Development/Plans/2018-2022%20Consolidated%20Plan.pdf#page=41; 2019 count coverage in contemporaneous interview https://baynews9.com/fl/tampa/news/2019/02/15/number-of-homeless-drops-in-pasco-county--but-work-remains; searched HUD FY2017/FY2019 FL-519 applications/attachments, no paired endpoint reports located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-46700",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Housing First Solano's historic PIT archive begins with the 2015 report and has no 2011 or 2013 local method report. A Wayback CDX PDF listing for the publisher domain showed no 2011/2013 PIT methodology report; HUD Exchange searches for CA-518 2011/2013 applications and attachments did not surface local endpoint method reports. The required endpoint methods therefore cannot be compared.",
+      "evidence": "Publisher archive: https://www.housingfirstsolano.org/hic-pit-count-2/ | publisher Wayback CDX PDF listing (queried 2026-12-05; no 2011/2013 PIT methodology reports): https://web.archive.org/cdx/search/cdx?url=housingfirstsolano.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey | HUD Exchange searches for CA-518 2011/2013 CoC applications/attachments; no local method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-46700",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: the dated 2015 ASR report documents a complete countywide enumeration, but the required 2013 endpoint count-method report was not found. Housing First Solano's publisher archive, a Wayback CDX PDF listing for its domain, and HUD Exchange searches for CA-518 2013 applications/attachments did not produce the missing local method report.",
+      "evidence": "2015 ASR report, p. 15: https://www.housingfirstsolano.org/wp-content/uploads/2024/10/2015-Solano-County-PIT-Count-Full-Report%E2%80%8B.pdf#page=15 | publisher archive: https://www.housingfirstsolano.org/hic-pit-count-2/ | publisher Wayback CDX listing (queried 2026-12-05): https://web.archive.org/cdx/search/cdx?url=housingfirstsolano.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey | HUD Exchange search for CA-518 2013 CoC application/attachments; no local method report located",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-46700",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both reports document a complete countywide enumeration: 2015 covered all Solano County (p. 15); 2017 covered all publicly accessible roads plus planned hot spots (p. 10). The 2017 report notes expanded community input, engagement and local hot-spotting and a dedicated youth census similar to 2015, with improved deduplication (pp. 10, 52). Those are outreach and youth-count refinements within the same countywide street-count frame; no material area or estimation change is documented.",
+      "evidence": "2015 ASR report, p. 15: https://www.housingfirstsolano.org/wp-content/uploads/2024/10/2015-Solano-County-PIT-Count-Full-Report%E2%80%8B.pdf#page=15 | 2017 ASR report, pp. 10, 51: https://www.housingfirstsolano.org/wp-content/uploads/2024/10/2017-Solano-County-PIT-Count-Full-Report.pdf#page=10",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-46700",
+      "first_year": 2017,
+      "last_year": 2019,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "Both reports describe a complete countywide street enumeration. The 2017 report says volunteers covered all publicly accessible roads and planned hot spots (p. 10). The 2019 report says it was a complete enumeration covering all Solano County and that general street-count methodology was similar to 2017 (p. 10). Dedicated youth count/deduplication and survey refinements do not document a change in core unsheltered geography or estimation.",
+      "evidence": "2017 ASR report, p. 10: https://www.housingfirstsolano.org/wp-content/uploads/2024/10/2017-Solano-County-PIT-Count-Full-Report.pdf#page=10 | 2019 ASR report, p. 10: https://homebase.box.com/shared/static/48qnw11r2hv6c1a4za5hpwg5g4icl0p4.pdf",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-46700",
+      "first_year": 2022,
+      "last_year": 2024,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with pit_method_break; also flagged pit_count_date_outside_january because the 2022 count was postponed to February 23, 2022 amid COVID-19 (a date shift alone is not the hold reason). The 2022 report says the CoC switched to geographic sampling and covered 47.1% of block groups (p. 19; 95% confidence, 10% interval). The 2024 report retains sampling but changes to a 90% confidence level and 10% margin of error, canvassing 129 high-probability plus 51 sampled low-probability block groups while leaving 117 of 297 uncanvassed (pp. 27\u201329). The sampled share and estimation settings changed materially between endpoints.",
+      "evidence": "2022 report, pp. 2, 19: https://www.housingfirstsolano.org/wp-content/uploads/2024/10/2022-Solano-County-PIT-Count-Full-Report.pdf#page=19 | 2024 report, pp. 27\u201329: https://www.housingfirstsolano.org/wp-content/uploads/2024/10/%E2%80%8B2024-Solano-Point-in-Time-Count-Full-Report-updated-August-29-2024-.pdf#page=27",
+      "flags": "pit_count_date_outside_january|pit_method_break"
+    },
+    {
+      "area_id": "augmented-49620",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: PA-512; endpoint reports searched for 2011 and 2013. Publisher: York County Planning Commission / York County Coalition on Homelessness CoC page https://www.ycpc.org/164/York-County-Coalition-on-Homelessness-YC and the Coalition site https://yorkcountycoh.org/ were searched for 2011, 2013, and 2015 local PIT method reports. The ycpc.org Wayback CDX PDF listing was downloaded and searched; it did not surface those endpoint reports. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for PA-512; only CoC identification/application context and count-result materials were located, not reports documenting endpoint method and geography. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: York County Planning Commission / York County Coalition on Homelessness CoC page https://www.ycpc.org/164/York-County-Coalition-on-Homelessness-YC and the Coalition site https://yorkcountycoh.org/ were searched for 2011, 2013, and 2015 local PIT method reports. The ycpc.org Wayback CDX PDF listing was downloaded and searched; it did not surface those endpoint reports. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for PA-512; only CoC identification/application context and count-result materials were located, not reports documenting endpoint method and geography.",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-49620",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Held with local_method_evidence_incomplete: Required members: PA-512; endpoint reports searched for 2013 and 2015. Publisher: York County Planning Commission / York County Coalition on Homelessness CoC page https://www.ycpc.org/164/York-County-Coalition-on-Homelessness-YC and the Coalition site https://yorkcountycoh.org/ were searched for 2011, 2013, and 2015 local PIT method reports. The ycpc.org Wayback CDX PDF listing was downloaded and searched; it did not surface those endpoint reports. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for PA-512; only CoC identification/application context and count-result materials were located, not reports documenting endpoint method and geography. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
+      "evidence": "Research review 2026-12-05. Publisher: York County Planning Commission / York County Coalition on Homelessness CoC page https://www.ycpc.org/164/York-County-Coalition-on-Homelessness-YC and the Coalition site https://yorkcountycoh.org/ were searched for 2011, 2013, and 2015 local PIT method reports. The ycpc.org Wayback CDX PDF listing was downloaded and searched; it did not surface those endpoint reports. HUD Exchange/e-snaps FY2011, FY2013, and FY2015 CoC application/attachment searches were run for PA-512; only CoC identification/application context and count-result materials were located, not reports documenting endpoint method and geography.",
+      "flags": "local_method_evidence_incomplete"
     }
   ]
 }

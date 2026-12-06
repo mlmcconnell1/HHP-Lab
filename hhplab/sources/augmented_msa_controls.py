@@ -48,6 +48,34 @@ LAUS_API_MAX_SERIES = 25
 LAUS_MONTHS_2024_2025 = tuple(f"M{month:02d}" for month in (*range(1, 10), 11, 12))
 
 
+def merge_laus_supplements(
+    recent: pd.DataFrame,
+    supplements: Path | str | Iterable[Path | str] | None,
+) -> pd.DataFrame:
+    """Append one or more LAUS supplements after rejecting duplicate periods."""
+    if supplements is None:
+        return recent.copy()
+    if isinstance(supplements, (str, Path)):
+        paths = [Path(supplements)]
+    else:
+        paths = [Path(path) for path in supplements]
+    merged = recent.copy()
+    keys = [COUNTY_FIPS, "year", "period"]
+    for path in paths:
+        extra = pd.read_parquet(path)
+        missing = sorted(set(keys) - set(extra.columns))
+        if missing:
+            raise ValueError(f"LAUS supplement {path} missing key columns: {missing}")
+        overlap = extra.merge(merged[keys], on=keys, how="inner")
+        if not overlap.empty:
+            raise ValueError(
+                "The LAUS supplement must supply county periods absent from the API capture "
+                "and other supplements."
+            )
+        merged = pd.concat([merged, extra], ignore_index=True)
+    return merged
+
+
 def _normalize_crosswalk(crosswalk: pd.DataFrame) -> pd.DataFrame:
     required = {AREA_ID, COUNTY_FIPS, POPULATION_FRACTION}
     missing = sorted(required - set(crosswalk.columns))

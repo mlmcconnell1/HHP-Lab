@@ -174,6 +174,7 @@ MATERIAL_FLAGS = frozenset(
         "legacy_study_exclusion",
         "likely_count_coverage_change",
         "local_method_evidence_incomplete",
+        "local_method_evidence_pending",
         "material_geometry_change",
         "merger_predecessor_count_missing",
         "montgomery_county_added",

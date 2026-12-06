@@ -9,6 +9,7 @@ from hhplab.sources.augmented_msa_controls import (
     build_county_laus_series_id,
     load_census_intercensal_2009_population,
     load_ers_laus_annual_counts,
+    merge_laus_supplements,
 )
 
 AREA_COUNTY = pd.DataFrame(
@@ -170,6 +171,29 @@ def test_official_source_cache_readers_normalize_county_inputs(tmp_path):
     census = load_census_intercensal_2009_population(census_path)
     assert census["county_fips"].tolist() == ["01001", "01003"]
     assert census["reference_date"].eq(pd.Timestamp("2009-07-01")).all()
+
+
+def test_laus_supplements_append_disjoint_county_periods(tmp_path):
+    recent = pd.DataFrame({
+        "county_fips": ["01001"], "year": [2024], "period": ["M13"],
+        "unemployed": [10], "labor_force": [200],
+    })
+    supplement_paths = []
+    for county_fips in ("48439", "48497"):
+        path = tmp_path / f"laus-{county_fips}.parquet"
+        pd.DataFrame({
+            "county_fips": [county_fips], "year": [2024], "period": ["M13"],
+            "unemployed": [10], "labor_force": [200],
+        }).to_parquet(path)
+        supplement_paths.append(path)
+
+    merged = merge_laus_supplements(recent, supplement_paths)
+    assert merged[["county_fips", "year", "period"]].values.tolist() == [
+        ["01001", 2024, "M13"], ["48439", 2024, "M13"], ["48497", 2024, "M13"],
+    ]
+
+    with pytest.raises(ValueError, match="absent from the API capture"):
+        merge_laus_supplements(recent, [supplement_paths[0], supplement_paths[0]])
 
 
 def test_zori_uses_calendar_means_fixed_weights_and_next_pit_year():
