@@ -471,10 +471,16 @@ def build_augmented_msa_recipe_inputs(
                     "roster_version": AUGMENTED_ROSTER_VERSION,
                     "disposition": "unavailable",
                     "pit_disposition": "unavailable",
+                    "sheltered_disposition": "unavailable",
                     "reason": "The frozen roster anchor has no selected CoC memberships.",
+                    "sheltered_reason": (
+                        "The frozen roster anchor has no selected CoC memberships."
+                    ),
                     "evidence": "",
                     "flags": "no_selected_memberships",
+                    "sheltered_flags": "no_selected_memberships",
                     "pit_complete": False,
+                    "sheltered_complete": False,
                     "hic_complete": False,
                     "archive_review_threshold_met": False,
                     "evidence_based_pair_resolution": False,
@@ -508,7 +514,13 @@ def build_augmented_msa_recipe_inputs(
     pair_ledger.loc[pandemic_pairs, "flags"] = pair_ledger.loc[
         pandemic_pairs, "flags"
     ].map(lambda value: _append_flag(value, "pandemic_2022_endpoint"))
+    pair_ledger.loc[pandemic_pairs, "sheltered_flags"] = pair_ledger.loc[
+        pandemic_pairs, "sheltered_flags"
+    ].map(lambda value: _append_flag(value, "pandemic_2022_endpoint"))
     pair_ledger["max_flag_level"] = pair_ledger["flags"].map(max_flag_level)
+    pair_ledger["sheltered_max_flag_level"] = pair_ledger["sheltered_flags"].map(
+        max_flag_level
+    )
 
     for name, frame in controls.items():
         source_path = controls_path / CONTROL_FILES[name]

@@ -421,7 +421,9 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
             "last_year": [2011],
             "disposition": ["accepted"],
             "pit_disposition": ["accepted"],
+            "sheltered_disposition": ["accepted"],
             "flags": [""],
+            "sheltered_flags": [""],
         }
     )
     biennial = pd.DataFrame(

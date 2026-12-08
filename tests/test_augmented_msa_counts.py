@@ -7,6 +7,8 @@ import pytest
 
 from hhplab.sources import augmented_msa_counts as augmented_counts
 from hhplab.sources.augmented_msa_counts import (
+    UNSHELTERED_ONLY_HOLD_FLAGS,
+    _sheltered_screen,
     build_augmented_msa_endpoints,
     build_augmented_msa_pair_ledger,
     inherit_matching_legacy_endpoint_overrides,
@@ -504,3 +506,172 @@ def test_legacy_endpoint_overrides_require_exact_membership():
     assert inherited.iloc[0]["pit_sheltered"] == 151
     assert inherited.iloc[0]["pit_sensitivity_total"] == 384
     assert mismatched.empty
+
+
+# Sheltered-count path. Truth table for one member CoC-year:
+#   count type             unsheltered state   pit_status   sheltered_status
+#   full count             observed            observed     observed
+#   sheltered-only count   carried forward     unavailable  observed
+#   "No 2025 PIT count"    carried forward     unavailable  unavailable
+SHELTERED_ENDPOINT_CASES = [
+    ("Sheltered and Unsheltered Count", False, "observed", "observed"),
+    ("Sheltered-Only Count", True, "unavailable", "observed"),
+    ("No 2025 PIT count", True, "unavailable", "unavailable"),
+]
+
+
+@pytest.mark.parametrize(
+    ("count_type", "carried_forward", "pit_status", "sheltered_status"),
+    SHELTERED_ENDPOINT_CASES,
+    ids=["full-count", "sheltered-only", "no-count"],
+)
+def test_sheltered_count_survives_missing_unsheltered_component(
+    count_type, carried_forward, pit_status, sheltered_status
+):
+    pit_rows = PIT_ROWS.copy()
+    denver_2025 = pit_rows["coc_id"].eq("CO-503") & pit_rows["pit_year"].eq(2025)
+    pit_rows.loc[denver_2025, "count_types"] = count_type
+    pit_rows.loc[denver_2025, "unsheltered_count_carried_forward"] = carried_forward
+
+    endpoints, _ = build_augmented_msa_endpoints(ROSTER, MEMBERSHIPS, pit_rows, HIC_ROWS)
+
+    row = endpoints.query("anchor_cbsa == '19740' and year == 2025").iloc[0]
+    expected_sheltered = int(pit_rows.loc[denver_2025, "pit_sheltered"].iloc[0])
+    assert row["pit_status"] == pit_status
+    assert row["sheltered_status"] == sheltered_status
+    if sheltered_status == "observed":
+        assert row["sheltered_count"] == expected_sheltered
+    else:
+        assert pd.isna(row["sheltered_count"])
+
+
+SHELTERED_PAIR_AREA = "augmented-19740"
+SHELTERED_PAIR_COC = "CO-503"
+SHELTERED_PAIR_YEARS = (2013, 2014)
+
+
+def _sheltered_pair(curation_flags: str, *, material: bool) -> pd.Series:
+    """Build one curated pair whose PIT endpoints are incomplete but sheltered counts exist."""
+    status = pd.DataFrame(
+        {
+            "area_id": [SHELTERED_PAIR_AREA] * 2,
+            "anchor_cbsa": ["19740"] * 2,
+            "year": list(SHELTERED_PAIR_YEARS),
+            "pit_status": ["unavailable", "observed"],
+            "sheltered_status": ["observed", "observed"],
+            "hic_status": ["observed", "observed"],
+        }
+    )
+    archive = pd.DataFrame(
+        {
+            "coc_id": [SHELTERED_PAIR_COC],
+            "old_year": [SHELTERED_PAIR_YEARS[0]],
+            "new_year": [SHELTERED_PAIR_YEARS[1]],
+            "review_ge_1pct_and_1km2": [material],
+        }
+    )
+    curation = pd.DataFrame(
+        {
+            "area_id": [SHELTERED_PAIR_AREA],
+            "first_year": [SHELTERED_PAIR_YEARS[0]],
+            "last_year": [SHELTERED_PAIR_YEARS[1]],
+            "disposition": ["held"],
+            "reason": ["Curated hold."],
+            "evidence": ["https://example.org/source"],
+            "flags": [curation_flags],
+        }
+    )
+    pairs = build_augmented_msa_pair_ledger(
+        status,
+        MEMBERSHIPS.loc[MEMBERSHIPS["area_id"].eq(SHELTERED_PAIR_AREA)],
+        pair_curation=curation,
+        archive_comparisons=archive,
+    )
+    return pairs.query("first_year == @SHELTERED_PAIR_YEARS[0]").iloc[0]
+
+
+@pytest.mark.parametrize(
+    ("curation_flags", "material", "sheltered_disposition", "sheltered_flags"),
+    [
+        ("unsheltered_count_carried_forward:CO-503:2013", False, "accepted", ""),
+        (
+            "unsheltered_count_carried_forward",
+            True,
+            "held",
+            "material_geometry_change",
+        ),
+        (
+            "unsheltered_count_carried_forward|hic_column_move_over_threshold",
+            False,
+            "held",
+            "hic_column_move_over_threshold",
+        ),
+    ],
+    ids=["unsheltered-only-hold", "material-boundary", "other-hold-reason"],
+)
+def test_sheltered_disposition_reopens_only_unsheltered_holds(
+    curation_flags, material, sheltered_disposition, sheltered_flags
+):
+    pair = _sheltered_pair(curation_flags, material=material)
+
+    assert pair["disposition"] == "held"
+    assert pair["sheltered_complete"]
+    assert pair["sheltered_disposition"] == sheltered_disposition
+    assert pair["sheltered_flags"] == sheltered_flags
+
+
+SCREEN_PASS = {
+    "legacy_excluded": False,
+    "material_geometry_review": False,
+    "pre_current_regime": False,
+    "archive_complete": True,
+    "scope_usable": True,
+    "source_scope_reviewed": False,
+    "inherited_review": False,
+    "counts_complete": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "disposition", "flag"),
+    [
+        ({}, "accepted", ""),
+        ({"legacy_excluded": True}, "held", "legacy_study_exclusion"),
+        ({"material_geometry_review": True}, "held", "material_geometry_change"),
+        (
+            {"material_geometry_review": True, "inherited_review": True},
+            "accepted",
+            "",
+        ),
+        ({"pre_current_regime": True}, "held", "pre_current_boundary_regime"),
+        ({"archive_complete": False}, "held", "missing_annual_scope_evidence"),
+        ({"archive_complete": False, "source_scope_reviewed": True}, "accepted", ""),
+        ({"scope_usable": False}, "held", "unresolved_source_scope"),
+        ({"counts_complete": False}, "unavailable", ""),
+    ],
+    ids=[
+        "all-screens-pass",
+        "legacy-exclusion",
+        "material-geometry",
+        "material-geometry-inherited",
+        "pre-current-regime",
+        "missing-archive",
+        "missing-archive-scope-reviewed",
+        "unusable-scope",
+        "incomplete-counts",
+    ],
+)
+def test_sheltered_screen_truth_table(overrides, disposition, flag):
+    result = _sheltered_screen(**{**SCREEN_PASS, **overrides})
+
+    assert result[0] == disposition
+    assert result[2] == flag
+
+
+def test_unsheltered_only_flags_exclude_bed_and_boundary_reasons():
+    assert not {
+        "hic_column_move_over_threshold",
+        "material_geometry_change",
+        "boundary_residual_material",
+        "new_arrival_shelter_coverage",
+    } & UNSHELTERED_ONLY_HOLD_FLAGS

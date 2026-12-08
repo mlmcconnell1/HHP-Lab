@@ -23,6 +23,25 @@ HIC_SOURCE_PATTERN = "data/curated/hic/hic__H{year}.parquet"
 MERGER_PREDECESSORS_SOURCE = "recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv"
 # Entries are (frozen_member_coc_id, year, predecessor_coc_id): reason.
 HIC_PREDECESSOR_OMISSION_ALLOWLIST: dict[tuple[str, int, str], str] = {}
+# Hold reasons that concern only the unsheltered component. A pair held for nothing
+# else can still compare sheltered counts, after the boundary and scope screens.
+UNSHELTERED_ONLY_HOLD_FLAGS = frozenset(
+    {
+        "biennial_sheltered_only",
+        "fl512_unsheltered_likely_carried_forward",
+        "king_2012_unsheltered_coverage_change",
+        "king_2017_unsheltered_method_change",
+        "local_pit_unsheltered_confirmed",
+        "newcomer_unsheltered_status_unreported",
+        "pit_unsheltered_method_change",
+        "pit_youth_outreach_expanded",
+        "snohomish_2019_unsheltered_method_change",
+        "unsheltered_count_carried_forward",
+        "unsheltered_count_not_observed",
+        "unsheltered_count_partial",
+        "unsheltered_method_change",
+    }
+)
 FIRST_YEAR_COUNT_EXCLUSIONS = {
     "first_year_pit_sheltered_exclusion": ("pit_sheltered", "pit_total"),
     "first_year_shelter_beds_exclusion": ("shelter_beds",),
@@ -72,6 +91,59 @@ def _valid_nonnegative_integer(value: object) -> bool:
 
 def _text(value: object) -> str:
     return "" if value is None or pd.isna(value) else str(value)
+
+
+def _flag_names(value: object) -> set[str]:
+    """Return flag names without member/year qualifiers such as `flag:CA-500:2012`."""
+    return {
+        flag.split(":", 1)[0]
+        for flag in _text(value).split("|")
+        if flag and flag.lower() != "nan"
+    }
+
+
+def _sheltered_screen(
+    *,
+    legacy_excluded: bool,
+    material_geometry_review: bool,
+    pre_current_regime: bool,
+    archive_complete: bool,
+    scope_usable: bool,
+    source_scope_reviewed: bool,
+    inherited_review: bool,
+    counts_complete: bool,
+) -> tuple[str, str, str]:
+    """Screen a pair whose curated hold concerns only the unsheltered count.
+
+    The curated hold is not credited as boundary or scope evidence, so the automatic
+    annual screens apply in the same order as the annual ledger. Returns
+    (disposition, reason, flag).
+    """
+    if legacy_excluded:
+        return "held", "The frozen membership was excluded by the legacy study.", (
+            "legacy_study_exclusion"
+        )
+    if material_geometry_review and not inherited_review:
+        return "held", "Historic geometry comparison meets the 1% and 1 km² thresholds.", (
+            "material_geometry_change"
+        )
+    if pre_current_regime:
+        return "held", "The pair predates the current boundary regime.", (
+            "pre_current_boundary_regime"
+        )
+    if not archive_complete and not source_scope_reviewed and not inherited_review:
+        return "held", "A selected CoC lacks an annual boundary comparison.", (
+            "missing_annual_scope_evidence"
+        )
+    if not scope_usable and not inherited_review:
+        return "held", "A contributing source scope is unresolved.", "unresolved_source_scope"
+    if not counts_complete:
+        return "unavailable", "Sheltered PIT or year-round HIC values are incomplete.", ""
+    return "accepted", (
+        "Sheltered counts and beds are observed at both endpoints, the annual boundary "
+        "comparison is below the review thresholds, and the curated hold concerns only "
+        "the unsheltered count."
+    ), ""
 
 
 def _load_merger_predecessors(repo_root: Path) -> pd.DataFrame:
@@ -141,6 +213,9 @@ def build_augmented_msa_endpoints(
     Endpoint schema includes `area_id`, `anchor_cbsa`, `year`,
     `roster_version`, `pit_total`, `pit_sheltered`, `pit_unsheltered`,
     `shelter_beds`, availability/observed masks, source references, and flags.
+    `sheltered_count` and `sheltered_status` keep the sheltered PIT count when
+    only the unsheltered component is missing, carried forward or partial;
+    `pit_sheltered` stays tied to a complete PIT count.
     The returned detail frame retains each membership's source IDs, operation,
     source rows, and curation annotations.
     """
@@ -310,21 +385,32 @@ def build_augmented_msa_endpoints(
                 for flag_col in ("unsheltered_count_carried_forward", "unsheltered_count_partial"):
                     if _observed_bool(row.get(flag_col), default=False):
                         pit_flags.append(flag_col)
-            pit_ok = (
-                len(pit_valid_rows) == len(pit_ids)
-                and bool(pit_ids)
+            pit_operation_ok = (
+                bool(pit_ids)
                 and _scope_is_usable(scope, "pit")
+                and pit_op in {"single", "sum", "preaggregated"}
+                and not (pit_op == "single" and len(pit_ids) != 1)
+                and not (pit_op == "preaggregated" and (len(pit_ids) != 1 or not pit_preagg))
             )
-            if pit_op == "single" and len(pit_ids) != 1:
-                pit_ok = False
-            if pit_op == "preaggregated" and (len(pit_ids) != 1 or not pit_preagg):
-                pit_ok = False
-            if pit_op not in {"single", "sum", "preaggregated"}:
-                pit_ok = False
+            pit_ok = pit_operation_ok and len(pit_valid_rows) == len(pit_ids)
             pit_values = {
                 column: sum(int(row[column]) for row in pit_valid_rows) if pit_ok else pd.NA
                 for column in ("pit_total", "pit_sheltered", "pit_unsheltered")
             }
+            # Sheltered counts come from shelter records and stay usable when only the
+            # unsheltered component is missing, carried forward or partial.
+            sheltered_valid_rows = [
+                row
+                for row in pit_rows
+                if bool(pit_observed_masks["pit_sheltered"].get((year, row["coc_id"]), False))
+                and _valid_nonnegative_integer(row["pit_sheltered"])
+            ]
+            sheltered_ok = pit_operation_ok and len(sheltered_valid_rows) == len(pit_ids)
+            sheltered_count = (
+                sum(int(row["pit_sheltered"]) for row in sheltered_valid_rows)
+                if sheltered_ok
+                else pd.NA
+            )
             hic_valid_rows = []
             for row in hic_rows:
                 if "hic_shelter_year_round_beds" in hic.columns:
@@ -351,6 +437,8 @@ def build_augmented_msa_endpoints(
             if override.get("pit_total") is not None and pd.notna(override.get("pit_total")):
                 pit_values = {col: override.get(col, pd.NA) for col in pit_values}
                 pit_ok = _valid_pit_values(pit_values) and bool(override.get("evidence"))
+                sheltered_ok = pit_ok
+                sheltered_count = pit_values["pit_sheltered"] if pit_ok else pd.NA
             if override.get("shelter_beds") is not None and pd.notna(override.get("shelter_beds")):
                 hic_total = override.get("shelter_beds")
                 hic_ok = _valid_nonnegative_integer(hic_total) and bool(override.get("evidence"))
@@ -362,7 +450,9 @@ def build_augmented_msa_endpoints(
                     "year": year,
                     **pit_values,
                     "shelter_beds": hic_total,
+                    "sheltered_count": sheltered_count,
                     "pit_status": "observed" if pit_ok else "unavailable",
+                    "sheltered_status": "observed" if sheltered_ok else "unavailable",
                     "hic_status": "observed" if hic_ok else "unavailable",
                     "pit_source_coc_ids": "|".join(pit_ids),
                     "hic_source_coc_ids": "|".join(hic_ids),
@@ -447,6 +537,7 @@ def build_augmented_msa_endpoints(
         ["area_id", "anchor_cbsa", "year"], sort=True
     ):
         pit_complete = group["pit_status"].eq("observed").all()
+        sheltered_complete = group["sheltered_status"].eq("observed").all()
         hic_complete = group["hic_status"].eq("observed").all()
         endpoint_records.append(
             {
@@ -458,6 +549,10 @@ def build_augmented_msa_endpoints(
                 "pit_sheltered": int(group["pit_sheltered"].sum()) if pit_complete else pd.NA,
                 "pit_unsheltered": int(group["pit_unsheltered"].sum()) if pit_complete else pd.NA,
                 "shelter_beds": int(group["shelter_beds"].sum()) if hic_complete else pd.NA,
+                "sheltered_count": (
+                    int(group["sheltered_count"].sum()) if sheltered_complete else pd.NA
+                ),
+                "sheltered_status": "observed" if sheltered_complete else "unavailable",
                 "pit_status": "observed" if pit_complete else "unavailable",
                 "hic_status": "observed" if hic_complete else "unavailable",
                 "pit_observed_mask": bool(pit_complete),
@@ -536,6 +631,13 @@ def build_augmented_msa_pair_ledger(
     altering the shared annual panel. The sheltered exclusion also reduces PIT total.
     A pair meeting the archive's 1% and 1 km² review thresholds is held
     unless a dated curation record resolves it for the selected membership.
+
+    `sheltered_disposition` decides a sheltered-count comparison. It follows an
+    accepted `disposition`; where the automatic screens pass and only the PIT
+    count is incomplete, it accepts complete sheltered counts and beds; where a
+    curated hold cites only UNSHELTERED_ONLY_HOLD_FLAGS, the annual boundary and
+    scope screens are rerun without crediting that hold. Otherwise it follows
+    `disposition`. `sheltered_flags` drops the unsheltered-only flags.
     """
     required = {"area_id", "anchor_cbsa", "year", "pit_status", "hic_status"}
     absent = required - set(endpoints.columns)
@@ -596,10 +698,14 @@ def build_augmented_msa_pair_ledger(
                         **base,
                         "disposition": "unavailable",
                         "pit_disposition": "unavailable",
+                        "sheltered_disposition": "unavailable",
                         "reason": "2021 is masked by the study design.",
+                        "sheltered_reason": "2021 is masked by the study design.",
                         "evidence": "",
                         "flags": "masked_2021",
+                        "sheltered_flags": "masked_2021",
                         "pit_complete": False,
+                        "sheltered_complete": False,
                         "hic_complete": False,
                     }
                 )
@@ -618,6 +724,11 @@ def build_augmented_msa_pair_ledger(
                 first is not None
                 and first["hic_status"] == "observed"
                 and last["hic_status"] == "observed"
+            )
+            sheltered_complete = (
+                first is not None
+                and first.get("sheltered_status") == "observed"
+                and last.get("sheltered_status") == "observed"
             )
             custom = curation_lookup.get((base["area_id"], first_year, last_year), {})
             cocs = (
@@ -859,6 +970,57 @@ def build_augmented_msa_pair_ledger(
                     }
                 )
             )
+            sheltered_flag_set = {
+                flag
+                for flag in combined_flags.split("|")
+                if flag and flag.split(":", 1)[0] not in UNSHELTERED_ONLY_HOLD_FLAGS
+            }
+            sheltered_counts_complete = bool(sheltered_complete and hic_complete)
+            if disp == "accepted":
+                sheltered_disp = "accepted" if sheltered_counts_complete else "unavailable"
+                sheltered_reason = reason
+            elif not custom and disp == "unavailable":
+                # The automatic screens passed; only count completeness stopped the pair.
+                sheltered_disp = "accepted" if sheltered_counts_complete else "unavailable"
+                sheltered_reason = (
+                    "Sheltered counts and beds are observed at both endpoints and the "
+                    "automatic annual screens pass."
+                    if sheltered_counts_complete
+                    else reason
+                )
+            elif (
+                custom
+                and disp == "held"
+                and _flag_names(combined_flags)
+                and _flag_names(combined_flags) <= UNSHELTERED_ONLY_HOLD_FLAGS
+            ):
+                sheltered_disp, sheltered_reason, screen_flag = _sheltered_screen(
+                    legacy_excluded=same_legacy_membership and legacy_status_excluded,
+                    material_geometry_review=material_geometry_review,
+                    pre_current_regime=(
+                        latest_material_year is not None
+                        and first_year < latest_material_year
+                        and not same_legacy_membership
+                    ),
+                    archive_complete=archive_complete,
+                    scope_usable=(
+                        first is not None
+                        and last is not None
+                        and all(
+                            bool(endpoint.get(column, True))
+                            for endpoint in (first, last)
+                            for column in ("pit_scope_usable", "hic_scope_usable")
+                        )
+                    ),
+                    source_scope_reviewed=source_scope_reviewed,
+                    inherited_review=inherited_review,
+                    counts_complete=sheltered_counts_complete,
+                )
+                if screen_flag:
+                    sheltered_flag_set.add(screen_flag)
+            else:
+                sheltered_disp, sheltered_reason = disp, reason
+            sheltered_flags = "|".join(sorted(sheltered_flag_set))
             # Normalize a count definition for one comparison of shared endpoints.
             count_exclusions = {}
             for field, count_columns in FIRST_YEAR_COUNT_EXCLUSIONS.items():
@@ -885,9 +1047,12 @@ def build_augmented_msa_pair_ledger(
                     **base,
                     "disposition": disp,
                     "pit_disposition": pit_disp,
+                    "sheltered_disposition": sheltered_disp,
                     "reason": reason,
+                    "sheltered_reason": sheltered_reason,
                     "evidence": evidence,
                     "flags": combined_flags,
+                    "sheltered_flags": sheltered_flags,
                     "sensitivity_first_shelter_beds": custom.get(
                         "sensitivity_first_shelter_beds", pd.NA
                     ),
@@ -896,6 +1061,7 @@ def build_augmented_msa_pair_ledger(
                     ),
                     "pair_sensitivity_note": _text(custom.get("sensitivity_note", "")),
                     "pit_complete": bool(pit_complete),
+                    "sheltered_complete": bool(sheltered_complete),
                     "hic_complete": bool(hic_complete),
                     "archive_review_threshold_met": bool(material_geometry_review),
                     "evidence_based_pair_resolution": cited_transition or inherited_review,
