@@ -260,6 +260,44 @@ December 2 package; all 37 bundles passed verification. Its estimates have not
 yet been reviewed and are not reported here. The
 [coverage matrix](augmented-msa-coverage-matrix.md) gives per-area counts.
 
+### Sheltered-count comparison (exploratory, December 8)
+
+A second outcome compares year-round bed changes with changes in the sheltered
+PIT count, with 2021 still masked. Sheltered counts come from shelter records
+and are reported every year, so the ledger's `sheltered_disposition` keeps pairs
+held only for unsheltered reasons, after rerunning the boundary and scope
+screens. `hhplab/sources/augmented_msa_sheltered.py` then applies three
+sheltered-specific rules:
+- A sheltered count above 110% of year-round beds gets a caution flag, because
+  the count includes seasonal, overflow and motel capacity that year-round beds
+  omit.
+- A repeated sheltered count is held.
+- A sheltered change far out of line with the bed change is held until reviewed.
+
+The reviewed decisions are in
+`recipes/site-inputs/augmented-msa/sheltered-count-curation.json`.
+
+The rebuild in `recipe-inputs-sheltered2/` gives 1,119 eligible pairs in 106
+areas and 886 lag triplets in 103 areas. It uses the pilot model with the
+sheltered change as the outcome; the figures are the change in sheltered count
+per 100 more year-round beds.
+
+| Fit | N | Same year | N | One-year lag |
+|---|---:|---|---:|---|
+| All accepted | 1,119 | 88.3 [80.2, 96.4] | 886 | 16.5 [9.0, 24.0] |
+| Pairs also in the unsheltered sample | 882 | 89.2 [81.6, 96.8] | 660 | 14.9 [7.3, 22.6] |
+| Omit sheltered counts above year-round beds | 921 | 88.9 [81.3, 96.4] | 693 | 17.1 [9.9, 24.2] |
+| Omit caution and material flags | 708 | 79.9 [72.5, 87.4] | 514 | 17.8 [−7.6, 43.2] |
+| Omit bed changes over 1,000 | 1,100 | 57.3 [39.9, 74.7] | 870 | 1.6 [−15.6, 18.8] |
+| Omit New York and Chicago | 1,109 | 64.0 [54.6, 73.4] | 879 | 5.1 [−14.4, 24.7] |
+
+New beds are largely filled in the year they open: every same-year interval
+excludes zero, and most of each 100 beds shows up as sheltered people. The
+estimate is closest to one-for-one where New York and Chicago drive it, and
+about 60 per 100 beds elsewhere. The lagged association is not robust: it
+disappears without the largest bed changes. These fits are exploratory and are
+not yet Results V2 bundles; the script is outside the repository.
+
 The final rent pilot package is
 `~/HHP-Output/augmented-msa-v1-20261201/rent-pilot-final/`. Its strict sample
 uses only accepted PIT pairs, applies all six frozen rent holdouts (six
