@@ -33,6 +33,11 @@ from hhplab.sources.augmented_msa_counts import (
     load_augmented_msa_count_sources,
 )
 from hhplab.sources.augmented_msa_flags import max_flag_level
+from hhplab.sources.augmented_msa_sheltered import (
+    SHELTERED_CURATION_PATH,
+    apply_sheltered_screen,
+    read_sheltered_curation,
+)
 from hhplab.storage.provenance import (
     ProvenanceBlock,
     read_provenance,
@@ -517,6 +522,10 @@ def build_augmented_msa_recipe_inputs(
     pair_ledger.loc[pandemic_pairs, "sheltered_flags"] = pair_ledger.loc[
         pandemic_pairs, "sheltered_flags"
     ].map(lambda value: _append_flag(value, "pandemic_2022_endpoint"))
+    sheltered_curation_path = root / SHELTERED_CURATION_PATH
+    pair_ledger = apply_sheltered_screen(
+        pair_ledger, endpoints, read_sheltered_curation(sheltered_curation_path)
+    )
     pair_ledger["max_flag_level"] = pair_ledger["flags"].map(max_flag_level)
     pair_ledger["sheltered_max_flag_level"] = pair_ledger["sheltered_flags"].map(
         max_flag_level
@@ -698,6 +707,7 @@ def build_augmented_msa_recipe_inputs(
         *(root / HIC_SOURCE_PATTERN.format(year=year) for year in COUNT_YEARS),
         count_curation_path,
         biennial_curation_path,
+        sheltered_curation_path,
         root / BIENNIAL_GAPS_RELATIVE_PATH,
         scope_path,
         legacy_path,

@@ -341,6 +341,7 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
     for relative, content in (
         ("recipes/site-inputs/augmented-msa/count-curation.json", '{"pairs": [], "endpoints": []}'),
         ("recipes/site-inputs/augmented-msa/biennial-count-curation.json", '{"pairs": []}'),
+        ("recipes/site-inputs/augmented-msa/sheltered-count-curation.json", '{"pairs": []}'),
         (
             "recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv",
             "area_id,coc_id,pattern\n",
@@ -405,6 +406,7 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
             "hic_scope_usable": [True] * len(years),
             "pit_unsheltered": [10] * len(years),
             "pit_sheltered": [20] * len(years),
+            "sheltered_count": [20] * len(years),
             "shelter_beds": [30] * len(years),
             "pit_total": [30] * len(years),
             "flags": [""] * len(years),
@@ -422,6 +424,7 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
             "disposition": ["accepted"],
             "pit_disposition": ["accepted"],
             "sheltered_disposition": ["accepted"],
+            "sheltered_reason": ["Accepted."],
             "flags": [""],
             "sheltered_flags": [""],
         }

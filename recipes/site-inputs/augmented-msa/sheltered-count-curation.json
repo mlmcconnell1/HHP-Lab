@@ -1,0 +1,64 @@
+{
+  "review_date": "2026-12-08",
+  "scope": "Reviewed decisions for sheltered PIT comparisons flagged by hhplab/sources/augmented_msa_sheltered.py. 2021 stays masked.",
+  "rules": {
+    "non_year_round_capacity": "A sheltered change explained by capacity outside the year-round HIC bed count (motels, overflow, seasonal or winter shelter) is accepted with caution flag sheltered_non_year_round_capacity, matching the excess-occupancy rule.",
+    "coverage_shift": "A sheltered change caused by a population counted at one endpoint but not the other is held."
+  },
+  "pairs": [
+    {
+      "area_id": "augmented-19740",
+      "first_year": 2022,
+      "last_year": 2023,
+      "sheltered_disposition": "held",
+      "flags": "new_arrival_shelter_coverage",
+      "reason": "Held: HUD's 2023 total for metro Denver added the city's newly sheltered migrants (10,054 against the MDHI local count of 9,065), while year-round beds were nearly unchanged (6,125 to 6,204). The sheltered change reflects a population added to the count, not a bed change.",
+      "evidence": "https://coloradosun.com/2023/12/22/denver-homeless-by-the-numbers/"
+    },
+    {
+      "area_id": "augmented-19740",
+      "first_year": 2023,
+      "last_year": 2024,
+      "sheltered_disposition": "held",
+      "flags": "new_arrival_shelter_coverage",
+      "reason": "Held: newcomers in city-operated shelters were included in HUD's 2023 total but excluded from the 2024 MDHI count, so sheltered coverage differs between the endpoints.",
+      "evidence": "https://coloradosun.com/2023/12/22/denver-homeless-by-the-numbers/; https://9news.com/article/news/local/denver-homelessness-count-data/73-ecb04a28-cab0-42cb-b0b5-2b9cc93d2145"
+    },
+    {
+      "area_id": "augmented-44140",
+      "first_year": 2017,
+      "last_year": 2018,
+      "sheltered_disposition": "accepted",
+      "flags": "massachusetts_ea_shelter|sheltered_non_year_round_capacity",
+      "reason": "Accepted with caution: the 2018 Western Massachusetts count places most of the region's family Emergency Assistance shelter in Springfield (2,190 people in families regionwide), and Massachusetts attributed its 2018 rise in sheltered homelessness largely to Hurricane Maria evacuees. FEMA hotel evacuees (1,125) were excluded from the count. The sheltered rise with flat year-round beds reflects family shelter capacity outside the year-round bed count.",
+      "evidence": "https://pvpc.org/wp-content/uploads/2025/05/Report-on-Homelessness-in-Western-Mass-Nov-16-2018-v2.pdf; https://www.metrohousingboston.org/in-the-news-archive/in-the-news-2018/homeless-numbers-up/"
+    },
+    {
+      "area_id": "augmented-49340",
+      "first_year": 2024,
+      "last_year": 2025,
+      "sheltered_disposition": "accepted",
+      "flags": "sheltered_non_year_round_capacity",
+      "reason": "Accepted with caution: Worcester County's 2025 count reached a record 3,110, about 500 more than 2024, driven by the shelter census while year-round beds were unchanged (1,899). The rise reflects shelter use outside the year-round bed count.",
+      "evidence": "https://www.wbur.org/news/2025/06/04/worcester-homeless-increase-shelter-census; https://www.wgbh.org/news/housing/2025-06-04/worcester-county-homelessness-hits-record-high-new-data-shows"
+    },
+    {
+      "area_id": "augmented-21660",
+      "first_year": 2024,
+      "last_year": 2025,
+      "sheltered_disposition": "accepted",
+      "flags": "sheltered_non_year_round_capacity",
+      "reason": "Accepted with caution: Lane County reported a 52% rise in sheltered people in 2025 while year-round beds fell (1,205 to 1,154), leaving sheltered people at 130% of year-round beds. The county counted rest stops, microsites and sanctioned vehicle camping separately as alternative shelter. The rise reflects capacity outside the year-round bed count.",
+      "evidence": "https://www.klcc.org/housing-homelessness/2025-05-29/lane-countys-point-in-time-count-finds-increase-in-number-of-homeless-people-including-youth; https://www.lanecountyor.gov/news/what_s_new/PR_HHS_052925_PITCountData"
+    },
+    {
+      "area_id": "augmented-37100",
+      "first_year": 2010,
+      "last_year": 2011,
+      "sheltered_disposition": "accepted",
+      "flags": "sheltered_non_year_round_capacity",
+      "reason": "Accepted with caution: Ventura County's winter shelter rotates between Oxnard and Ventura and was in Ventura during the 2011 count; sheltered people reached 158% of year-round beds that year. The rise reflects seasonal capacity outside the year-round bed count.",
+      "evidence": "https://vcportal.ventura.org/COC/pdf/reports/2011_Ventura_HomelessCount_FULL_REPORT_Apr2010.pdf; https://vcportal.ventura.org/COC/pdf/reports/2013%20Homeless%20Count%20and%20Subpopulation%20Survey.pdf"
+    }
+  ]
+}
