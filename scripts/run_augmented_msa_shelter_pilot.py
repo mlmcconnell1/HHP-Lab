@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from hashlib import sha256
 from pathlib import Path
 
@@ -485,6 +486,33 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
     return triplets
 
 
+def panel_source_lineage(sample_columns: Sequence[str]) -> dict[str, tuple[str, ...]]:
+    """Per-column Results V2 source lineage for the shelter pilot panel.
+
+    Identifier and time columns enter the model (clustering and year effects),
+    so they carry sources too; descriptive sample columns do not.
+    """
+    return {
+        "geo_id": ("hhplab/augmented_msa_roster", "census/msa_2023", "hud/coc_boundaries"),
+        "year": ("hud/pit", "hud/hic"),
+        **{column: () for column in sample_columns},
+        "d_unsheltered": (
+            "hud/pit", "local/hha_pit_override", "hhplab/augmented_msa_count_curation",
+        ),
+        "d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
+        "lag_d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
+        "d_population": (
+            "census/pep", "census/pep_subcounty", "census/tiger_county",
+            "census/blocks_2020", "census/msa_2023", "hud/coc_boundaries",
+            "hhplab/augmented_msa_roster",
+        ),
+        "d_unemployment": (
+            "usda/ers_county_laus", "bls/laus", "fred/bls_laus_supplement",
+            "census/pep", "hhplab/augmented_msa_roster",
+        ),
+    }
+
+
 def _runner(
     frame: pd.DataFrame,
     *,
@@ -523,24 +551,7 @@ def _runner(
         "d_unsheltered", "d_beds_per_100", "lag_d_beds_per_100", *CONTROLS
     ]
     panel = panel[["geo_id", "year", *sample_columns, *model_columns]].copy()
-    panel.attrs["results_source_lineage_by_column"] = {
-        "geo_id": (),
-        "year": (),
-        **{column: () for column in sample_columns},
-        "d_unsheltered": (
-            "hud/pit", "local/hha_pit_override", "hhplab/augmented_msa_count_curation",
-        ),
-        "d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
-        "lag_d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
-        "d_population": (
-            "census/pep", "census/tiger_county", "census/blocks_2020",
-            "census/msa_2023", "hud/coc_boundaries", "hhplab/augmented_msa_roster",
-        ),
-        "d_unemployment": (
-            "usda/ers_county_laus", "bls/laus", "fred/bls_laus_supplement",
-            "census/pep", "hhplab/augmented_msa_roster",
-        ),
-    }
+    panel.attrs["results_source_lineage_by_column"] = panel_source_lineage(sample_columns)
     exp = "lag_d_beds_per_100" if lagged else "d_beds_per_100"
     predictors = [exp, "d_beds_per_100"] if adjust_current_beds else [exp]
     start = 2012 if lagged else 2011

@@ -290,3 +290,31 @@ def test_substitute_bed_change_keeps_primary_values_when_alternative_is_missing(
 
     assert n_alternative == 2
     assert substituted.d_beds.tolist() == [100, 20, -300, 40]
+
+
+# Columns the Results V2 fit reads: identifiers and year effects need sources too.
+PANEL_MODEL_COLUMNS = ["geo_id", "year", "d_unsheltered", "d_beds_per_100",
+                       "lag_d_beds_per_100", *PILOT.CONTROLS]
+PANEL_SAMPLE_COLUMNS = ["first_year", "last_year", "analysis_flags", "max_flag_level"]
+
+
+@pytest.mark.parametrize("column", PANEL_MODEL_COLUMNS)
+def test_panel_model_columns_have_registered_sources(column):
+    from hhplab.sources.coverage import (
+        CORE_SOURCE_COVERAGE_SPECS,
+        STUDY_SOURCE_COVERAGE_SPECS,
+    )
+
+    lineage = PILOT.panel_source_lineage(PANEL_SAMPLE_COLUMNS)
+    specs = [*CORE_SOURCE_COVERAGE_SPECS.values(), *STUDY_SOURCE_COVERAGE_SPECS.values()]
+    # Results lineage resolves either a catalog key or a "provider/product" ID.
+    known = {spec.source_id for spec in specs} | {
+        f"{spec.provider}/{spec.product}" for spec in specs
+    }
+    assert lineage[column], f"{column} has empty lineage"
+    assert set(lineage[column]) <= known
+
+
+def test_panel_lineage_maps_exactly_the_panel_columns():
+    lineage = PILOT.panel_source_lineage(PANEL_SAMPLE_COLUMNS)
+    assert set(lineage) == set(PANEL_MODEL_COLUMNS) | set(PANEL_SAMPLE_COLUMNS)
