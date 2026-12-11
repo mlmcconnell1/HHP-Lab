@@ -15,10 +15,15 @@ import pandas as pd
 
 from hhplab.geographies.msa.augmented import AUGMENTED_ROSTER_VERSION
 from hhplab.sources.augmented_msa_controls import (
+    aggregate_documented_laus,
+    aggregate_documented_population,
     aggregate_laus_county,
     aggregate_pep_population,
     aggregate_zori_to_area,
+    load_bls_laus_municipal_counts,
     load_census_intercensal_2009_population,
+    load_census_subcounty_population,
+    load_documented_reporting_footprints,
     load_ers_laus_annual_counts,
     merge_laus_supplements,
 )
@@ -33,6 +38,9 @@ RENT_CALENDAR_YEARS = tuple(range(2015, 2024))
 CENSUS_INTERCENSAL = "census_county_intercensal_2000_2010.csv"
 ERS_LAUS = "ers_county_bls_laus_2000_2023.csv"
 RECENT_LAUS = "laus_county__2023-2025_api_snapshot.parquet"
+DOCUMENTED_FOOTPRINTS = Path(
+    "recipes/site-inputs/augmented-msa/documented-reporting-footprints.csv"
+)
 RESIDENT_ROUNDING_LIMIT = 0.5
 
 
@@ -78,6 +86,12 @@ def build_controls(
     output_dir: Path,
     data_dir: Path,
     laus_supplement: Path | list[Path] | None = None,
+    documented_footprints: Path | None = None,
+    pep_sub_est2010_alt: Path | None = None,
+    pep_sub_est2020: Path | None = None,
+    pep_sub_est2025: Path | None = None,
+    laus_state: Path | None = None,
+    laus_series: Path | None = None,
 ) -> dict[str, int]:
     """Materialize the controls and retain the full county support audit."""
     paths = {
@@ -96,6 +110,23 @@ def build_controls(
     )
     for index, path in enumerate(supplement_paths, start=1):
         paths[f"laus_supplement_{index}"] = path
+    documented_inputs = {
+        "documented_footprints": documented_footprints,
+        "pep_sub_est2010_alt": pep_sub_est2010_alt,
+        "pep_sub_est2020": pep_sub_est2020,
+        "pep_sub_est2025": pep_sub_est2025,
+        "laus_state": laus_state,
+        "laus_series": laus_series,
+    }
+    supplied_documented_inputs = {
+        key: value for key, value in documented_inputs.items() if value is not None
+    }
+    if supplied_documented_inputs and len(supplied_documented_inputs) != len(documented_inputs):
+        missing = sorted(set(documented_inputs) - set(supplied_documented_inputs))
+        raise ValueError(
+            f"Documented municipal controls require all six input flags; missing {missing}."
+        )
+    paths.update(supplied_documented_inputs)
     hashes = {key: _sha256(path) for key, path in paths.items()}
     geography = read_provenance(paths["county_crosswalk"])
     if geography is None or geography.definition_version != AUGMENTED_ROSTER_VERSION:
@@ -136,6 +167,55 @@ def build_controls(
                   ignore_index=True),
         support,
     )
+    control_support = audit.copy()
+    control_support["control_support_basis"] = "county_crosswalk"
+    if supplied_documented_inputs:
+        footprints = load_documented_reporting_footprints(paths["documented_footprints"])
+        documented_population = aggregate_documented_population(
+            load_census_subcounty_population(
+                paths["pep_sub_est2010_alt"], paths["pep_sub_est2020"],
+                paths["pep_sub_est2025"], footprints,
+            )
+        )
+        documented_laus = aggregate_documented_laus(
+            load_bls_laus_municipal_counts(
+                paths["laus_state"], paths["laus_series"], footprints
+            )
+        )
+        area_id = "augmented-31700"
+        population = pd.concat(
+            [population.loc[population["area_id"].ne(area_id)],
+             population.loc[population["area_id"].eq(area_id)].drop(columns=[
+                 "population", "source_vintage", "reference_date", "coverage_ratio",
+                 "alignment", "allocation_method", "allocation_status", "allocation_is_estimate",
+                 "data_source",
+             ]).merge(documented_population, on=["area_id", "year"], validate="one_to_one")],
+            ignore_index=True,
+        ).sort_values(["area_id", "year"]).reset_index(drop=True)
+        # Replace only the 31700 county aggregates and retain its ordinary
+        # annual M13 2024 row alongside the matched 2024–25 municipal pair.
+        matched_31700 = documented_laus.loc[
+            documented_laus["period_treatment"].str.startswith("matched_")
+        ].copy()
+        matched_31700["period"] = "matched_2024_25"
+        matched_31700["matched_month_count"] = matched_31700["month_count"]
+        annual_municipal = documented_laus.loc[
+            documented_laus["period"].eq("annual_M13")
+        ].copy()
+        annual_municipal["period"] = "annual_M13"
+        municipal_31700 = pd.concat([annual_municipal, matched_31700], ignore_index=True)
+        for column in unemployment.columns:
+            if column not in municipal_31700:
+                municipal_31700[column] = pd.NA
+        municipal_31700 = municipal_31700[unemployment.columns]
+        unemployment = pd.concat(
+            [unemployment.loc[unemployment["area_id"].ne(area_id)],
+             municipal_31700],
+            ignore_index=True,
+        ).sort_values(["area_id", "year", "period"]).reset_index(drop=True)
+        control_support.loc[control_support["area_id"].eq(area_id), "control_support_basis"] = (
+            "documented_municipal_footprint"
+        )
     fixed_population = pep_2020.loc[pep_2020["year"].eq(2020)]
     rent = aggregate_zori_to_area(
         pd.read_parquet(paths["zori"]),
@@ -147,8 +227,14 @@ def build_controls(
         "augmented_msa_population_v1.parquet": population,
         "augmented_msa_unemployment_v1.parquet": unemployment,
         "augmented_msa_zori_v1.parquet": rent,
-        "augmented_msa_control_support_v1.parquet": audit,
+        "augmented_msa_control_support_v1.parquet": control_support,
     }
+    for frame in (population, unemployment):
+        if "control_support_basis" not in frame:
+            frame["control_support_basis"] = "county_crosswalk"
+        frame.loc[frame["area_id"].eq("augmented-31700"), "control_support_basis"] = (
+            "documented_municipal_footprint" if supplied_documented_inputs else "county_crosswalk"
+        )
     output_dir.mkdir(parents=True, exist_ok=False)
     provenance = ProvenanceBlock(
         geo_type="augmented_msa",
@@ -183,9 +269,17 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--laus-supplement", type=Path, action="append")
+    parser.add_argument("--documented-footprints", type=Path)
+    parser.add_argument("--pep-sub-est2010-alt", type=Path)
+    parser.add_argument("--pep-sub-est2020", type=Path)
+    parser.add_argument("--pep-sub-est2025", type=Path)
+    parser.add_argument("--laus-state", type=Path)
+    parser.add_argument("--laus-series", type=Path)
     args = parser.parse_args()
     result = build_controls(
-        args.roster_dir, args.source_cache, args.output_dir, args.data_dir, args.laus_supplement
+        args.roster_dir, args.source_cache, args.output_dir, args.data_dir, args.laus_supplement,
+        args.documented_footprints, args.pep_sub_est2010_alt, args.pep_sub_est2020,
+        args.pep_sub_est2025, args.laus_state, args.laus_series,
     )
     print(json.dumps(result))
 

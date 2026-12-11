@@ -4,13 +4,28 @@ import pandas as pd
 import pytest
 
 from hhplab.sources.augmented_msa_controls import (
+    DOCUMENTED_FOOTPRINT_COLUMNS,
+    DOCUMENTED_MUNICIPALITY_SCOPE,
+    aggregate_documented_laus,
+    aggregate_documented_population,
     aggregate_laus_county,
     aggregate_pep_population,
     build_county_laus_series_id,
     load_census_intercensal_2009_population,
+    load_documented_reporting_footprints,
     load_ers_laus_annual_counts,
     merge_laus_supplements,
 )
+
+DOCUMENTED_MUNICIPALITIES = pd.DataFrame([
+    {
+        "area_id": "augmented-31700", "municipality_geoid": geoid,
+        "municipality_name": values[0], "coc_id": values[1],
+        "laus_area_code": values[2], "evidence": "dated source page 1",
+        "decided_on": "2026-12-10",
+    }
+    for geoid, values in DOCUMENTED_MUNICIPALITY_SCOPE.items()
+])
 
 AREA_COUNTY = pd.DataFrame(
     {
@@ -239,3 +254,77 @@ def test_zori_support_is_fixed_and_every_supported_county_must_be_complete():
     assert pd.isna(a1["zori"])
     assert a1["zori_coverage_ratio"] == pytest.approx(250 / 2250)
     assert a1["missing_counties"] == "01003"
+
+
+def test_documented_footprint_loader_enforces_release_roster(tmp_path):
+    path = tmp_path / "footprints.csv"
+    DOCUMENTED_MUNICIPALITIES.to_csv(path, index=False)
+
+    loaded = load_documented_reporting_footprints(path)
+
+    assert tuple(loaded.columns) == DOCUMENTED_FOOTPRINT_COLUMNS
+    assert len(loaded) == 11
+    assert loaded.groupby("coc_id").size().to_dict() == {"NH-501": 1, "NH-502": 10}
+
+
+@pytest.mark.parametrize(
+    ("row_count", "message"),
+    [(10, "exactly 11 municipality rows")],
+    ids=["missing-town"],
+)
+def test_documented_footprint_loader_rejects_wrong_roster_size(tmp_path, row_count, message):
+    path = tmp_path / "footprints.csv"
+    DOCUMENTED_MUNICIPALITIES.iloc[:row_count].to_csv(path, index=False)
+
+    with pytest.raises(ValueError, match=message):
+        load_documented_reporting_footprints(path)
+
+
+def test_documented_population_sums_the_eleven_units_and_keeps_vintage():
+    estimates = pd.DataFrame({
+        "area_id": DOCUMENTED_MUNICIPALITIES["area_id"],
+        "year": [2021] * 11,
+        "municipality_geoid": DOCUMENTED_MUNICIPALITIES["municipality_geoid"],
+        "municipality_name": DOCUMENTED_MUNICIPALITIES["municipality_name"],
+        "population": list(range(100, 111)),
+        "source_vintage": ["SUB-EST2025"] * 11,
+        "reference_date": [pd.Timestamp("2020-07-01")] * 11,
+        "data_source": ["census_pep_subcounty"] * 11,
+    })
+
+    result = aggregate_documented_population(estimates).iloc[0]
+
+    assert result["population"] == sum(range(100, 111))
+    assert result["source_vintage"] == "SUB-EST2025"
+    assert result["reference_date"] == pd.Timestamp("2020-07-01")
+    assert result["control_support_basis"] == "documented_municipal_footprint"
+
+
+@pytest.mark.parametrize(
+    ("period_treatment", "expected_period", "expected_rate"),
+    [
+        ("published_annual_average", "annual_M13", 10.0),
+        ("matched_months_january_september_november_december", "matched_2024_25", 10.0),
+    ],
+    ids=["annual-m13", "matched-11-month"],
+)
+def test_documented_laus_sums_counts_before_rate(
+    period_treatment, expected_period, expected_rate
+):
+    counts = pd.DataFrame({
+        "area_id": ["augmented-31700"] * 11,
+        "year": [2024] * 11,
+        "municipality_geoid": DOCUMENTED_MUNICIPALITIES["municipality_geoid"],
+        "unemployed": [10] * 11,
+        "labor_force": [100] * 11,
+        "period_treatment": [period_treatment] * 11,
+        "month_count": [pd.NA if expected_period == "annual_M13" else 11] * 11,
+    })
+
+    result = aggregate_documented_laus(counts).iloc[0]
+
+    assert result["period"] == expected_period
+    assert result["unemployed"] == 110
+    assert result["labor_force"] == 1100
+    assert result["unemployment_rate"] == pytest.approx(expected_rate)
+    assert result["municipality_count"] == 11

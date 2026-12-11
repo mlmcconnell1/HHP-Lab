@@ -27,7 +27,7 @@ from hhplab.schema.redistribution import (
     combine_source_terms,
 )
 from hhplab.schema.results import ResultContractError
-from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS
+from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS, STUDY_SOURCE_COVERAGE_SPECS
 
 
 def declared_source_terms(
@@ -57,14 +57,22 @@ def _resolve_source_declaration(
         evidence = tuple(entry.redistribution_evidence) if include_evidence else ()
         return entry.redistribution, PermissionTermsOrigin.REGISTRY, evidence
 
-    spec = CORE_SOURCE_COVERAGE_SPECS.get(source_id) or COVARIATE_SOURCE_SPECS.get(source_id)
+    spec = (
+        CORE_SOURCE_COVERAGE_SPECS.get(source_id)
+        or STUDY_SOURCE_COVERAGE_SPECS.get(source_id)
+        or COVARIATE_SOURCE_SPECS.get(source_id)
+    )
     if spec is not None:
         evidence = tuple(spec.redistribution_evidence) if include_evidence else ()
         return spec.redistribution, PermissionTermsOrigin.CATALOG, evidence
 
     candidates = [
         item
-        for item in (*CORE_SOURCE_COVERAGE_SPECS.values(), *COVARIATE_SOURCE_SPECS.values())
+        for item in (
+            *CORE_SOURCE_COVERAGE_SPECS.values(),
+            *STUDY_SOURCE_COVERAGE_SPECS.values(),
+            *COVARIATE_SOURCE_SPECS.values(),
+        )
         if source_id == f"{item.provider}/{item.product}"
     ]
     if candidates:

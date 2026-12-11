@@ -46,6 +46,311 @@ DEFAULT_LAUS_CACHE = Path.home() / "HHP-Output" / "augmented_msa_controls" / "bl
 LAUS_MEASURES = {"unemployed": "04", "labor_force": "06"}
 LAUS_API_MAX_SERIES = 25
 LAUS_MONTHS_2024_2025 = tuple(f"M{month:02d}" for month in (*range(1, 10), 11, 12))
+DOCUMENTED_FOOTPRINT_COLUMNS = (
+    "area_id", "coc_id", "municipality_geoid", "municipality_name",
+    "laus_area_code", "evidence", "decided_on",
+)
+DOCUMENTED_AREA_ID = "augmented-31700"
+DOCUMENTED_MUNICIPALITY_SCOPE = {
+    "3301101300": ("Amherst town", "NH-502", "CS3301300000000"),
+    "3301108100": ("Brookline town", "NH-502", "CS3308100000000"),
+    "3301137140": ("Hollis town", "NH-502", "CS3337140000000"),
+    "3301137940": ("Hudson town", "NH-502", "CS3337940000000"),
+    "3301142260": ("Litchfield town", "NH-502", "CS3342260000000"),
+    "3301146260": ("Mason town", "NH-502", "CS3346260000000"),
+    "3301147540": ("Merrimack town", "NH-502", "CS3347540000000"),
+    "3301148020": ("Milford town", "NH-502", "CS3348020000000"),
+    "3301149140": ("Mont Vernon town", "NH-502", "CS3349140000000"),
+    "3301150260": ("Nashua city", "NH-502", "CT3350260000000"),
+    "3301145140": ("Manchester city", "NH-501", "CT3345140000000"),
+}
+
+
+def load_documented_reporting_footprints(path: Path | str) -> pd.DataFrame:
+    """Load and validate the documented municipality-to-CoC reporting roster."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(
+            f"Documented reporting footprint file not found: {path}; "
+            "provide --documented-footprints with the curated CSV."
+        )
+    frame = pd.read_csv(path, dtype="string", keep_default_na=False)
+    missing = sorted(set(DOCUMENTED_FOOTPRINT_COLUMNS) - set(frame.columns))
+    if missing:
+        raise ValueError(
+            f"Documented reporting footprint {path} missing columns {missing}; "
+            f"required columns are {list(DOCUMENTED_FOOTPRINT_COLUMNS)}."
+        )
+    frame = frame.loc[:, DOCUMENTED_FOOTPRINT_COLUMNS].copy()
+    if frame.empty or frame[list(DOCUMENTED_FOOTPRINT_COLUMNS)].eq("").any().any():
+        raise ValueError(
+            f"Documented reporting footprint {path} has no rows or blank required values."
+        )
+    if frame.duplicated(["area_id", "coc_id", "municipality_geoid"], keep=False).any():
+        raise ValueError(
+            "Documented reporting footprints must have unique area/CoC/municipality rows."
+        )
+    if frame["municipality_geoid"].str.fullmatch(r"\d{10}").eq(False).any():
+        raise ValueError("municipality_geoid must be a 10-digit Census county-subdivision GEOID.")
+    if frame["decided_on"].ne("2026-12-10").any():
+        raise ValueError("Documented footprint decided_on must be 2026-12-10 for this release.")
+    area_ids = set(frame["area_id"])
+    if area_ids != {DOCUMENTED_AREA_ID} or len(frame) != 11:
+        raise ValueError(
+            "This release expects exactly 11 municipality rows for augmented-31700; "
+            "review the curated reporting-footprints CSV before building."
+        )
+    expected_cocs = {"NH-501", "NH-502"}
+    if set(frame["coc_id"]) != expected_cocs or frame.groupby("coc_id").size().to_dict() != {
+        "NH-501": 1, "NH-502": 10
+    }:
+        raise ValueError(
+            "The documented footprint must map Manchester to NH-501 and 10 towns to NH-502."
+        )
+    expected = pd.DataFrame.from_dict(
+        DOCUMENTED_MUNICIPALITY_SCOPE, orient="index",
+        columns=["municipality_name", "coc_id", "laus_area_code"],
+    ).rename_axis("municipality_geoid").reset_index()
+    expected = expected.astype("string")
+    actual = frame[["municipality_geoid", "municipality_name", "coc_id", "laus_area_code"]]
+    if not actual.sort_values("municipality_geoid").reset_index(drop=True).equals(
+        expected.sort_values("municipality_geoid").reset_index(drop=True)
+    ):
+        raise ValueError(
+            "Documented footprint municipalities, CoC assignments, or LAUS codes do not match "
+            "the reviewed Manchester–Nashua 11-unit roster."
+        )
+    return frame
+
+
+def load_census_subcounty_population(
+    pep_2010_alt: Path | str,
+    pep_2020: Path | str,
+    pep_2025: Path | str,
+    footprints: pd.DataFrame,
+) -> pd.DataFrame:
+    """Read annual Jan-1 aligned estimates for documented county subdivisions."""
+    footprint = footprints.copy()
+    geoid_to_name = footprint.set_index("municipality_geoid")["municipality_name"].to_dict()
+    inputs = (
+        (Path(pep_2010_alt), "POPESTIMATE072009", 2010, "SUB-EST2010-ALT", "2009-07-01"),
+        *(
+            (Path(pep_2020), f"POPESTIMATE{estimate_year}", estimate_year + 1,
+             "SUB-EST2020", f"{estimate_year}-07-01")
+            for estimate_year in range(2010, 2020)
+        ),
+        *(
+            (Path(pep_2025), f"POPESTIMATE{estimate_year}", estimate_year + 1,
+             "SUB-EST2025", f"{estimate_year}-07-01")
+            for estimate_year in range(2020, 2025)
+        ),
+    )
+    outputs: list[dict[str, object]] = []
+    for path, value_column, target_year, vintage, reference_date in inputs:
+        if not path.is_file():
+            raise ValueError(f"Census county-subdivision input not found: {path}.")
+        raw = pd.read_csv(
+            path,
+            dtype="string",
+            usecols=lambda col, estimate_column=value_column: col in {
+                "SUMLEV", "STATE", "COUNTY", "COUSUB", estimate_column,
+            },
+            encoding="cp1252",
+        )
+        needed = {"STATE", "COUNTY", "COUSUB", value_column}
+        if needed - set(raw.columns):
+            missing_columns = sorted(needed - set(raw.columns))
+            raise ValueError(f"Census input {path} missing columns {missing_columns}.")
+        if "SUMLEV" in raw and raw["SUMLEV"].notna().any():
+            raw = raw.loc[raw["SUMLEV"].eq("061")]
+        raw["municipality_geoid"] = (
+            raw["STATE"].str.zfill(2) + raw["COUNTY"].str.zfill(3) + raw["COUSUB"].str.zfill(5)
+        )
+        selected = raw.loc[raw["municipality_geoid"].isin(geoid_to_name)].copy()
+        selected["population"] = pd.to_numeric(selected[value_column], errors="coerce")
+        selected_geoids = set(selected["municipality_geoid"])
+        if (
+            selected["municipality_geoid"].duplicated().any()
+            or selected_geoids != set(geoid_to_name)
+        ):
+            raise ValueError(
+                f"Census input {path} does not contain each of the 11 documented "
+                "county subdivisions once."
+            )
+        outputs.extend(
+            {
+                "area_id": DOCUMENTED_AREA_ID,
+                "year": target_year,
+                "municipality_geoid": row.municipality_geoid,
+                "municipality_name": geoid_to_name[row.municipality_geoid],
+                "population": row.population,
+                "source_vintage": vintage,
+                "reference_date": pd.Timestamp(reference_date),
+                "data_source": "census_pep_subcounty",
+            }
+            for row in selected.itertuples(index=False)
+        )
+    result = pd.DataFrame(outputs)
+    return result.sort_values(["area_id", "year", "municipality_geoid"]).reset_index(drop=True)
+
+
+def aggregate_documented_population(population: pd.DataFrame) -> pd.DataFrame:
+    """Sum documented town estimates; the Jan-1 target uses prior July 1."""
+    result = population.groupby(["area_id", "year"], as_index=False).agg(
+        population=("population", "sum"),
+        source_vintage=("source_vintage", "first"),
+        reference_date=("reference_date", "first"),
+        municipality_count=("municipality_geoid", "nunique"),
+        data_source=("data_source", "first"),
+    )
+    if result["municipality_count"].ne(11).any():
+        raise ValueError(
+            "Documented population needs all 11 municipality estimates for every year."
+        )
+    result["alignment"] = "january_from_preceding_july_1_estimate"
+    result["coverage_ratio"] = 1.0
+    result["definition_version"] = "augmented_msa_v1"
+    result["control_support_basis"] = "documented_municipal_footprint"
+    result["allocation_method"] = "direct_sum_of_documented_county_subdivisions"
+    result["allocation_status"] = "documented_municipal_footprint"
+    result["allocation_is_estimate"] = False
+    return result.sort_values(["area_id", "year"]).reset_index(drop=True)
+
+
+def load_bls_laus_municipal_counts(
+    state_file: Path | str,
+    series_file: Path | str,
+    footprints: pd.DataFrame,
+) -> pd.DataFrame:
+    """Extract annual and matched-month LAUS counts for footprint municipalities."""
+    series_path = Path(series_file)
+    state_path = Path(state_file)
+    if not series_path.is_file() or not state_path.is_file():
+        raise ValueError(
+            "BLS LAUS state/series input missing; provide the saved LAUS files via CLI flags."
+        )
+    series = pd.read_csv(series_path, sep="\t", dtype="string")
+    series.columns = series.columns.str.strip()
+    required_series = {"series_id", "area_code", "measure_code"}
+    missing = sorted(required_series - set(series.columns))
+    if missing:
+        raise ValueError(f"BLS LAUS series dictionary missing columns {missing}.")
+    series["area_code"] = series["area_code"].str.strip()
+    series["series_id"] = series["series_id"].str.strip()
+    series["measure_code"] = series["measure_code"].str.strip()
+    area_codes = set(footprints["laus_area_code"])
+    selected_series = series.loc[
+        series["area_code"].isin(area_codes) & series["measure_code"].isin(["04", "06"]),
+        ["series_id", "area_code", "measure_code"],
+    ]
+    if (
+        selected_series.duplicated(["area_code", "measure_code"]).any()
+        or len(selected_series) != 22
+    ):
+        raise ValueError(
+            "LAUS dictionary must provide unemployment and labor-force series for all 11 units."
+        )
+    for row in footprints.itertuples(index=False):
+        expected_title = f"Unemployment: {row.municipality_name}, NH (U)"
+        unemployment_series = series.loc[
+            series["area_code"].eq(row.laus_area_code)
+            & series["measure_code"].eq("04"),
+            "series_title",
+        ].iloc[0]
+        if unemployment_series.strip() != expected_title:
+            raise ValueError(
+                f"LAUS area code {row.laus_area_code} does not identify {row.municipality_name}; "
+                "review the series dictionary and footprint CSV."
+            )
+    raw = pd.read_csv(state_path, sep="\t", dtype="string")
+    raw.columns = raw.columns.str.strip()
+    required_state = {"series_id", "year", "period", "value"}
+    if required_state - set(raw.columns):
+        missing_columns = sorted(required_state - set(raw.columns))
+        raise ValueError(f"BLS LAUS state input missing columns {missing_columns}.")
+    raw["series_id"] = raw["series_id"].str.strip()
+    raw["year"] = pd.to_numeric(raw["year"], errors="coerce")
+    raw["value"] = pd.to_numeric(raw["value"], errors="coerce")
+    raw = raw.merge(selected_series, on="series_id", validate="many_to_one")
+    pivot = raw.pivot(index=["area_code", "year", "period"], columns="measure_code", values="value")
+    pivot = pivot.rename(columns={"04": "unemployed", "06": "labor_force"}).reset_index()
+    pivot = pivot.merge(footprints[["laus_area_code", "municipality_geoid", "municipality_name"]],
+                        left_on="area_code", right_on="laus_area_code", validate="many_to_one")
+    outputs: list[dict[str, object]] = []
+    annual = pivot.loc[pivot["period"].eq("M13") & pivot["year"].between(2010, 2024)]
+    for row in annual.itertuples(index=False):
+        outputs.append({"area_id": DOCUMENTED_AREA_ID, "year": int(row.year),
+                        "municipality_geoid": row.municipality_geoid,
+                        "municipality_name": row.municipality_name,
+                        "unemployed": row.unemployed, "labor_force": row.labor_force,
+                        "period_treatment": "published_annual_average", "month_count": pd.NA})
+    required_months = set(LAUS_MONTHS_2024_2025)
+    matched = pivot.loc[pivot["year"].isin([2024, 2025]) & pivot["period"].isin(required_months)]
+    for year in (2024, 2025):
+        year_rows = matched.loc[matched["year"].eq(year)]
+        counts = year_rows.groupby("municipality_geoid")["period"].nunique()
+        if (
+            set(counts.index) != set(footprints["municipality_geoid"])
+            or counts.ne(11).any()
+        ):
+            raise ValueError(
+                f"LAUS {year} matched-month input must contain all 11 required months "
+                "for every unit."
+            )
+        if year_rows[["unemployed", "labor_force"]].isna().any().any():
+            raise ValueError(
+                f"LAUS {year} matched-month input has missing unemployed/labor-force values."
+            )
+        for geoid, group in year_rows.groupby("municipality_geoid"):
+            first = group.iloc[0]
+            outputs.append({"area_id": DOCUMENTED_AREA_ID, "year": year,
+                            "municipality_geoid": geoid,
+                            "municipality_name": first["municipality_name"],
+                            "unemployed": group["unemployed"].mean(),
+                            "labor_force": group["labor_force"].mean(),
+                            "period_treatment": (
+                                "matched_months_january_september_november_december"
+                            ),
+                            "month_count": 11})
+    result = pd.DataFrame(outputs)
+    expected_rows = 11 * 17
+    if len(result) != expected_rows or result.duplicated(
+        ["municipality_geoid", "year", "period_treatment"]
+    ).any():
+        raise ValueError(
+            "LAUS support is incomplete; expected 11 municipalities for each year 2010–2025."
+        )
+    return result
+
+
+def aggregate_documented_laus(counts: pd.DataFrame) -> pd.DataFrame:
+    """Sum LAUS numerator/denominator across municipalities, then calculate rate."""
+    result = counts.groupby(["area_id", "year", "period_treatment"], as_index=False).agg(
+        unemployed=("unemployed", "sum"), labor_force=("labor_force", "sum"),
+        month_count=("month_count", "max"),
+        municipality_count=("municipality_geoid", "nunique"),
+    )
+    if result["municipality_count"].ne(11).any():
+        raise ValueError("Documented LAUS requires all 11 municipality series for every year.")
+    result["period"] = result["period_treatment"].map({
+        "published_annual_average": "annual_M13",
+        "matched_months_january_september_november_december": "matched_2024_25",
+    })
+    result["unemployment_rate"] = 100 * result["unemployed"] / result["labor_force"]
+    result["county_count"] = 0
+    result["counties_with_data"] = 0
+    result["missing_counties"] = ""
+    result["coverage_ratio"] = 1.0
+    result["source_vintage"] = "BLS LAUS New Hampshire state extract"
+    result["source_ref"] = "https://download.bls.gov/pub/time.series/la/la.data.33.NewHampshire"
+    result["source_digests"] = ""
+    result["allocation_method"] = "direct_sum_of_documented_municipal_laus_counts"
+    result["allocation_status"] = "documented_municipal_footprint"
+    result["allocation_is_estimate"] = False
+    result["data_source"] = "bls_laus_municipal"
+    result["definition_version"] = "augmented_msa_v1"
+    result["control_support_basis"] = "documented_municipal_footprint"
+    return result.sort_values(["area_id", "year"]).reset_index(drop=True)
 
 
 def merge_laus_supplements(

@@ -11,6 +11,72 @@ SPEC = importlib.util.spec_from_file_location("augmented_msa_shelter_pilot", SCR
 PILOT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PILOT)
 
+BENCHMARK_FIXTURE_ROWS = [
+    {
+        "msa_id": "10000",
+        "first_year": 2018,
+        "last_year": 2019,
+        "first_pit_unsheltered": 10,
+        "last_pit_unsheltered": 12,
+        "first_shelter_beds": 100,
+        "last_shelter_beds": 110,
+        "first_january_population": 1000,
+        "last_january_population": 1010,
+        "first_unemployment_rate": 4.0,
+        "last_unemployment_rate": 3.5,
+    },
+    {
+        "msa_id": "20000",
+        "first_year": 2018,
+        "last_year": 2019,
+        "first_pit_unsheltered": 20,
+        "last_pit_unsheltered": 18,
+        "first_shelter_beds": 200,
+        "last_shelter_beds": 190,
+        "first_january_population": 2000,
+        "last_january_population": 2020,
+        "first_unemployment_rate": 5.0,
+        "last_unemployment_rate": 4.5,
+    },
+]
+BENCHMARK_FIXTURE = pd.DataFrame(BENCHMARK_FIXTURE_ROWS)
+ACCEPTANCE_FAILURE_CASES = [
+    pytest.param(
+        BENCHMARK_FIXTURE.drop(index=0).reset_index(drop=True),
+        BENCHMARK_FIXTURE,
+        "mismatched accepted pair keys",
+        id="missing-accepted-pair",
+    ),
+    pytest.param(
+        pd.concat([BENCHMARK_FIXTURE, BENCHMARK_FIXTURE.iloc[[0]]], ignore_index=True),
+        BENCHMARK_FIXTURE,
+        "duplicate pair keys",
+        id="duplicate-csv-pair",
+    ),
+    pytest.param(
+        BENCHMARK_FIXTURE.assign(first_shelter_beds=[101, 190]),
+        BENCHMARK_FIXTURE,
+        "changed endpoint values",
+        id="changed-endpoint-value",
+    ),
+    pytest.param(
+        BENCHMARK_FIXTURE.assign(first_year=[2017, 2018]),
+        BENCHMARK_FIXTURE,
+        "mismatched accepted pair keys",
+        id="mismatched-pair-key",
+    ),
+    pytest.param(
+        BENCHMARK_FIXTURE,
+        pd.concat([BENCHMARK_FIXTURE, BENCHMARK_FIXTURE.iloc[[0]]], ignore_index=True),
+        "duplicate pair keys",
+        id="duplicate-parquet-pair",
+    ),
+]
+FLOAT_ENDPOINT_TOLERANCE_CASES = [
+    pytest.param(1e-12, True, id="round-trip-noise-within-tolerance"),
+    pytest.param(0.01, False, id="material-float-change-outside-tolerance"),
+]
+
 RELATIVE_THRESHOLD_CASES = [
     pytest.param(60, 100, True, id="at-threshold-included"),
     pytest.param(61, 100, False, id="above-threshold-excluded"),
@@ -64,7 +130,86 @@ def test_benchmark_common_area_filter(anchor_ids, expected_area_ids):
     assert result.area_id.tolist() == expected_area_ids
 
 
-def test_study_exclusions_reader_loads_curated_anchors(tmp_path):
+@pytest.mark.parametrize(
+    ("accepted_csv", "benchmark_panel", "message"), ACCEPTANCE_FAILURE_CASES
+)
+def test_benchmark_acceptance_contract_rejects_mismatches(
+    accepted_csv, benchmark_panel, message
+):
+    with pytest.raises(ValueError, match=message):
+        PILOT.validate_benchmark_acceptance(accepted_csv, benchmark_panel, {})
+
+
+def test_shipped_benchmark_acceptance_csv_matches_parquet():
+    benchmark_panel_path = (
+        PILOT.BENCHMARK / "shelter_capacity_pairs__Y2011-2025@B2024.parquet"
+    )
+    accepted_csv_path = PILOT.BENCHMARK / "inputs/accepted-pairs.csv"
+    if not benchmark_panel_path.is_file() or not accepted_csv_path.is_file():
+        pytest.skip("Shipped benchmark artifacts are not available in this environment.")
+
+    exclusions = PILOT.read_study_exclusions()
+    assert exclusions == {
+        "augmented": {"14860": "Bridgeport"},
+        "benchmark": {
+            "31700": "Manchester-Nashua",
+            "14860": "Bridgeport",
+        },
+    }
+    benchmark_panel = pd.read_parquet(benchmark_panel_path)
+    accepted_csv = pd.read_csv(accepted_csv_path, dtype={"msa_id": str})
+
+    PILOT.validate_benchmark_acceptance(
+        accepted_csv, benchmark_panel, exclusions["benchmark"]
+    )
+
+
+@pytest.mark.parametrize("difference,should_pass", FLOAT_ENDPOINT_TOLERANCE_CASES)
+def test_benchmark_acceptance_float_tolerance(difference, should_pass):
+    accepted_csv = BENCHMARK_FIXTURE.copy()
+    accepted_csv["first_january_population"] = accepted_csv[
+        "first_january_population"
+    ].astype(float)
+    accepted_csv.loc[0, "first_january_population"] += difference
+
+    if should_pass:
+        PILOT.validate_benchmark_acceptance(accepted_csv, BENCHMARK_FIXTURE, {})
+    else:
+        with pytest.raises(ValueError, match="changed endpoint values"):
+            PILOT.validate_benchmark_acceptance(accepted_csv, BENCHMARK_FIXTURE, {})
+
+
+def test_main_rejects_mismatched_csv_before_creating_output(tmp_path, monkeypatch):
+    benchmark_path = tmp_path / "benchmark.parquet"
+    accepted_path = tmp_path / "accepted.csv"
+    output_path = tmp_path / "replay-output"
+    benchmark = BENCHMARK_FIXTURE.copy()
+    accepted = BENCHMARK_FIXTURE.copy()
+    accepted.loc[0, "first_shelter_beds"] += 1
+    benchmark.to_parquet(benchmark_path, index=False)
+    accepted.to_csv(accepted_path, index=False)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "run_augmented_msa_shelter_pilot.py",
+            "--input-dir",
+            str(tmp_path / "unused-inputs"),
+            "--output-dir",
+            str(output_path),
+            "--benchmark-panel",
+            str(benchmark_path),
+            "--benchmark-accepted",
+            str(accepted_path),
+        ],
+    )
+
+    with pytest.raises(ValueError, match="changed endpoint values"):
+        PILOT.main()
+
+    assert not output_path.exists()
+
+
+def test_study_exclusions_reader_separates_augmented_and_benchmark_scopes(tmp_path):
     exclusions_path = tmp_path / "study-exclusions.csv"
     pd.DataFrame(
         {
@@ -75,10 +220,35 @@ def test_study_exclusions_reader_loads_curated_anchors(tmp_path):
             "reason": ["Incomplete metro coverage"],
             "evidence": ["Synthetic evidence"],
             "decided_on": ["2026-12-05"],
+            "scope": ["benchmark"],
         }
     ).to_csv(exclusions_path, index=False)
 
-    assert PILOT.read_study_exclusions(exclusions_path) == {"31700": "Manchester-Nashua"}
+    assert PILOT.read_study_exclusions(exclusions_path) == {
+        "augmented": {},
+        "benchmark": {"31700": "Manchester-Nashua"},
+    }
+
+
+def test_all_scope_exclusion_applies_to_both_populations(tmp_path):
+    exclusions_path = tmp_path / "study-exclusions.csv"
+    pd.DataFrame(
+        {
+            "area_id": ["augmented-14860"],
+            "anchor_cbsa": ["14860"],
+            "area_name": ["Bridgeport"],
+            "decision": ["exclude"],
+            "reason": ["Synthetic evidence"],
+            "evidence": ["Synthetic evidence"],
+            "decided_on": ["2026-12-05"],
+            "scope": ["all"],
+        }
+    ).to_csv(exclusions_path, index=False)
+
+    assert PILOT.read_study_exclusions(exclusions_path) == {
+        "augmented": {"14860": "Bridgeport"},
+        "benchmark": {"14860": "Bridgeport"},
+    }
 
 
 def test_study_exclusions_reader_reports_missing_curation_file(tmp_path):

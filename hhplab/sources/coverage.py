@@ -13,31 +13,88 @@ from hhplab.schema.redistribution import (
 
 CENSUS_DATA_EVIDENCE = RedistributionEvidence(
     "https://www2.census.gov/foia/ds_policies/ds027.pdf",
-    "2026-10-20",
+    "2026-12-10",
     "Public Census-produced statistical data only; "
     "excludes third-party products and restricted microdata.",
 )
 BLS_DATA_EVIDENCE = RedistributionEvidence(
     "https://www.bls.gov/opub/copyright-information.htm",
-    "2026-10-20",
+    "2026-12-10",
     "Published BLS statistical data with BLS attribution; excludes images and trademarks.",
 )
 BLS_LAUS_EVIDENCE = RedistributionEvidence(
     "https://www.bls.gov/lau/lauavail.htm",
-    "2026-11-20",
+    "2026-12-10",
     "BLS Local Area Unemployment Statistics published estimates, including annual metro data.",
 )
 HUD_COUNT_EVIDENCE = RedistributionEvidence(
     "https://www.hud.gov/sites/documents/webpubstandards.pdf",
-    "2026-10-20",
+    "2026-12-10",
     "HUD-published PIT/HIC statistical workbooks on HUD User AHAR pages; "
     "section 1.D public-domain policy; excludes separately copyrighted material.",
 )
 HUD_COUNT_PRODUCT_EVIDENCE = RedistributionEvidence(
     "https://www.huduser.gov/portal/datasets/ahar/"
     "2024-ahar-part-1-pit-estimates-of-homelessness-in-the-us.html",
-    "2026-10-20",
+    "2026-12-10",
     "Official 2007-2024 PIT and HIC counts by CoC/state, linked as HUD report data.",
+)
+HUD_COC_BOUNDARY_EVIDENCE = RedistributionEvidence(
+    "https://www.hud.gov/sites/documents/webpubstandards.pdf",
+    "2026-12-10",
+    "HUD-authored CoC boundary geometry; HUD web material public-domain policy §1.D, "
+    "with the ArcGIS/Data.gov disclaimer retained; excludes third-party content.",
+)
+HUD_COC_BOUNDARY_PRODUCT_EVIDENCE = RedistributionEvidence(
+    "https://hud.maps.arcgis.com/sharing/rest/content/items/"
+    "c930d736b1764c259371fc7111e02740",
+    "2026-12-10",
+    "HUD CoC Grantee Areas ArcGIS item, FY 2024 coverage, modified 2025-08-19; "
+    "retain its accuracy/warranty disclaimer and exclude third-party content.",
+)
+CENSUS_TIGER_EVIDENCE = RedistributionEvidence(
+    "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+    "2026-12-10",
+    "Census TIGER/Line geography products; Census Data Dissemination Policy, "
+    "with Census attribution; excludes third-party content.",
+)
+ERS_COUNTY_LAUS_EVIDENCE = RedistributionEvidence(
+    "http://www.ers.usda.gov/data-products/county-level-data-sets/"
+    "county-level-data-sets-download-data",
+    "2026-12-10",
+    "ERS county-level unemployment dataset (2000-2023), sourced from BLS LAUS; "
+    "cite USDA ERS and BLS.",
+)
+ERS_LAUS_SOURCE_EVIDENCE = RedistributionEvidence(
+    "http://www.ers.usda.gov/data-products/county-level-data-sets/documentation",
+    "2026-12-10",
+    "ERS documentation identifies BLS LAUS as the county unemployment source; "
+    "does not cover other ERS products.",
+)
+FRED_BLS_LAUS_EVIDENCE = RedistributionEvidence(
+    "https://fred.stlouisfed.org/legal/terms/",
+    "2026-12-10",
+    "Only cited BLS LAUS series accessed via FRED (including LAUCN120810000000006A, "
+    "LAUCN121150000000006A, LAUCN120810000000004A, LAUCN121150000000004A, "
+    "FLMANA1LFN, and FLSARA5LFN); cite both BLS and FRED; no other FRED series.",
+)
+FRED_BLS_ORIGIN_EVIDENCE = RedistributionEvidence(
+    "https://www.bls.gov/opub/copyright-information.htm",
+    "2026-12-10",
+    "Originating BLS LAUS public statistical data terms for the exact series listed "
+    "in the FRED access evidence; excludes other FRED series.",
+)
+HHA_PIT_OVERRIDE_EVIDENCE = RedistributionEvidence(
+    "https://hhalliance.org/community-data/",
+    "2026-12-10",
+    "Okaloosa Walton HHA community-data page identifies the local PIT source; "
+    "redistribution terms were not identified, so status remains unknown.",
+)
+HHP_CURATION_LICENSE_EVIDENCE = RedistributionEvidence(
+    "https://github.com/mlmcconnell1/HHP-Lab",
+    "2026-12-10",
+    "Repository curation source has no selected distribution license; evidence records "
+    "the unresolved status only and grants no permission.",
 )
 
 
@@ -163,6 +220,87 @@ CORE_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
             "listed jurisdictions, by researcher decision. This is not an exhaustive legal "
             "review. Explicit policy uncertainties remain unknown and fail closed."
         ),
+    ),
+}
+
+# Study-specific identities are separate from the core ingest product IDs. In
+# particular, permissions for a named FRED LAUS supplement do not authorize
+# any other FRED series, and unresolved HHP/local inputs remain unknown.
+STUDY_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
+    "census/tiger": SourceCoverageSpec(
+        source_id="census/tiger", provider="census", product="tiger",
+        native_geo="geography", first_year=2010, last_year=None,
+        notes="Census TIGER/Line geography products.",
+        redistribution=PUBLIC_DATA_TERMS, redistribution_evidence=(CENSUS_TIGER_EVIDENCE,),
+    ),
+    "hud/coc_boundaries": SourceCoverageSpec(
+        source_id="hud/coc_boundaries", provider="hud", product="coc_boundaries",
+        native_geo="coc", first_year=2024, last_year=2025,
+        notes="HUD-authored annual CoC boundary geometry; preserve vintage and disclaimer.",
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(
+            HUD_COC_BOUNDARY_EVIDENCE, HUD_COC_BOUNDARY_PRODUCT_EVIDENCE,
+        ),
+    ),
+    "census/tiger_county": SourceCoverageSpec(
+        source_id="census/tiger_county", provider="census", product="tiger_county",
+        native_geo="county", first_year=2010, last_year=None,
+        notes="Census TIGER/Line county geography products.",
+        redistribution=PUBLIC_DATA_TERMS, redistribution_evidence=(CENSUS_TIGER_EVIDENCE,),
+    ),
+    "census/blocks_2020": SourceCoverageSpec(
+        source_id="census/blocks_2020", provider="census", product="blocks_2020",
+        native_geo="block", first_year=2020, last_year=2020,
+        notes="2020 Census block geography and population used for boundary assignment.",
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(CENSUS_DATA_EVIDENCE, CENSUS_TIGER_EVIDENCE),
+    ),
+    "census/msa_2023": SourceCoverageSpec(
+        source_id="census/msa_2023", provider="census", product="msa_2023",
+        native_geo="msa", first_year=2023, last_year=2023,
+        notes="2023 Census metropolitan statistical area definitions and membership.",
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(CENSUS_DATA_EVIDENCE, CENSUS_TIGER_EVIDENCE),
+    ),
+    "census/pep_subcounty": SourceCoverageSpec(
+        source_id="census/pep_subcounty", provider="census", product="pep_subcounty",
+        native_geo="county_subdivision", first_year=2010, last_year=None,
+        notes="Census county-subdivision population estimates.",
+        redistribution=PUBLIC_DATA_TERMS, redistribution_evidence=(CENSUS_DATA_EVIDENCE,),
+    ),
+    "usda/ers_county_laus": SourceCoverageSpec(
+        source_id="usda/ers_county_laus", provider="usda", product="ers_county_laus",
+        native_geo="county", first_year=2000, last_year=2023,
+        notes="ERS county unemployment republication of BLS LAUS; cite both agencies.",
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(ERS_COUNTY_LAUS_EVIDENCE, ERS_LAUS_SOURCE_EVIDENCE,
+                                  BLS_DATA_EVIDENCE),
+    ),
+    "fred/bls_laus_supplement": SourceCoverageSpec(
+        source_id="fred/bls_laus_supplement", provider="fred", product="bls_laus_supplement",
+        native_geo="county", first_year=2023, last_year=2025,
+        notes="Only the named BLS LAUS series accessed via FRED; cite BLS and FRED.",
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(FRED_BLS_LAUS_EVIDENCE, FRED_BLS_ORIGIN_EVIDENCE,
+                                 BLS_LAUS_EVIDENCE),
+    ),
+    "hhplab/augmented_msa_count_curation": SourceCoverageSpec(
+        source_id="hhplab/augmented_msa_count_curation", provider="hhplab",
+        product="augmented_msa_count_curation", native_geo="coc", first_year=2007,
+        last_year=None, notes="HHP-Lab count comparability curation; license decision pending.",
+        redistribution=UNKNOWN_TERMS, redistribution_evidence=(HHP_CURATION_LICENSE_EVIDENCE,),
+    ),
+    "hhplab/augmented_msa_roster": SourceCoverageSpec(
+        source_id="hhplab/augmented_msa_roster", provider="hhplab",
+        product="augmented_msa_roster", native_geo="augmented_msa", first_year=2010,
+        last_year=2025, notes="HHP-Lab augmented-MSA roster; license decision pending.",
+        redistribution=UNKNOWN_TERMS, redistribution_evidence=(HHP_CURATION_LICENSE_EVIDENCE,),
+    ),
+    "local/hha_pit_override": SourceCoverageSpec(
+        source_id="local/hha_pit_override", provider="local", product="hha_pit_override",
+        native_geo="coc", first_year=2025, last_year=2025,
+        notes="HHA Okaloosa Walton PIT override; redistribution terms unconfirmed.",
+        redistribution=UNKNOWN_TERMS, redistribution_evidence=(HHA_PIT_OVERRIDE_EVIDENCE,),
     ),
 }
 

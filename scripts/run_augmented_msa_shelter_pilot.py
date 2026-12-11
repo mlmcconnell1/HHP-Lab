@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import shlex
 import shutil
+import subprocess
+import sys
 from hashlib import sha256
 from pathlib import Path
 
@@ -45,6 +48,35 @@ STUDY_EXCLUSION_COLUMNS = (
     "reason",
     "evidence",
     "decided_on",
+    "scope",
+)
+BENCHMARK_PAIR_KEY_COLUMNS = ("msa_id", "first_year", "last_year")
+BENCHMARK_FLOAT_ABS_TOLERANCE = 1e-9
+BENCHMARK_ENDPOINT_COLUMNS = (
+    "first_pit_unsheltered",
+    "last_pit_unsheltered",
+    "first_shelter_beds",
+    "last_shelter_beds",
+    "first_january_population",
+    "last_january_population",
+    "first_unemployment_rate",
+    "last_unemployment_rate",
+)
+BENCHMARK_FLOAT_ENDPOINT_COLUMNS = frozenset(
+    {
+        "first_january_population",
+        "last_january_population",
+        "first_unemployment_rate",
+        "last_unemployment_rate",
+    }
+)
+REPLAY_ENVIRONMENT_PACKAGES = (
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "PyYAML",
+    "scipy",
+    "statsmodels",
 )
 
 
@@ -70,7 +102,7 @@ def _flags(*values: object) -> str:
     )
 
 
-def read_study_exclusions(path: Path = STUDY_EXCLUSIONS_PATH) -> dict[str, str]:
+def read_study_exclusions(path: Path = STUDY_EXCLUSIONS_PATH) -> dict[str, dict[str, str]]:
     if not path.is_file():
         raise FileNotFoundError(
             f"Study exclusion curation file is missing: {path}. "
@@ -82,7 +114,15 @@ def read_study_exclusions(path: Path = STUDY_EXCLUSIONS_PATH) -> dict[str, str]:
         raise ValueError(f"Study exclusion file {path} is missing columns: {sorted(missing)}")
     if exclusions["anchor_cbsa"].duplicated().any():
         raise ValueError(f"Study exclusion file {path} has duplicate anchor_cbsa values.")
-    return dict(zip(exclusions.anchor_cbsa, exclusions.area_name, strict=True))
+    invalid_scope = ~exclusions["scope"].isin({"all", "benchmark"})
+    if invalid_scope.any():
+        values = sorted(exclusions.loc[invalid_scope, "scope"].astype(str).unique())
+        raise ValueError(f"Study exclusion file {path} has invalid scope values: {values}")
+    augmented = exclusions.loc[exclusions.scope.eq("all")]
+    return {
+        "augmented": dict(zip(augmented.anchor_cbsa, augmented.area_name, strict=True)),
+        "benchmark": dict(zip(exclusions.anchor_cbsa, exclusions.area_name, strict=True)),
+    }
 
 
 def benchmark_common_areas(
@@ -91,6 +131,137 @@ def benchmark_common_areas(
     """Keep rows whose area anchor occurs in the eligible benchmark package."""
     benchmark_areas = set(benchmark.loc[benchmark.eligible, "msa_id"].astype(str))
     return frame.loc[frame["anchor_cbsa"].astype(str).isin(benchmark_areas)].copy()
+
+
+def _benchmark_pair_keys(frame: pd.DataFrame) -> pd.Series:
+    return pd.Series(
+        [
+            f"{msa_id}:{int(first_year)}:{int(last_year)}"
+            for msa_id, first_year, last_year in zip(
+                frame.msa_id.astype(str), frame.first_year, frame.last_year, strict=True
+            )
+        ],
+        index=frame.index,
+        dtype="string",
+    )
+
+
+def validate_benchmark_acceptance(
+    accepted_csv: pd.DataFrame,
+    benchmark_panel: pd.DataFrame,
+    exclusions: dict[str, str],
+) -> None:
+    """Require the frozen acceptance CSV to match the eligible Parquet rows."""
+    required_columns = {*BENCHMARK_PAIR_KEY_COLUMNS, *BENCHMARK_ENDPOINT_COLUMNS}
+    missing_csv = sorted(required_columns - set(accepted_csv.columns))
+    missing_panel = sorted(required_columns - set(benchmark_panel.columns))
+    if missing_csv or missing_panel:
+        raise ValueError(
+            "Benchmark acceptance contract cannot be checked: "
+            f"CSV missing columns {missing_csv}; Parquet missing columns {missing_panel}. "
+            "Restore the release CSV and Parquet from the same frozen benchmark build."
+        )
+
+    csv = accepted_csv.copy()
+    panel = benchmark_panel.copy()
+    csv["msa_id"] = csv.msa_id.astype(str)
+    panel["msa_id"] = panel.msa_id.astype(str)
+    csv["pair_key"] = _benchmark_pair_keys(csv)
+    panel["pair_key"] = _benchmark_pair_keys(panel)
+
+    duplicate_csv = sorted(csv.loc[csv.pair_key.duplicated(keep=False), "pair_key"].unique())
+    duplicate_panel = sorted(
+        panel.loc[panel.pair_key.duplicated(keep=False), "pair_key"].unique()
+    )
+    if duplicate_csv or duplicate_panel:
+        raise ValueError(
+            "Benchmark acceptance contract has duplicate pair keys: "
+            f"CSV={duplicate_csv[:20]}, Parquet={duplicate_panel[:20]}. "
+            "Deduplicate each artifact by (msa_id, first_year, last_year) and regenerate "
+            "the accepted CSV from the pinned Parquet."
+        )
+
+    expected = panel.loc[~panel.msa_id.isin(exclusions)].copy()
+    expected_keys = set(expected.pair_key)
+    accepted_keys = set(csv.pair_key)
+    missing_keys = sorted(expected_keys - accepted_keys)
+    extra_keys = sorted(accepted_keys - expected_keys)
+    if missing_keys or extra_keys:
+        raise ValueError(
+            "Benchmark acceptance contract has mismatched accepted pair keys: "
+            f"missing from CSV={missing_keys[:20]}, "
+            f"absent from eligible Parquet={extra_keys[:20]}. "
+            "Regenerate inputs/accepted-pairs.csv from the supplied benchmark Parquet and "
+            "study exclusions, then rerun the replay."
+        )
+
+    expected = expected.set_index("pair_key").sort_index()
+    csv = csv.set_index("pair_key").sort_index()
+    changed: list[str] = []
+    for column in BENCHMARK_ENDPOINT_COLUMNS:
+        left = expected[column]
+        right = csv[column]
+        if column in BENCHMARK_FLOAT_ENDPOINT_COLUMNS:
+            equal = np.isclose(
+                left.to_numpy(dtype=float),
+                right.to_numpy(dtype=float),
+                rtol=0,
+                atol=BENCHMARK_FLOAT_ABS_TOLERANCE,
+                equal_nan=True,
+            )
+        else:
+            equal = left.eq(right) | (left.isna() & right.isna())
+        changed.extend(f"{key} ({column})" for key in expected.index[~equal])
+    if changed:
+        raise ValueError(
+            "Benchmark acceptance contract has changed endpoint values: "
+            f"{changed[:20]}. Restore the CSV values from the pinned benchmark Parquet "
+            "and rerun the replay."
+        )
+
+
+def replay_environment() -> dict[str, object]:
+    """Return runtime versions and the checked-out HHP-Lab revision for provenance."""
+    repository_root = Path(__file__).resolve().parents[1]
+    revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repository_root,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    status = subprocess.run(
+        [
+            "git",
+            "status",
+            "--porcelain",
+            "--untracked-files=no",
+            "--",
+            "hhplab/",
+            "scripts/",
+            "recipes/",
+        ],
+        cwd=repository_root,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    modified_paths = [line[3:].strip() for line in status.stdout.splitlines() if line.strip()]
+    uv_lock = repository_root / "uv.lock"
+    package_versions = {}
+    for package in REPLAY_ENVIRONMENT_PACKAGES:
+        try:
+            package_versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            package_versions[package] = "not-installed"
+    return {
+        "hhplab_git_revision": revision.stdout.strip() if revision.returncode == 0 else "unknown",
+        "python_version": sys.version.split()[0],
+        "package_versions": package_versions,
+        "working_tree_dirty": bool(modified_paths),
+        "modified_paths": modified_paths,
+        "uv_lock_sha256": _hash(uv_lock) if uv_lock.is_file() else "missing",
+    }
 
 
 def relative_bed_change_share(
@@ -171,7 +342,7 @@ def fit_skip_reason(
 def build_augmented_pairs(
     panel_path: Path, ledger_path: Path, exclusions: dict[str, str] | None = None
 ) -> pd.DataFrame:
-    exclusions = read_study_exclusions() if exclusions is None else exclusions
+    exclusions = read_study_exclusions()["augmented"] if exclusions is None else exclusions
     panel = pd.read_parquet(panel_path)
     ledger = pd.read_parquet(ledger_path)
     needed = {
@@ -323,6 +494,7 @@ def _runner(
     geometry: dict,
     lagged: bool = False,
     adjust_current_beds: bool = False,
+    public: bool = False,
 ) -> dict:
     reason = fit_skip_reason(
         frame, lagged=lagged, adjust_current_beds=adjust_current_beds
@@ -342,6 +514,33 @@ def _runner(
         panel["lag_d_beds"] if "lag_d_beds" in panel else pd.Series(np.nan, index=panel.index)
     )
     panel["lag_d_beds_per_100"] = lagged_beds / 100
+    sample_columns = [
+        column
+        for column in ("first_year", "last_year", "analysis_flags", "max_flag_level")
+        if column in panel
+    ]
+    model_columns = [
+        "d_unsheltered", "d_beds_per_100", "lag_d_beds_per_100", *CONTROLS
+    ]
+    panel = panel[["geo_id", "year", *sample_columns, *model_columns]].copy()
+    panel.attrs["results_source_lineage_by_column"] = {
+        "geo_id": (),
+        "year": (),
+        **{column: () for column in sample_columns},
+        "d_unsheltered": (
+            "hud/pit", "local/hha_pit_override", "hhplab/augmented_msa_count_curation",
+        ),
+        "d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
+        "lag_d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
+        "d_population": (
+            "census/pep", "census/tiger_county", "census/blocks_2020",
+            "census/msa_2023", "hud/coc_boundaries", "hhplab/augmented_msa_roster",
+        ),
+        "d_unemployment": (
+            "usda/ers_county_laus", "bls/laus", "fred/bls_laus_supplement",
+            "census/pep", "hhplab/augmented_msa_roster",
+        ),
+    }
     exp = "lag_d_beds_per_100" if lagged else "d_beds_per_100"
     predictors = [exp, "d_beds_per_100"] if adjust_current_beds else [exp]
     start = 2012 if lagged else 2011
@@ -436,7 +635,7 @@ def _runner(
         outputs_root=out,
         project_root=out,
         panel_frames={"cbsa": panel},
-        private=True,
+        private=not public,
     )
     if result["statuses"]["execution_status"] != "complete":
         raise RuntimeError(f"Results V2 run {label} failed: {result}")
@@ -469,18 +668,27 @@ def main() -> None:
     parser.add_argument(
         "--benchmark-accepted", type=Path, default=BENCHMARK / "inputs/accepted-pairs.csv"
     )
+    parser.add_argument(
+        "--public",
+        action="store_true",
+        help="Write a strict public candidate bundle; unresolved source terms are withheld.",
+    )
     args = parser.parse_args()
     out = args.output_dir.resolve()
-    if out.exists() and any(out.iterdir()):
-        raise FileExistsError(f"Output directory must be empty: {out}")
-    out.mkdir(parents=True, exist_ok=True)
     panel_path, ledger_path = args.input_dir / PANEL_NAME, args.input_dir / LEDGER_NAME
     exclusions = read_study_exclusions()
-    augmented = build_augmented_pairs(panel_path, ledger_path, exclusions)
     benchmark_path = args.benchmark_panel
     benchmark = pd.read_parquet(benchmark_path)
     benchmark["msa_id"] = benchmark["msa_id"].astype(str)
-    benchmark["exclusion_reason"] = benchmark.msa_id.map(exclusions).fillna("")
+    if not args.benchmark_accepted.is_file():
+        raise FileNotFoundError(
+            f"Benchmark acceptance CSV is missing: {args.benchmark_accepted}. "
+            "Restore inputs/accepted-pairs.csv from the pinned benchmark build."
+        )
+    accepted_csv = pd.read_csv(args.benchmark_accepted, dtype={"msa_id": str})
+    validate_benchmark_acceptance(accepted_csv, benchmark, exclusions["benchmark"])
+    environment = replay_environment()
+    benchmark["exclusion_reason"] = benchmark.msa_id.map(exclusions["benchmark"]).fillna("")
     benchmark["eligible"] = benchmark.exclusion_reason.eq("")
     benchmark["analysis_flags"] = benchmark.apply(
         lambda r: _flags(
@@ -492,6 +700,10 @@ def main() -> None:
     )
     # Benchmark annotations are narrative notes, not normalized augmented-MSA flags.
     benchmark["max_flag_level"] = "none"
+    if out.exists() and any(out.iterdir()):
+        raise FileExistsError(f"Output directory must be empty: {out}")
+    out.mkdir(parents=True, exist_ok=True)
+    augmented = build_augmented_pairs(panel_path, ledger_path, exclusions["augmented"])
     augmented["pair_key"] = [
         f"{geo}:{start}:{end}"
         for geo, start, end in zip(
@@ -828,7 +1040,10 @@ def main() -> None:
         ),
     ):
         outputs.append(
-            _runner(data, label=label, out=out, geo=geo, geometry=geometry, lagged=lagged)
+            _runner(
+                data, label=label, out=out, geo=geo, geometry=geometry,
+                lagged=lagged, public=args.public,
+            )
         )
     outputs.append(
         _runner(
@@ -839,6 +1054,7 @@ def main() -> None:
             geometry=geometry_aug,
             lagged=True,
             adjust_current_beds=True,
+            public=args.public,
         )
     )
     for label, sample in alternative_bed_samples.items():
@@ -850,6 +1066,7 @@ def main() -> None:
                 out=out,
                 geo="area_id",
                 geometry=geometry_aug,
+                public=args.public,
             )
         )
         robust_triplets = sample["triplets"]
@@ -861,6 +1078,7 @@ def main() -> None:
                 geo="area_id",
                 geometry=geometry_aug,
                 lagged=True,
+                public=args.public,
             )
         )
     benchmark["disposition"] = np.where(
@@ -1046,11 +1264,17 @@ def main() -> None:
         f"  --input-dir {shlex.quote(str(source))} \\",
         f"  --benchmark-panel {shlex.quote(str(source / 'benchmark_pairs.parquet'))} \\",
         f"  --benchmark-accepted {shlex.quote(str(source / 'benchmark_accepted_pairs.csv'))} \\",
-        f"  --output-dir {shlex.quote(str(out) + '-replay')}",
+        f"  --output-dir {shlex.quote(str(out) + '-replay')}"
+        f"{' --public' if args.public else ''}",
         "```",
         "",
         "The [run manifest](run_manifest.json) records the SHA-256 fingerprints and the "
-        "verification outcome for each fit.",
+        "verification outcome for each fit. This replay used HHP-Lab revision "
+        f"`{environment['hhplab_git_revision']}`, Python `{environment['python_version']}`, "
+        f"package versions `{json.dumps(environment['package_versions'], sort_keys=True)}`, "
+        f"working-tree dirty=`{environment['working_tree_dirty']}` with modified paths "
+        f"`{json.dumps(environment['modified_paths'])}`, and uv.lock SHA-256 "
+        f"`{environment['uv_lock_sha256']}`.",
     ]
     (out / "README.md").write_text("\n".join(readme) + "\n")
     (out / "run_manifest.json").write_text(
@@ -1059,6 +1283,9 @@ def main() -> None:
                 "panel_sha256": _hash(panel_path),
                 "pair_ledger_sha256": _hash(ledger_path),
                 "benchmark_panel_sha256": _hash(benchmark_path),
+                "benchmark_accepted_csv_sha256": _hash(args.benchmark_accepted),
+                "public_candidate": args.public,
+                "environment": environment,
                 "common_pair_count": len(common),
                 "common_triplet_count": len(common_triplets),
                 "explicit_exclusions": exclusions,

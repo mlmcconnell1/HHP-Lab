@@ -7,6 +7,7 @@ import pytest
 
 from hhplab.sources.augmented_msa_flags import (
     CAUTION_FLAGS,
+    FLAG_DESCRIPTIONS,
     FLAG_LEVEL_ORDER,
     FLAG_LEVELS,
     INFO_FLAGS,
@@ -61,6 +62,19 @@ def test_flag_level_sets_are_disjoint() -> None:
     assert not INFO_FLAGS & MATERIAL_FLAGS
     assert not CAUTION_FLAGS & MATERIAL_FLAGS
     assert set(FLAG_LEVELS) == INFO_FLAGS | CAUTION_FLAGS | MATERIAL_FLAGS
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        "hic_new_reporting_project_below_threshold",
+        "documented_reporting_footprint_exception",
+    ],
+)
+def test_release_review_flags_are_cautions_with_descriptions(flag: str) -> None:
+    assert flag in CAUTION_FLAGS
+    assert flag_level(flag) == "caution"
+    assert FLAG_DESCRIPTIONS[flag].strip()
 
 
 @pytest.mark.parametrize(

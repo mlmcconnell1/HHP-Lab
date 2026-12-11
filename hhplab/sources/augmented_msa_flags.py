@@ -47,6 +47,8 @@ CAUTION_FLAGS = frozenset(
         "bed_count_sensitivity",
         "matched_category_sensitivity",
         "hic_column_move_below_threshold",
+        "hic_new_reporting_project_below_threshold",
+        "documented_reporting_footprint_exception",
         "pandemic_noncongregate_shelter_through_march_2022",
         "pandemic_noncongregate_shelter_wind_down",
         "pandemic_2021_unsheltered_reporting_exception_outside_pair",
@@ -218,6 +220,17 @@ FLAG_LEVELS: dict[str, str] = {
     **{flag: "info" for flag in INFO_FLAGS},
     **{flag: "caution" for flag in CAUTION_FLAGS},
     **{flag: "material" for flag in MATERIAL_FLAGS},
+}
+
+FLAG_DESCRIPTIONS = {
+    "hic_new_reporting_project_below_threshold": (
+        "A newly listed HIC shelter project is below the study's 10% area-bed threshold "
+        "and is not a verified year-round category move."
+    ),
+    "documented_reporting_footprint_exception": (
+        "Dated sources establish a stable reporting footprint that differs from the mapped "
+        "B2024 service-area coverage; controls are aligned to the documented footprint."
+    ),
 }
 
 # These encoded flags vary by CoC and year; their shared prefix determines severity.

@@ -756,6 +756,7 @@ def summarize_augmented_msa_coverage(
     roster: pd.DataFrame,
     memberships: pd.DataFrame,
     candidates: pd.DataFrame,
+    documented_reporting_population: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Summarize included anchor residents and candidate/ambiguity counts."""
     _require_columns(roster, {"area_id", "anchor_cbsa", "anchor_population_2020"}, "roster")
@@ -792,6 +793,30 @@ def summarize_augmented_msa_coverage(
     result["included_anchor_resident_share"] = (
         result["included_population_inside_anchor"] / result["anchor_population_2020"]
     ).clip(upper=1.0)
+    result["mapped_anchor_population"] = result["included_population_inside_anchor"]
+    result["mapped_anchor_population_share"] = result["included_anchor_resident_share"]
+    result["documented_reporting_population"] = np.nan
+    result["documented_reporting_population_share"] = np.nan
+    result["reporting_scope_basis"] = "mapped_geometry"
+    if documented_reporting_population is not None:
+        required = {"area_id", "documented_reporting_population"}
+        _require_columns(
+            documented_reporting_population, required, "documented reporting population"
+        )
+        if documented_reporting_population["area_id"].duplicated().any():
+            raise ValueError("Documented reporting population must have one row per area_id.")
+        result = result.merge(documented_reporting_population, on="area_id", how="left",
+                              suffixes=("", "_input"), validate="one_to_one")
+        input_population = result.pop("documented_reporting_population_input")
+        has_documented = input_population.notna()
+        result.loc[has_documented, "documented_reporting_population"] = (
+            input_population.loc[has_documented]
+        )
+        result.loc[has_documented, "documented_reporting_population_share"] = (
+            input_population.loc[has_documented]
+            / result.loc[has_documented, "anchor_population_2020"]
+        ).clip(upper=1.0)
+        result.loc[has_documented, "reporting_scope_basis"] = "documented_municipal_footprint"
     result["outside_anchor_resident_share"] = 1 - result["included_anchor_resident_share"]
     result["outside_study_area_share"] = np.where(
         result["included_study_population"].gt(0),
@@ -813,6 +838,8 @@ def materialize_augmented_msa_artifacts(
     output_dir: Path | str,
     *,
     data_dir: Path | str = "data",
+    documented_footprints_path: Path | str | None = None,
+    documented_pep_path: Path | str | None = None,
 ) -> dict[str, object]:
     """Materialize the pinned 80% roster, county crosswalk and audit outputs.
 
@@ -821,6 +848,7 @@ def materialize_augmented_msa_artifacts(
     callers should choose a unique versioned path under ``~/HHP-Output``.
     """
     from hhplab.geographies.coc.coc_io import read_geoparquet
+    from hhplab.sources.augmented_msa_controls import load_documented_reporting_footprints
     from hhplab.storage.provenance import ProvenanceBlock, write_parquet_with_provenance
 
     data_root = Path(data_dir)
@@ -843,6 +871,37 @@ def materialize_augmented_msa_artifacts(
         "coc_county_population_tract_2020": data_root
         / "curated/xwalks/xwalk_tract_mediated_county__N2020@B2025xC2020xT2020.parquet",
     }
+    if (documented_footprints_path is None) != (documented_pep_path is None):
+        raise ValueError(
+            "Documented coverage requires both documented_footprints_path and documented_pep_path."
+        )
+    documented_population = None
+    if documented_footprints_path is not None and documented_pep_path is not None:
+        source_paths["documented_reporting_footprints"] = Path(documented_footprints_path)
+        source_paths["documented_pep_sub_est2025"] = Path(documented_pep_path)
+        footprints = load_documented_reporting_footprints(
+            source_paths["documented_reporting_footprints"]
+        )
+        pep = pd.read_csv(source_paths["documented_pep_sub_est2025"], dtype="string")
+        required_pep_columns = {"SUMLEV", "STATE", "COUNTY", "COUSUB", "ESTIMATESBASE2020"}
+        missing_pep_columns = sorted(required_pep_columns - set(pep.columns))
+        if missing_pep_columns:
+            raise ValueError(f"Documented Census PEP input missing columns {missing_pep_columns}.")
+        pep = pep.loc[
+            pep["SUMLEV"].eq("061") & pep["STATE"].eq("33") & pep["COUNTY"].eq("011")
+        ].copy()
+        pep["municipality_geoid"] = pep["STATE"] + pep["COUNTY"] + pep["COUSUB"].str.zfill(5)
+        pep = pep.loc[pep["municipality_geoid"].isin(footprints["municipality_geoid"])].copy()
+        pep["population"] = pd.to_numeric(pep["ESTIMATESBASE2020"], errors="coerce")
+        if pep["municipality_geoid"].duplicated().any() or len(pep) != len(footprints):
+            raise ValueError(
+                "Documented coverage PEP input must contain exactly one 2020 estimates-base "
+                "county-subdivision row for every footprint municipality."
+            )
+        documented_population = pd.DataFrame({
+            "area_id": [str(footprints["area_id"].iloc[0])],
+            "documented_reporting_population": [float(pep["population"].sum())],
+        })
     missing_paths = [str(path) for path in source_paths.values() if not path.is_file()]
     if missing_paths:
         raise FileNotFoundError(
@@ -1042,7 +1101,9 @@ def materialize_augmented_msa_artifacts(
         memberships=memberships,
         geometry_hash_equivalence=geometry_hashes,
     )
-    coverage = summarize_augmented_msa_coverage(roster, memberships, candidates)
+    coverage = summarize_augmented_msa_coverage(
+        roster, memberships, candidates, documented_population
+    )
     control_readiness = county_crosswalk.groupby("area_id", as_index=False).agg(
         county_row_count=("county_fips", "nunique"),
         resident_population_in_area=("resident_population_in_area", "sum"),

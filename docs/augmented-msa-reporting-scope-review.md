@@ -241,7 +241,7 @@ The 2024–25 boundaries are the same by feature hash, so the review checked rep
 | PIT held | New Orleans (Superdome-area encampment clearance before the 2025 count), Pittsburgh (Allegheny County's January 2025 method change; HIC accepted with Auberle's 7.1%/7.9% move), St. Louis (MO-501's improved outreach), New York (missing HOPE shadow count; DYCD youth drop-in sites), Los Angeles, Miami and nine other areas where HUD marks a member's unsheltered count as carried forward |
 | Held, other | Philadelphia (Burlington County did no 2024 unsheltered count) |
 
-Chicago's IL-510 year-round beds fall from 20,190 to 8,873 as the New Arrival shelters close. Both years' HIC reports show no seasonal or overflow beds, and the PIT counted new arrivals the same way in both years, so this is a real capacity change.
+Chicago's IL-510 year-round beds fall from 20,190 to 8,873. The 2024 HIC reports no seasonal or overflow beds; the 2025 HIC reports 25 seasonal and zero overflow/voucher beds (8,898 all columns). The decline remains large in all columns, but the truncated project names prevent a complete project-level split between closures and reporting changes.
 
 ## Wave 3 follow-up
 
@@ -275,7 +275,7 @@ A missing documented transfer is not evidence that the counted area stayed the s
 
 ### Legacy exclusions
 
-Manchester–Nashua stays excluded: NH-501 and NH-502 cover 74.1% of the metro's population, and 20 Hillsborough County towns with 109,570 residents remain in NH-500 Balance of State. Bridgeport stays excluded: CT-503's boundary moves from Fairfield County towns to the planning-region footprint (Shelton leaves; Bridgewater and New Milford enter), and the published counts cannot be reallocated. The Seattle, Racine and Yuba City holds now give specific reasons, such as King County's 2017 change to canvassing 396 of 398 tracts. A pair needs both study variables, so a documented unsheltered-count break holds it even when its bed comparison is clean.
+Manchester–Nashua (`31700`) is now accepted as an evidence-backed documented-footprint exception: the 2004 HUD application and 2023 charter list the same 11 municipalities, while the B2024 overlay maps 100% of Hillsborough County. The documented reporting footprint is 74.1%, and controls use those same 11 municipalities; the study-level exclusion now applies only to the frozen benchmark comparison. Two pairs touching NH-502's 2014 carried-forward unsheltered count remain held, and the 2021 mask remains in force. Bridgeport stays excluded: CT-503's boundary moves from Fairfield County towns to the planning-region footprint (Shelton leaves; Bridgewater and New Milford enter), and the published counts cannot be reallocated. The Seattle, Racine and Yuba City holds now give specific reasons, such as King County's 2017 change to canvassing 396 of 398 tracts. A pair needs both study variables, so a documented unsheltered-count break holds it even when its bed comparison is clean.
 
 ### 2018 bed counts, Kingston and Ithaca
 
@@ -391,3 +391,14 @@ The eligibility ledgers contain 791 controlled same-year pairs and 600 one-year 
 ## Documented changes from the initial review
 
 The 19 pairs held on documented evidence cover Buffalo (2015–16), Charlotte (2022–23 and 2023–24), Chicago (2022–23), Cincinnati (2013–14), Columbus (2015–16 and 2016–17), Indianapolis (2022–23), Jacksonville (2016–17), Minneapolis–St. Paul (2022–23), Nashville (2014–15), New York–Newark (2023–24), Oklahoma City (2013–14 and 2017–18), Orlando (2013–14), Phoenix (2014–15, 2016–17, and 2017–18), and Washington (2023–24). Each decision includes the dated source and the reason in the pair ledger.
+
+
+## Release review update — 2026-12-10
+
+### Manchester–Nashua reporting footprint
+
+The 2004 Greater Nashua HUD application (p.1) and 2023 Governance Charter (p.1) list Nashua and the same nine surrounding towns; NH-501 serves Manchester. The B2024 overlay maps all of Hillsborough County to NH-501/NH-502, but the documented reporting footprint is 11 municipalities (313,367 of 422,937 residents, 74.1%). Treat 100% as mapped coverage and 74.1% as documented reporting footprint. The evidence-backed exception accepts the 11 unmasked adjacent-year pairs with observed unsheltered PIT and aligned town controls, holds 2013–14 and 2014–15 for NH-502’s 2014 carried-forward unsheltered count, and leaves 2020–21 and 2021–22 unavailable by the study mask. The exclusion now applies only to the frozen benchmark comparison.
+
+### New York–Newark merger successor, 2011–12
+
+HUD’s 2011 PopSub and HIC reports list Nassau (NY-605) and Suffolk (NY-603) separately; the 2012 merged NY-603 reports cover both. HUD’s 2024-vintage PIT workbook already preaggregates the 2011 successor value, so use it once. Sum the separate 2011 NY-605 HIC predecessor row into NY-603. The 2011 map residual is measured and reconciled to the predecessor polygon, so the pair’s positive scope evidence supports acceptance. Retain whole-CoC values without prorating and retain the single-pair omission sensitivity. In 2012 NY-600’s HUD HIC newly lists HPD Emergency Shelter (1,971 year-round beds), absent in 2011; this is 3.1% of area year-round beds, below the 10% threshold.

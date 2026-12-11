@@ -358,6 +358,67 @@ def test_run_packages_bundle_and_terminal_ledger_event(tmp_path):
     assert events[-1]["run_id"] == result["run_id"]
 
 
+def test_strict_public_bundle_resolves_per_column_sources(tmp_path):
+    import json
+
+    from hhplab.results.verify import verify_bundle
+
+    panel = PANEL.copy()
+    panel.attrs["results_source_lineage_by_column"] = {
+        "geo_id": (),
+        "year": (),
+        "x": ("hud/pit",),
+        "y": ("hud/hic",),
+    }
+    result = run_results(
+        _recipe(),
+        original_recipe_bytes=b"strict public per-column lineage",
+        outputs_root=tmp_path,
+        panel_frames={"panel": panel},
+        private=False,
+        allow_unknown_aggregates=False,
+    )
+
+    assert result["statuses"]["distribution_status"] == "full"
+    bundle_path = Path(result["bundle_path"])
+    permissions = json.loads((bundle_path / "permissions.json").read_text())
+    measure_records = json.loads((bundle_path / "measures.json").read_text())[
+        "panels"
+    ]["measures"]
+    measure_lineage = {
+        item["column"]: item["source_lineage"] for item in measure_records
+    }
+    assert {"hud/pit", "hud/hic"} <= set(permissions["sources"])
+    assert measure_lineage["x"] == ["hud/pit"]
+    assert measure_lineage["y"] == ["hud/hic"]
+    assert "hhplab/shelter_pilot_panel" not in permissions["sources"]
+    assert verify_bundle(bundle_path).integrity == "pass"
+
+
+@pytest.mark.parametrize("failure", ["unmapped", "empty-model-source"])
+def test_per_column_lineage_rejects_missing_model_sources(failure):
+    from hhplab.results.runner import _validated_panel_source_lineage
+
+    panel = PANEL.copy()
+    panel.attrs["results_source_lineage_by_column"] = {
+        "geo_id": (),
+        "year": (),
+        "x": (),
+        "y": ("hud/hic",),
+    }
+    if failure == "unmapped":
+        del panel.attrs["results_source_lineage_by_column"]["y"]
+        error = "unmapped=.*'y'"
+    else:
+        error = "model value column 'x' has no source lineage"
+
+    with pytest.raises(ValueError, match=error):
+        _validated_panel_source_lineage(
+            "panel", panel, fallback_sources=("opaque/source",),
+            model_value_columns={"x", "y"},
+        )
+
+
 def test_relative_recipe_output_root_bundle_replays_without_origin_bundle(
     tmp_path, monkeypatch
 ):

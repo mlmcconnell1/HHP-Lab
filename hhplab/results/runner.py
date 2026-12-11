@@ -2054,6 +2054,51 @@ def _status_fields(replay, *, run_failed, private):
     )
 
 
+def _validated_panel_source_lineage(panel_name, frame, fallback_sources, model_value_columns):
+    """Validate per-column source IDs and return the map plus its real-source union."""
+    declared_lineage = frame.attrs.get("results_source_lineage_by_column")
+    if declared_lineage is None:
+        sources = tuple(fallback_sources) or (f"unknown-panel:{panel_name}",)
+        return {column: sources for column in frame.columns}, sources
+    if not isinstance(declared_lineage, Mapping):
+        raise ValueError(
+            f"panel {panel_name!r} results_source_lineage_by_column must be a mapping"
+        )
+    missing_columns = set(frame.columns) - set(declared_lineage)
+    extra_columns = set(declared_lineage) - set(frame.columns)
+    if missing_columns or extra_columns:
+        raise ValueError(
+            f"panel {panel_name!r} source lineage must map every frame column "
+            f"and no others; unmapped={sorted(missing_columns)}, "
+            f"unknown={sorted(extra_columns)}"
+        )
+    resolved_lineage: dict[str, tuple[str, ...]] = {}
+    panel_sources: set[str] = set()
+    for column in frame.columns:
+        declared_sources = declared_lineage[column]
+        if isinstance(declared_sources, str) or not isinstance(
+            declared_sources, (tuple, list, set, frozenset)
+        ):
+            raise ValueError(
+                f"panel {panel_name!r} source lineage for {column!r} "
+                "must be a collection of source IDs"
+            )
+        if any(not isinstance(source, str) or not source.strip() for source in declared_sources):
+            raise ValueError(
+                f"panel {panel_name!r} source lineage for {column!r} "
+                "contains an invalid source ID"
+            )
+        column_sources = tuple(sorted(set(declared_sources)))
+        if column in model_value_columns and not column_sources:
+            raise ValueError(
+                f"panel {panel_name!r} model value column {column!r} "
+                "has no source lineage"
+            )
+        resolved_lineage[column] = column_sources
+        panel_sources.update(column_sources)
+    return resolved_lineage, tuple(sorted(panel_sources))
+
+
 def _bundle_payload(
     recipe,
     plan,
@@ -2072,7 +2117,24 @@ def _bundle_payload(
     artifacts: list[BundleArtifact] = []
     input_identities = []
     panel_lineage: dict[str, dict[str, tuple[str, ...]]] = {}
-    source_ids = {source for panel in plan.panels for source in panel.source_ids}
+    source_ids: set[str] = set()
+    panel_artifact_sources: dict[str, tuple[str, ...]] = {}
+    for panel_plan in plan.panels:
+        frame = frames.get(panel_plan.name)
+        if frame is None:
+            continue
+        model_value_columns = {
+            column
+            for analysis in plan.analyses
+            if analysis.panel_name == panel_plan.name
+            for column in analysis.required_columns
+        }
+        resolved_lineage, panel_sources = _validated_panel_source_lineage(
+            panel_plan.name, frame, panel_plan.source_ids, model_value_columns
+        )
+        panel_lineage[panel_plan.name] = resolved_lineage
+        panel_artifact_sources[panel_plan.name] = panel_sources
+        source_ids.update(panel_sources)
     if plan.site_universe is not None:
         source_ids.add(str(plan.site_universe["artifact_id"]))
     source_permissions = resolve_permission_sources(source_ids)
@@ -2102,10 +2164,7 @@ def _bundle_payload(
                 digest,
             )
         )
-        sources = panel_plan.source_ids or (f"unknown-panel:{panel_plan.name}",)
-        panel_lineage[panel_plan.name] = {
-            column: tuple(sources) for column in frame.columns
-        }
+        sources = panel_artifact_sources[panel_plan.name]
         site_source_names = {
             source_binding.panel
             for panel_binding in recipe.panels.values()
@@ -2128,7 +2187,11 @@ def _bundle_payload(
                     path,
                     contents,
                     "panel",
-                    ArtifactLineage(path, tuple(sources), ArtifactScope.ROW_LEVEL),
+                    ArtifactLineage(
+                        path,
+                        tuple(sources) or ("unknown-artifact",),
+                        ArtifactScope.ROW_LEVEL,
+                    ),
                 )
             )
 
@@ -2474,11 +2537,14 @@ def _measure_entries(recipe, plan, frames, derived_lineage, derived_measures):
         if frame is None:
             continue
         for column in frame.columns:
+            column_lineage = frame.attrs.get("results_source_lineage_by_column", {})
             entries.append(
                 {
                     "panel": panel.name,
                     "column": column,
-                    "source_lineage": list(panel.source_ids),
+                    "source_lineage": list(
+                        column_lineage.get(column, panel.source_ids)
+                    ),
                 }
             )
         for spec in recipe.derive:

@@ -36,7 +36,7 @@ from hhplab.schema.redistribution import (
     combine_source_terms,
 )
 from hhplab.schema.results import ResultContractError
-from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS
+from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS, STUDY_SOURCE_COVERAGE_SPECS
 
 RESTRICTED = SourceRedistribution("restricted", "restricted")
 PERMISSION_PROPERTY_SEEDS = range(64)
@@ -150,6 +150,42 @@ def test_reviewed_products_and_unknown_defaults():
     assert CORE_SOURCE_COVERAGE_SPECS["pit"].redistribution == PUBLIC_DATA_TERMS
     assert COVARIATE_SOURCE_SPECS["census_bps"].redistribution == PUBLIC_DATA_TERMS
     assert CORE_SOURCE_COVERAGE_SPECS["acs5"].to_dict()["redistribution_evidence"]
+
+
+def test_study_product_terms_are_scoped_and_evidenced():
+    allowed_products = (
+        "hud/coc_boundaries",
+        "census/tiger_county",
+        "census/blocks_2020",
+        "census/msa_2023",
+        "census/pep_subcounty",
+        "usda/ers_county_laus",
+        "fred/bls_laus_supplement",
+    )
+    for source_id in allowed_products:
+        spec = STUDY_SOURCE_COVERAGE_SPECS[source_id]
+        assert spec.redistribution == PUBLIC_DATA_TERMS
+        assert spec.redistribution_evidence
+        assert all(item.reviewed_on == "2026-12-10" for item in spec.redistribution_evidence)
+
+    for source_id in (
+        "local/hha_pit_override",
+        "hhplab/augmented_msa_count_curation",
+        "hhplab/augmented_msa_roster",
+    ):
+        spec = STUDY_SOURCE_COVERAGE_SPECS[source_id]
+        assert spec.redistribution == UNKNOWN_TERMS
+        assert spec.redistribution_evidence
+
+    resolved = resolve_permission_sources(
+        (*allowed_products, "fred/unrelated-series", "zillow/zori",
+         "local/hha_pit_override", "hhplab/augmented_msa_roster")
+    )
+    assert resolved["fred/unrelated-series"].terms == UNKNOWN_TERMS
+    assert resolved["zillow/zori"].terms == UNKNOWN_TERMS
+    assert resolved["usda/ers_county_laus"].terms == PUBLIC_DATA_TERMS
+    assert resolved["fred/bls_laus_supplement"].terms == PUBLIC_DATA_TERMS
+    assert resolved["local/hha_pit_override"].terms == UNKNOWN_TERMS
 
 
 def test_exact_product_declarations_and_explicit_ingestion_restrictions():
