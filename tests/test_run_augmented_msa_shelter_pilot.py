@@ -321,3 +321,38 @@ def test_panel_lineage_keeps_the_native_geography_key(geo):
     lineage = PILOT.panel_source_lineage(PANEL_SAMPLE_COLUMNS, geo)
     assert set(lineage) == set(PANEL_MODEL_COLUMNS) | set(PANEL_SAMPLE_COLUMNS) | {geo}
     assert lineage[geo] == lineage["geo_id"]
+
+
+WITHHELD = {"path": "panels/cbsa.parquet", "reason": "withheld_input"}
+MISSING = {"path": "tables/x.csv", "reason": "missing_copy"}
+# The two reasons a real strict public bundle reported on 2026-12-10.
+WITHHELD_BY_TERMS = {"path": "tables/coefficients.csv",
+                     "reason": PILOT.SOURCE_TERMS_WITHHELD_REASON}
+PANEL_WITHHELD = {"path": "panels/cbsa.parquet", "reason": "required_panel_withheld"}
+VERIFICATION_CASES = [
+    # (label, report, public, acceptable)
+    ("private-pass", {"integrity": "pass", "reproducibility": "pass"}, False, True),
+    ("private-partial", {"integrity": "pass", "reproducibility": "partial",
+                         "unavailable": [WITHHELD]}, False, False),
+    ("public-withheld", {"integrity": "pass", "reproducibility": "partial",
+                         "unavailable": [WITHHELD]}, True, True),
+    ("public-terms-withheld", {"integrity": "pass", "reproducibility": "partial",
+                               "unavailable": [WITHHELD_BY_TERMS, PANEL_WITHHELD]},
+     True, True),
+    ("public-other-unavailable", {"integrity": "pass", "reproducibility": "partial",
+                                  "unavailable": [WITHHELD, MISSING]}, True, False),
+    ("public-differences", {"integrity": "pass", "reproducibility": "partial",
+                            "unavailable": [WITHHELD], "differences": [{"x": 1}]}, True, False),
+    ("public-no-reason", {"integrity": "pass", "reproducibility": "partial"}, True, False),
+    ("public-fail", {"integrity": "pass", "reproducibility": "fail"}, True, False),
+    ("integrity-fail", {"integrity": "fail", "reproducibility": "pass"}, True, False),
+]
+
+
+@pytest.mark.parametrize(
+    ("report", "public", "acceptable"),
+    [case[1:] for case in VERIFICATION_CASES],
+    ids=[case[0] for case in VERIFICATION_CASES],
+)
+def test_verification_acceptable(report, public, acceptable):
+    assert PILOT.verification_acceptable(report, public=public) is acceptable

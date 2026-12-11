@@ -486,6 +486,41 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
     return triplets
 
 
+# Unavailable-artifact reasons that strict public mode produces by design. The
+# bundle writer (hhplab/results/bundle.py, lineage.py) records withheld artifacts
+# with a prose reason rather than a code, so that sentence is listed verbatim.
+SOURCE_TERMS_WITHHELD_REASON = "Source redistribution terms do not permit this artifact."
+PUBLIC_WITHHOLDING_REASONS = frozenset({
+    SOURCE_TERMS_WITHHELD_REASON,
+    "withheld_input",
+    "required_panel_withheld",
+    "required_site_source_withheld",
+    "required_site_universe_inputs_withheld",
+})
+
+
+def verification_acceptable(verification: dict, *, public: bool) -> bool:
+    """Whether a bundle verification report lets the run continue.
+
+    Integrity must pass. Private runs need a full replay. A strict public run may
+    replay only partially, but only because source terms withheld artifacts:
+    no differences, no errors, and every unavailable artifact withheld.
+    """
+    if verification.get("integrity") != "pass":
+        return False
+    reproducibility = verification.get("reproducibility")
+    if reproducibility == "pass":
+        return True
+    if not public or reproducibility != "partial":
+        return False
+    if verification.get("differences") or verification.get("errors"):
+        return False
+    unavailable = verification.get("unavailable") or ()
+    return bool(unavailable) and all(
+        item.get("reason") in PUBLIC_WITHHOLDING_REASONS for item in unavailable
+    )
+
+
 def panel_source_lineage(
     sample_columns: Sequence[str], geo: str = "geo_id"
 ) -> dict[str, tuple[str, ...]]:
@@ -658,7 +693,7 @@ def _runner(
     if result["statuses"]["execution_status"] != "complete":
         raise RuntimeError(f"Results V2 run {label} failed: {result}")
     verification = verify_bundle(Path(result["bundle_path"])).to_dict()
-    if verification.get("integrity") != "pass" or verification.get("reproducibility") != "pass":
+    if not verification_acceptable(verification, public=public):
         raise RuntimeError(f"Bundle verification failed for {label}: {verification}")
     return {
         "label": label,
