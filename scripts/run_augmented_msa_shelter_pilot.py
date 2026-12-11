@@ -537,9 +537,7 @@ def panel_source_lineage(
         geo: geo_sources,
         "year": ("hud/pit", "hud/hic"),
         **{column: () for column in sample_columns},
-        "d_unsheltered": (
-            "hud/pit", "local/hha_pit_override", "hhplab/augmented_msa_count_curation",
-        ),
+        "d_unsheltered": ("hud/pit", "hhplab/augmented_msa_count_curation"),
         "d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
         "lag_d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
         "d_population": (

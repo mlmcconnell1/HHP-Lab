@@ -209,7 +209,7 @@
     "first_year": 2024,
     "last_year": 2025,
     "decision": "accept",
-    "reason": "Matt approved the January 31 CoC count of 251 unsheltered people for the 2025 observation. The January 24 HUD report lists 241. Both sources report 250 in 2024. The audit flags the source difference and retains 241 as a sensitivity input.",
+    "reason": "Use the January 24 HUD report of 241 unsheltered people for the 2025 observation (decision 2026-12-10, replacing the earlier use of the CoC's January 31 count of 251). Both sources report 250 in 2024. The local count is kept as documentation only: its redistribution terms are unconfirmed and the 10-person difference is not material to the study estimate.",
     "members": {
       "FL-505": {
         "jurisdiction": "Okaloosa and Walton counties",
@@ -236,7 +236,7 @@
         "https://web.archive.org/web/20240420032036id_/https://caringandsharingsowal.org/assistance"
       ]
     },
-    "pit_count_override": {
+    "pit_count_local_alternative": {
       "coc_id": "FL-505",
       "year": 2025,
       "count_date": "2025-01-31",
@@ -248,7 +248,7 @@
       "source_ref": "https://hhalliance.org/community-data/",
       "count_date_ref": "https://hhalliance.org/wp-content/uploads/2025/12/2025-Housing-Needs-Assessment-and-Analysis_Final-3.pdf#page=8",
       "hud_source_ref": "https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-505-2025_FL_2025.pdf",
-      "sensitivity_note": "The CoC’s January 31 count gives 251 unsheltered (+1 from 2024); HUD’s January 24 report gives 241 (−9 from 2024). Use HUD’s figure in the source sensitivity fit."
+      "sensitivity_note": "The CoC’s January 31 count gives 251 unsheltered (+1 from 2024); HUD’s January 24 report gives 241 (−9 from 2024). Documentation only since 2026-12-10: the study uses HUD’s figure."
     }
   },
   {

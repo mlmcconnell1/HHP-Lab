@@ -91,10 +91,11 @@ HHA_PIT_OVERRIDE_EVIDENCE = RedistributionEvidence(
     "redistribution terms were not identified, so status remains unknown.",
 )
 HHP_CURATION_LICENSE_EVIDENCE = RedistributionEvidence(
-    "https://github.com/mlmcconnell1/HHP-Lab",
+    "https://creativecommons.org/licenses/by/4.0/legalcode",
     "2026-12-10",
-    "Repository curation source has no selected distribution license; evidence records "
-    "the unresolved status only and grants no permission.",
+    "Maintainer decision of 2026-12-10: HHP-Lab's augmented-MSA count curation and "
+    "roster are distributed under CC BY 4.0 with attribution to HHP-Lab; covers only "
+    "HHP-Lab's own curation and roster, not the third-party sources they cite.",
 )
 
 
@@ -287,19 +288,20 @@ STUDY_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
     "hhplab/augmented_msa_count_curation": SourceCoverageSpec(
         source_id="hhplab/augmented_msa_count_curation", provider="hhplab",
         product="augmented_msa_count_curation", native_geo="coc", first_year=2007,
-        last_year=None, notes="HHP-Lab count comparability curation; license decision pending.",
-        redistribution=UNKNOWN_TERMS, redistribution_evidence=(HHP_CURATION_LICENSE_EVIDENCE,),
+        last_year=None, notes="HHP-Lab count comparability curation; CC BY 4.0.",
+        redistribution=PUBLIC_DATA_TERMS, redistribution_evidence=(HHP_CURATION_LICENSE_EVIDENCE,),
     ),
     "hhplab/augmented_msa_roster": SourceCoverageSpec(
         source_id="hhplab/augmented_msa_roster", provider="hhplab",
         product="augmented_msa_roster", native_geo="augmented_msa", first_year=2010,
-        last_year=2025, notes="HHP-Lab augmented-MSA roster; license decision pending.",
-        redistribution=UNKNOWN_TERMS, redistribution_evidence=(HHP_CURATION_LICENSE_EVIDENCE,),
+        last_year=2025, notes="HHP-Lab augmented-MSA roster; CC BY 4.0.",
+        redistribution=PUBLIC_DATA_TERMS, redistribution_evidence=(HHP_CURATION_LICENSE_EVIDENCE,),
     ),
     "local/hha_pit_override": SourceCoverageSpec(
         source_id="local/hha_pit_override", provider="local", product="hha_pit_override",
         native_geo="coc", first_year=2025, last_year=2025,
-        notes="HHA Okaloosa Walton PIT override; redistribution terms unconfirmed.",
+        notes="HHA Okaloosa Walton local PIT count; redistribution terms unconfirmed. "
+        "Not used by the shelter study since 2026-12-10 (HUD's count is used instead).",
         redistribution=UNKNOWN_TERMS, redistribution_evidence=(HHA_PIT_OVERRIDE_EVIDENCE,),
     ),
 }

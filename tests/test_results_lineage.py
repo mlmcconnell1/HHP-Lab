@@ -161,6 +161,9 @@ def test_study_product_terms_are_scoped_and_evidenced():
         "census/pep_subcounty",
         "usda/ers_county_laus",
         "fred/bls_laus_supplement",
+        # HHP-Lab's own curation and roster: CC BY 4.0 (maintainer decision 2026-12-10).
+        "hhplab/augmented_msa_count_curation",
+        "hhplab/augmented_msa_roster",
     )
     for source_id in allowed_products:
         spec = STUDY_SOURCE_COVERAGE_SPECS[source_id]
@@ -168,14 +171,9 @@ def test_study_product_terms_are_scoped_and_evidenced():
         assert spec.redistribution_evidence
         assert all(item.reviewed_on == "2026-12-10" for item in spec.redistribution_evidence)
 
-    for source_id in (
-        "local/hha_pit_override",
-        "hhplab/augmented_msa_count_curation",
-        "hhplab/augmented_msa_roster",
-    ):
-        spec = STUDY_SOURCE_COVERAGE_SPECS[source_id]
-        assert spec.redistribution == UNKNOWN_TERMS
-        assert spec.redistribution_evidence
+    spec = STUDY_SOURCE_COVERAGE_SPECS["local/hha_pit_override"]
+    assert spec.redistribution == UNKNOWN_TERMS
+    assert spec.redistribution_evidence
 
     resolved = resolve_permission_sources(
         (*allowed_products, "fred/unrelated-series", "zillow/zori",

@@ -460,3 +460,8 @@ Keep design exclusions visible as reason codes even when the pair ledger encodes
 - Automated boundary review uses a geometry trigger; release eligibility uses measured 2020 block-centroid population residual against the frozen union. Treat the geometry trigger as screening only.
 - Pair ledger status does not certify population or unemployment controls. Validate the separately pinned control artifacts for the controlled fit.
 - The three-status ledger encodes the 2021 mask as unavailable. Keep design-exclusion reasons distinct from missing-data and comparability reasons.
+
+### Source decisions (2026-12-10)
+
+- **Okaloosa–Walton (FL-505) 2025:** the study uses HUD's January 24 count of 241 unsheltered people, not the CoC's January 31 count of 251. The local count's redistribution terms are unconfirmed, and switching changed the primary estimate by 0.0006 (+1.5304 to +1.5298) and no fit by more than 0.005, so the local agency was not contacted. The local figure stays in `targeted-reviews.json` as documentation only.
+- **Licence:** HHP-Lab's augmented-MSA count curation and roster are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with attribution to HHP-Lab. The licence covers HHP-Lab's own curation and roster, not the third-party sources they cite; HUD, Census, BLS, USDA ERS and FRED terms apply to those.
