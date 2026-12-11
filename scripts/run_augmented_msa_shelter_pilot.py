@@ -1175,6 +1175,7 @@ def main() -> None:
         ]
     ].to_csv(out / "benchmark_pair_coverage_reasons.csv", index=False)
     estimates = []
+    withheld_estimates = []
     skipped_fits = [record for record in outputs if record["status"] == "skipped"]
     pd.DataFrame(
         [
@@ -1192,8 +1193,23 @@ def main() -> None:
         if record["status"] == "skipped":
             continue
         bundle = Path(record["bundle"])
-        coefficient = pd.read_csv(bundle / "tables/coefficients.csv")
-        fit = pd.read_csv(bundle / "tables/fit.csv")
+        coefficient_path = bundle / "tables/coefficients.csv"
+        fit_path = bundle / "tables/fit.csv"
+        if not (coefficient_path.is_file() and fit_path.is_file()):
+            if not args.public:
+                raise RuntimeError(f"Private bundle {bundle} is missing its fit tables.")
+            # Strict public mode withholds tables whose sources lack redistribution terms.
+            withheld_estimates.append(
+                {
+                    "fit": record["label"],
+                    "n_pairs": record["n_pairs"],
+                    "n_areas": record["n_areas"],
+                    "reason": SOURCE_TERMS_WITHHELD_REASON,
+                }
+            )
+            continue
+        coefficient = pd.read_csv(coefficient_path)
+        fit = pd.read_csv(fit_path)
         exposure_term = coefficient.loc[coefficient.role.eq("predictor")].iloc[0].to_dict()
         fit_row = fit.iloc[0].to_dict()
         estimates.append(
@@ -1212,6 +1228,9 @@ def main() -> None:
             }
         )
     pd.DataFrame(estimates).to_csv(out / "coefficient_comparison.csv", index=False)
+    pd.DataFrame(
+        withheld_estimates, columns=["fit", "n_pairs", "n_areas", "reason"]
+    ).to_csv(out / "withheld_estimates.csv", index=False)
     source = out / "source"
     source.mkdir()
     for name, path in (
@@ -1270,13 +1289,35 @@ def main() -> None:
         "Intervals are 95% clustered Wald intervals. `N` is the sample size and `Areas` is the "
         "number of geography clusters.",
         "",
-        "| Sample | N | Areas | Estimate | 95% CI |",
-        "| --- | ---: | ---: | ---: | ---: |",
-        *rendered_rows,
+        *(
+            [
+                "| Sample | N | Areas | Estimate | 95% CI |",
+                "| --- | ---: | ---: | ---: | ---: |",
+                *rendered_rows,
+            ]
+            if rendered_rows
+            else ["No estimates are shown: every fit's coefficient table was withheld."]
+        ),
         "",
         "The [full comparison](coefficient_comparison.csv) includes standard errors, p-values, "
-        "and cluster counts. All fitted Results V2 bundles passed integrity and replay checks.",
+        "and cluster counts. "
+        + (
+            "All fitted Results V2 bundles passed integrity checks; replay was partial only "
+            "where source terms withheld artifacts."
+            if args.public
+            else "All fitted Results V2 bundles passed integrity and replay checks."
+        ),
         "",
+        *(
+            [
+                f"{len(withheld_estimates)} fits have their coefficient tables withheld "
+                "because at least one source lacks redistribution terms. "
+                "See [withheld_estimates.csv](withheld_estimates.csv).",
+                "",
+            ]
+            if withheld_estimates
+            else []
+        ),
         f"{len(skipped_fits)} fits were skipped by the minimum sample or rank check. "
         "See [skipped_fits.csv](skipped_fits.csv) for each fit's sample size and reason.",
         "",
