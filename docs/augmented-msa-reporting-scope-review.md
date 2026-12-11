@@ -1,5 +1,7 @@
 # Augmented MSA reporting-scope review
 
+> **Status, release-r2 (2026-12-10):** this review is a dated history. Sample sizes in earlier sections (for example 551, 779 or 889 pairs) describe the sample at that review step. The released sample is 902 accepted adjacent-year pairs across 98 areas; see [the methods](augmented-msa-methods.md#same-year-shelter-study-eligibility-policy-release-review-2026-12-10).
+
 The December 1, 2026 review covered the 277 adjacent year-pairs across 39 augmented MSAs with complete PIT and HIC values that were held for missing dated evidence of reporting scope. Another 249 pairs in that category lack at least one observed PIT endpoint. Their eligibility still depends on obtaining usable counts.
 
 The review paired dated local, state, or HUD administrative records with annual PIT and HIC submissions and the corrected annual boundary archive. A stable, documented reporting area can support several consecutive pairs. Shelter closures and openings are relevant changes in capacity. The review held pairs when the records showed a material change in who was counted, which providers reported, or how beds were classified. It also held pairs with specific unresolved questions about comparability.
