@@ -486,14 +486,20 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
     return triplets
 
 
-def panel_source_lineage(sample_columns: Sequence[str]) -> dict[str, tuple[str, ...]]:
+def panel_source_lineage(
+    sample_columns: Sequence[str], geo: str = "geo_id"
+) -> dict[str, tuple[str, ...]]:
     """Per-column Results V2 source lineage for the shelter pilot panel.
 
     Identifier and time columns enter the model (clustering and year effects),
-    so they carry sources too; descriptive sample columns do not.
+    so they carry sources too; descriptive sample columns do not. ``geo`` is the
+    panel's native key (``area_id`` or ``msa_id``), kept beside its ``geo_id``
+    copy because the recipe's panel policy keys the target on it.
     """
+    geo_sources = ("hhplab/augmented_msa_roster", "census/msa_2023", "hud/coc_boundaries")
     return {
-        "geo_id": ("hhplab/augmented_msa_roster", "census/msa_2023", "hud/coc_boundaries"),
+        "geo_id": geo_sources,
+        geo: geo_sources,
         "year": ("hud/pit", "hud/hic"),
         **{column: () for column in sample_columns},
         "d_unsheltered": (
@@ -550,8 +556,9 @@ def _runner(
     model_columns = [
         "d_unsheltered", "d_beds_per_100", "lag_d_beds_per_100", *CONTROLS
     ]
-    panel = panel[["geo_id", "year", *sample_columns, *model_columns]].copy()
-    panel.attrs["results_source_lineage_by_column"] = panel_source_lineage(sample_columns)
+    key_columns = ["geo_id"] if geo == "geo_id" else ["geo_id", geo]
+    panel = panel[[*key_columns, "year", *sample_columns, *model_columns]].copy()
+    panel.attrs["results_source_lineage_by_column"] = panel_source_lineage(sample_columns, geo)
     exp = "lag_d_beds_per_100" if lagged else "d_beds_per_100"
     predictors = [exp, "d_beds_per_100"] if adjust_current_beds else [exp]
     start = 2012 if lagged else 2011
@@ -1217,8 +1224,10 @@ def main() -> None:
         "adjacent pairs.",
         "",
         "The 2024–25 pair uses January–September and November–December in both years. "
-        "Earlier pairs use the full annual unemployment averages. Manchester–Nashua (31700) "
-        "and Bridgeport (14860) remain outside the shelter study sample.",
+        "Earlier pairs use the full annual unemployment averages. Bridgeport (14860) "
+        "stays outside the shelter study sample. Manchester–Nashua (31700) is included "
+        "through its documented 11-municipality reporting footprint, with controls for "
+        "the same towns; it is left out of the frozen benchmark comparison only.",
         "",
         "## Estimates",
         "",

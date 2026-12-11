@@ -315,6 +315,9 @@ def test_panel_model_columns_have_registered_sources(column):
     assert set(lineage[column]) <= known
 
 
-def test_panel_lineage_maps_exactly_the_panel_columns():
-    lineage = PILOT.panel_source_lineage(PANEL_SAMPLE_COLUMNS)
-    assert set(lineage) == set(PANEL_MODEL_COLUMNS) | set(PANEL_SAMPLE_COLUMNS)
+@pytest.mark.parametrize("geo", ["area_id", "msa_id"])
+def test_panel_lineage_keeps_the_native_geography_key(geo):
+    # The benchmark target is keyed on msa_id and the augmented one on area_id.
+    lineage = PILOT.panel_source_lineage(PANEL_SAMPLE_COLUMNS, geo)
+    assert set(lineage) == set(PANEL_MODEL_COLUMNS) | set(PANEL_SAMPLE_COLUMNS) | {geo}
+    assert lineage[geo] == lineage["geo_id"]
