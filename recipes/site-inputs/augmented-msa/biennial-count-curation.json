@@ -1,6 +1,6 @@
 {
   "curation_version": "augmented_msa_biennial_counts_v1",
-  "review_date": "2026-12-05",
+  "review_date": "2026-12-12",
   "rules": {
     "span": "Two-year spans only; both PIT endpoints and both year-round HIC endpoints must be observed for all members.",
     "masked_years": [
@@ -10,6 +10,126 @@
     "evidence_standard": "Acceptance requires dated local count or CoC documents, for both endpoint years, for every member CoC that lacks an observed unsheltered count in the middle year; the documents must identify the count geography and unsheltered method and show no coverage-altering change. Members with an observed middle-year count are covered by the annual screens. HUD identity, boundary-residual, middle-year scope and HIC column-move screens also apply. A count moved outside late January is accepted with pit_count_date_outside_january."
   },
   "pairs": [
+    {
+      "area_id": "augmented-12980",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "No populated blocks changed membership in Battle Creek. Verify MI-514 field methods for both endpoints.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 12980, 2011-2013",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-16980",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Chicago's residual reached 1.9235% in 2011 and 1.9194% in 2012. IL-505 is absent from the 2011 map. Its merger into IL-511 alone does not establish comparable coverage.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2011-2013 and coc-merger-predecessors.csv, IL-505",
+      "flags": "boundary_residual_over_1pct"
+    },
+    {
+      "area_id": "augmented-16980",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Chicago's maximum residual was 0.0012%. Verify endpoint methods for IL-500, IL-502, IL-511, IL-514 and IL-517.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2013-2015",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-16980",
+      "first_year": 2015,
+      "last_year": 2017,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Chicago's maximum residual was 0.0006%. Verify endpoint methods for IL-511, IL-514 and IL-517.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2015-2017",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-19100",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Dallas-Fort Worth residuals were between 3.16% and 4.02% in all three years. Coverage of the missing population remains unresolved.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 19100, 2011-2013",
+      "flags": "boundary_residual_over_1pct"
+    },
+    {
+      "area_id": "augmented-19820",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Detroit's maximum residual was 0.0161%. Verify endpoint methods for MI-501, MI-502 and MI-518.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 19820, 2013-2015",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-24340",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Grand Rapids lost 28.64% in the 2012 map. The annual MI-506 archive exception for 2013-2014 does not establish the 2012 middle-year footprint.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 24340, 2011-2013 and count-curation.json, 24340, 2013-2014",
+      "flags": "boundary_residual_over_1pct"
+    },
+    {
+      "area_id": "augmented-33100",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Miami's residual was 0.0207% throughout. Verify endpoint methods for FL-601 and FL-605.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 33100, 2011-2013",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-33100",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Miami's residual was 0.0207% throughout. Verify endpoint methods for FL-605.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 33100, 2013-2015",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-34940",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Naples had a maximum residual of 0.4687%. Verify endpoint methods for FL-606.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 34940, 2011-2013",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-37340",
+      "first_year": 2013,
+      "last_year": 2015,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "Palm Bay's residual was 0.4696% throughout. Verify endpoint methods for FL-513.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 37340, 2013-2015",
+      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+    },
+    {
+      "area_id": "augmented-41180",
+      "first_year": 2011,
+      "last_year": 2013,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "St. Louis reached 2.9741% in 2013. The smaller residuals in 2011 and 2012 do not establish comparable 2013 coverage.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 41180, 2011-2013",
+      "flags": "boundary_residual_over_1pct"
+    },
     {
       "area_id": "augmented-11460",
       "first_year": 2011,
@@ -726,9 +846,9 @@
       "last_year": 2019,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete. Required members are CA-501, CA-502, CA-507 and CA-512, which lack a 2018 unsheltered count. Alameda's 2017 and 2019 reports both describe an observation-based canvass of every census tract (the 2019 youth-count change is a supplement, not a break); San Francisco's and Marin's 2017 and 2019 reports describe countywide ASR counts; San Mateo's 2019 report was found. San Mateo's 2017 One Day Homeless Count report was not retrieved: the file the worker saved as 2017 is the 2019 report, and the publisher archive and Wayback listing did not yield the 2017 report. Wave 4 boundary and HIC screens carry forward.",
-      "evidence": "CA-501 2017: https://hsh.archive.sf.gov/wp-content/uploads/2017/06/2017-SF-Point-in-Time-Count-General-FINAL-6.21.17-1.pdf; CA-507 2017: https://assets.marincounty.gov/hhs-prod/public/2025-09/2017%20PIT%20Report.pdf; CA-507 2019: https://assets.marincounty.gov/hhs-prod/public/2025-09/2019%20PIT%20Report_0.pdf; CA-512 2019: https://www.smcgov.org/media/142648/download?inline=; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.; CA-502 2017: https://web.archive.org/web/20191214145923id_/http://everyonehome.org/wp-content/uploads/2016/02/2017-Alameda-County-8.1-2.pdf (p. 17); CA-502 2019: https://web.archive.org/web/20190801195342id_/http://everyonehome.org/wp-content/uploads/2019/07/2019_HIRDReport_Alameda_FinalDraft_7.23.19.pdf",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "Held pending joint method review. CA-501, CA-502, CA-507 and CA-512 lack a 2018 unsheltered count. Alameda describes all-tract observation at both endpoints with a supplemental youth count in 2019. San Francisco and Marin describe countywide ASR counts. The recovered San Mateo final reports describe all-tract street counts in both years. The missing report is resolved. Retain the Wave 4 boundary and HIC screens.",
+      "evidence": "CA-501 2017 https://hsh.archive.sf.gov/wp-content/uploads/2017/06/2017-SF-Point-in-Time-Count-General-FINAL-6.21.17-1.pdf and 2019 https://hsh.sfgov.org/wp-content/uploads/2020/01/2019HIRDReport_SanFrancisco_FinalDraft-1.pdf. CA-507 2017 https://assets.marincounty.gov/hhs-prod/public/2025-09/2017%20PIT%20Report.pdf and 2019 https://assets.marincounty.gov/hhs-prod/public/2025-09/2019%20PIT%20Report_0.pdf. CA-512 2017 pp. 23–24 https://www.smcgov.org/media/33311/download?inline= and 2019 pp. 30–31 https://www.smcgov.org/media/33506/download?inline=. CA-502 2017 p. 17 https://web.archive.org/web/20191214145923id_/http://everyonehome.org/wp-content/uploads/2016/02/2017-Alameda-County-8.1-2.pdf and 2019 https://web.archive.org/web/20190801195342id_/http://everyonehome.org/wp-content/uploads/2019/07/2019_HIRDReport_Alameda_FinalDraft_7.23.19.pdf",
+      "flags": "local_method_evidence_pending"
     },
     {
       "area_id": "augmented-41860",

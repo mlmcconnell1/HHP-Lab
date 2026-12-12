@@ -652,7 +652,12 @@ def test_missing_result_lineage_withholds_report_and_every_companion(tmp_path):
     assert "54321" not in html
     assert "Withheld under source redistribution terms" in html
     withheld = json.loads((tmp_path / "bundle" / "withheld.json").read_bytes())
-    assert "tables/fit.csv" in {record["path"] for record in withheld["withheld"]}
+    withheld_records = {record["path"]: record for record in withheld["withheld"]}
+    assert "tables/fit.csv" in withheld_records
+    assert withheld_records["tables/fit.csv"]["reason"] == "source_terms_withheld"
+    assert withheld_records["tables/fit.csv"]["message"] == (
+        "Source redistribution terms do not permit this artifact."
+    )
 
 
 def test_nonportable_metadata_fails_before_creating_bundle(tmp_path):

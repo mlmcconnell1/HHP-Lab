@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from hhplab.cli.results_sources import sources_app
 from hhplab.recipe.loader import load_recipe
 from hhplab.recipe.results_plan import plan_results
 from hhplab.recipe.schema_results import RecipeV2
@@ -16,6 +17,7 @@ from hhplab.storage.config import load_config
 from hhplab.storage.run_ledger import RunLedger
 
 results_app = typer.Typer(help="Check, run, verify and publish reproducible results.")
+results_app.add_typer(sources_app, name="sources")
 RecipeOption = Annotated[Path, typer.Option("--recipe", "-r", help="RecipeV2 YAML file.")]
 JsonOption = Annotated[bool, typer.Option("--json", help="Emit structured JSON.")]
 RootOption = Annotated[Path | None, typer.Option("--outputs-root", help="Results and ledger root.")]
@@ -173,6 +175,22 @@ def verify_cmd(
 
     try:
         report = verify_bundle(bundle)
+    except Exception as exc:
+        _error(exc, use_json)
+    _emit(report.to_dict(), use_json)
+    raise typer.Exit(report.exit_code)
+
+
+@results_app.command("audit-package")
+def audit_package_cmd(
+    package: Annotated[Path, typer.Argument(help="Release package directory to audit.")],
+    use_json: JsonOption = False,
+    non_interactive: NonInteractive = False,
+) -> None:
+    from hhplab.results.package_audit import audit_package
+
+    try:
+        report = audit_package(package)
     except Exception as exc:
         _error(exc, use_json)
     _emit(report.to_dict(), use_json)

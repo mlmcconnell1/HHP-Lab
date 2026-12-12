@@ -129,26 +129,30 @@ def merge_2024_2025_hash_witness(
     absent = required_hashes - set(geometry_hash_equivalence.columns)
     if absent:
         raise ValueError(f"Roster geometry hash input is missing columns: {sorted(absent)}.")
-    if hash_witness["coc_id"].astype(str).duplicated().any():
-        raise ValueError("2024–25 geometry hash witness must have unique CoC IDs.")
-
     selected_ids = set(memberships["coc_id"].astype(str))
-    witness_ids = set(hash_witness["coc_id"].astype(str))
-    if witness_ids != selected_ids:
+    witness = hash_witness.loc[
+        hash_witness["coc_id"].astype("string").isin(selected_ids)
+    ].copy()
+    witness["coc_id"] = witness["coc_id"].astype(str)
+    # The checked-in witness can cover the canonical roster while a caller
+    # builds a deliberate subset. Only selected memberships are relevant to
+    # this build; each selected member must still have one exact witness row.
+    witness = witness.loc[witness["coc_id"].isin(selected_ids)].copy()
+    if witness["coc_id"].duplicated().any():
+        raise ValueError("2024–25 geometry hash witness must have unique CoC IDs.")
+    witness_ids = set(witness["coc_id"])
+    if not selected_ids.issubset(witness_ids):
         raise ValueError(
-            "2024–25 geometry hash witness CoC IDs do not match the frozen membership; "
-            f"missing={sorted(selected_ids - witness_ids)}, "
-            f"unexpected={sorted(witness_ids - selected_ids)}."
+            "2024–25 geometry hash witness is missing frozen membership CoC IDs; "
+            f"missing={sorted(selected_ids - witness_ids)}."
         )
 
-    witness = hash_witness.copy()
-    if witness["coc_id"].isna().any():
-        raise ValueError("2024–25 geometry hash witness contains a null CoC ID.")
-    witness["coc_id"] = witness["coc_id"].astype(str)
     witness["first_year"] = pd.to_numeric(witness["first_year"], errors="coerce")
     witness["last_year"] = pd.to_numeric(witness["last_year"], errors="coerce")
     if witness[["first_year", "last_year"]].isna().any().any():
         raise ValueError("2024–25 geometry hash witness contains an invalid year.")
+    if witness["geometry_hash_match"].isna().any():
+        raise ValueError("2024–25 geometry hash witness has a missing feature hash match value.")
     witness["geometry_hash_match"] = witness["geometry_hash_match"].map(
         lambda value: str(value).strip().lower() in {"true", "1", "yes"}
         if isinstance(value, str)

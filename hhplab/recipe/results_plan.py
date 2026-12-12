@@ -1053,8 +1053,19 @@ def _all_analysis_columns(analysis: AnalysisSpec) -> set[str]:
     return columns
 
 
-def _map_terms_to_base(analysis: AnalysisSpec, substitutions: Mapping[str, str]) -> dict[str, str]:
-    return {substitutions.get(term, term): term for term in _term_columns(analysis)}
+def _map_terms_to_base(
+    analysis: AnalysisSpec,
+    substitutions: Mapping[str, str],
+    effective: AnalysisSpec,
+) -> dict[str, str]:
+    """Map effective terms to base aliases, retaining added terms by name."""
+    base_names_by_effective = {
+        substitutions.get(term, term): term for term in _term_columns(analysis)
+    }
+    return {
+        term: base_names_by_effective.get(term, term)
+        for term in _term_columns(effective)
+    }
 
 
 def _sample_group_override(
@@ -1099,7 +1110,6 @@ def _plan_analysis(
     effective, data = _apply_overrides(analysis, variant, sample_group_id=group_id)
     substitutions = variant.substitute if variant is not None else {}
     data, _ = _apply_substitutions(effective, data, substitutions)
-    base_term_map = _map_terms_to_base(analysis, substitutions)
     data = _resolve_parameter_refs(data, parameter_values)
     try:
         effective = _ANALYSIS_ADAPTER.validate_python(data)
@@ -1109,6 +1119,7 @@ def _plan_analysis(
             f"substitution: {exc}",
             hint="Adjust substitutions so the effective analysis still satisfies its schema.",
         )
+    base_term_map = _map_terms_to_base(analysis, substitutions, effective)
     panel_name = _panel_name(effective.input)
     panel = panel_by_name.get(panel_name)
     if panel is None:

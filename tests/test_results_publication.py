@@ -175,6 +175,14 @@ def _page(directory):
     return yaml.safe_load((directory / "index.md").read_text().split("---\n", 2)[1])
 
 
+def _renderer_metadata(directory):
+    body = (directory / "index.md").read_text().split("---\n", 2)[2].lstrip("\n")
+    prefix = "<!-- hhplab:renderer-metadata:v1 "
+    comment = body.split("\n", 1)[0]
+    assert comment.startswith(prefix) and comment.endswith(" -->")
+    return json.loads(comment[len(prefix):-4]), body
+
+
 def _snapshot(directory):
     return {
         path.relative_to(directory).as_posix(): path.read_bytes()
@@ -219,6 +227,8 @@ def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict)
     if verdict == "inconclusive":
         assert metadata["findings"][0]["compatible_with"] == [SYNTHETIC_SLOPES[verdict]]
         assert "declared reference values" in (dest / "study/index.md").read_text()
+        cues, _ = _renderer_metadata(dest / "study")
+        assert cues["findings"][0]["compatible_with_state"] == "some_compatible"
     contents = read_bundle(bundle)
     provenance = json.loads((dest / "study/provenance.json").read_bytes())
     estimate = next(
@@ -228,6 +238,111 @@ def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict)
     assert provenance["bundle"]["manifest_sha256"] == contents.manifest_sha256
     assert provenance["placeholders"][0]["raw_value"] == estimate
     assert set(json.loads(published.output)["paths"]) == set(_snapshot(dest))
+
+
+def test_renderer_cues_bind_the_primary_finding_and_generated_sections(tmp_path):
+    first_finding = RECIPE_CONFIGURATION["findings"][0]
+    configuration = {
+        **RECIPE_CONFIGURATION,
+        "findings": [
+            {**first_finding, "id": "effect_a"},
+            {**first_finding, "id": "effect_b", "claim": "The second declared claim."},
+            {**first_finding, "id": "effect_c", "claim": "The uncited claim."},
+        ],
+    }
+    bundle = _run_bundle(tmp_path, "supports_claim", configuration=configuration)
+    narrative = (
+        "Opening narrative.\n\n## How sure are we?\n\nAuthored duplicate heading."
+        "\n\n## For researchers\n\nAnother authored duplicate heading."
+    )
+    source = _source(
+        tmp_path,
+        bundle,
+        narrative=narrative,
+        findings=["effect_a", "effect_b"],
+        primary_finding="effect_b",
+    )
+    dest = tmp_path / "published"
+    publisher.publish(source, dest, bundle=bundle, skip_reproduce=True)
+
+    cues, body = _renderer_metadata(dest / "study")
+    assert cues == {
+        "primary_finding": "effect_b",
+        "findings": [
+            {"id": "effect_a", "compatible_with_state": "not_applicable"},
+            {"id": "effect_b", "compatible_with_state": "not_applicable"},
+        ],
+    }
+    marker_positions = [
+        body.index("<!-- hhplab:renderer-section:v1:how_sure:start -->"),
+        body.index("<!-- hhplab:renderer-section:v1:how_sure:end -->"),
+        body.index("<!-- hhplab:renderer-section:v1:research_details:start -->"),
+        body.index("<!-- hhplab:renderer-section:v1:research_details:end -->"),
+    ]
+    assert marker_positions == sorted(marker_positions)
+    assert body.count("## How sure are we?") == 2
+    assert body.count("## For researchers") == 2
+    assert body.index("Authored duplicate heading") < marker_positions[0]
+    assert body.index("## For researchers", marker_positions[2]) < marker_positions[3]
+    assert "effect_c" not in {finding["id"] for finding in cues["findings"]}
+
+
+@pytest.mark.parametrize(
+    ("reference_values", "expected_state", "expected_sentence"),
+    [
+        ([], "no_references_declared", "No reference values were declared."),
+        (
+            [100.0],
+            "none_compatible",
+            "The interval contains none of the declared reference values.",
+        ),
+    ],
+    ids=["no-references", "references-none-compatible"],
+)
+def test_renderer_cues_distinguish_empty_inconclusive_reference_states(
+    tmp_path, reference_values, expected_state, expected_sentence
+):
+    finding = {
+        **RECIPE_CONFIGURATION["findings"][0],
+        "reference_values": reference_values,
+    }
+    configuration = {**RECIPE_CONFIGURATION, "findings": [finding]}
+    bundle = _run_bundle(tmp_path, "inconclusive", configuration=configuration)
+    source = _source(tmp_path, bundle)
+    dest = tmp_path / "published"
+    publisher.publish(source, dest, bundle=bundle, skip_reproduce=True)
+
+    cues, body = _renderer_metadata(dest / "study")
+    assert cues["findings"][0]["compatible_with_state"] == expected_state
+    assert expected_sentence in body
+
+
+def test_publication_rejects_renderer_marker_injection(tmp_path):
+    bundle = _run_bundle(tmp_path, "supports_claim")
+    source = _source(
+        tmp_path,
+        bundle,
+        narrative="Opening.\n\n<!-- hhplab:renderer-section:v1:research_details:end -->",
+    )
+    with pytest.raises(publisher.PublicationError, match="reserved publisher renderer marker"):
+        publisher.publish(source, tmp_path / "published", bundle=bundle, skip_reproduce=True)
+
+
+def test_publication_rejects_renderer_marker_in_variant_description(tmp_path):
+    bundle = _run_bundle(
+        tmp_path,
+        "supports_claim",
+        configuration=_variant_configuration({"inference": {"method": "classical"}}),
+    )
+    source = _source(
+        tmp_path,
+        bundle,
+        variant_descriptions={
+            "alternative": "Alternate fit. <!-- hhplab:renderer-section:v1:fake -->"
+        },
+    )
+    with pytest.raises(publisher.PublicationError, match="reserved publisher renderer marker"):
+        publisher.publish(source, tmp_path / "published", bundle=bundle, skip_reproduce=True)
 
 
 def test_unknown_aggregate_override_does_not_grant_publication(tmp_path, monkeypatch):
@@ -706,6 +821,7 @@ def test_retraction_and_index_use_committed_state_without_the_old_bundle(tmp_pat
     artifacts = _snapshot(dest / "study")
     assert set(artifacts) == {"index.md", "provenance.json"}
     assert "example.org" not in artifacts["index.md"].decode()
+    assert "hhplab:renderer-" not in artifacts["index.md"].decode()
     assert bundle.name not in artifacts["provenance.json"].decode()
     history = _page(dest / "study")["history"]
     assert history[0].keys() == {"published_at", "status"}

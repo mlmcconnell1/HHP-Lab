@@ -1,0 +1,149 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:release:package_audit",
+      "revision_id": "revision:release:package_audit:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "package_audit",
+      "repo_relative_path": "hhplab/results/package_audit.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "recorded_at": "2026-12-12T21:57:33Z",
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.results.lineage",
+          "hhplab.schema.measures",
+          "hhplab.schema.redistribution"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Inventory CSV and Parquet files throughout release packages, resolve measure permissions by scope, flag unmapped columns and bind decisions to the scanned files.",
+        "revision_reason": "coclab-release-data-tiers-irlvy.2 and .3 package audit and external source inventory",
+        "source_spec": "docs/results-publication-spec.md"
+      }
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:release:source_records",
+      "revision_id": "revision:release:source_records:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "source_records",
+      "repo_relative_path": "hhplab/results/source_records.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "recorded_at": "2026-12-12T21:57:33Z",
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.registry.source_registry",
+          "hhplab.results.lineage",
+          "hhplab.schema.redistribution",
+          "hhplab.schema.results"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Connect release manifest inputs to exact registry identities, disclose unresolved inputs and check fetched or reader-supplied files against recorded hashes.",
+        "revision_reason": "coclab-release-data-tiers-irlvy.2 and .3 package audit and external source inventory",
+        "source_spec": "docs/results-publication-spec.md"
+      }
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:release:cli_sources",
+      "revision_id": "revision:release:cli_sources:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:cli",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "results_sources",
+      "repo_relative_path": "hhplab/cli/results_sources.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "recorded_at": "2026-12-12T21:57:33Z",
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.results.source_records"
+        ],
+        "layer": "interface",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Expose source inventory, acquisition and local verification through the results CLI with JSON and nonzero exits for incomplete or mismatched evidence.",
+        "revision_reason": "coclab-release-data-tiers-irlvy.2 and .3 package audit and external source inventory",
+        "source_spec": "docs/results-publication-spec.md"
+      }
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:cli_results",
+      "revision_id": "revision:results-v2:cli_results:3",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:cli",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "results",
+      "repo_relative_path": "hhplab/cli/results.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.results",
+          "hhplab.recipe",
+          "hhplab.storage",
+          "hhplab.schema",
+          "hhplab.cli.results_sources"
+        ],
+        "layer": "interface",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "publication": {
+          "change": "extend",
+          "dependency_allowlist": [
+            "hhplab.results.publish"
+          ],
+          "implementation_bead": "coclab-results-publication-qwqse.7",
+          "phase": "A",
+          "plan": "results-publication",
+          "plan_bead": "coclab-results-publication-qwqse.1",
+          "responsibility": "Add `results publish`, `publish-check` and `publish-index` JSON commands that delegate to publication application services; keep the existing results command group registration and Phase 1 commands."
+        },
+        "responsibility": "Route result, publication and package audit commands to application services. Register source record commands and preserve JSON output and exit codes.",
+        "source_spec": "docs/results-publication-spec.md",
+        "revision_reason": "coclab-release-data-tiers-irlvy.2 and .3 package audit and external source inventory"
+      },
+      "recorded_at": "2026-12-12T21:57:33Z"
+    }
+  ]
+}

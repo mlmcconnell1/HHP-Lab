@@ -307,6 +307,53 @@ when present. A match establishes order in the recipe ledger. An independently
 timestamped registration requires separate evidence. The site may collapse
 the research details and must render them on active and superseded pages.
 
+The publisher inserts one machine-readable HTML comment before the body text:
+
+```html
+<!-- hhplab:renderer-metadata:v1 {"primary_finding":"substitution","findings":[{"id":"substitution","compatible_with_state":"some_compatible"}]} -->
+```
+
+Its compact JSON object identifies the primary finding and gives each cited
+finding one `compatible_with_state`: `not_applicable`,
+`no_references_declared`, `none_compatible`, or `some_compatible`. For an
+inconclusive finding, the latter three values distinguish an undeclared
+reference list, a declared list with no compatible values, and one or more
+compatible values. The publisher still includes the corresponding supplied
+plain-language sentence in the body; consumers must preserve it verbatim and
+must not rebuild it from the state or from result rows. The explicit SVG to CSV
+association remains in `provenance.json` at `artifacts[].path` and
+`artifacts[].csv_path`; `artifacts[].row_filter.finding_id` identifies the
+finding plotted.
+
+Two distinct comment pairs bracket publisher-generated body regions:
+
+```html
+<!-- hhplab:renderer-section:v1:how_sure:start -->
+... publisher-generated "How sure are we?" text and figures ...
+<!-- hhplab:renderer-section:v1:how_sure:end -->
+<!-- hhplab:renderer-section:v1:research_details:start -->
+... publisher-generated "For researchers" text ...
+<!-- hhplab:renderer-section:v1:research_details:end -->
+```
+
+These comment markers, rather than heading text, identify the section bounds;
+authored Markdown may use the same headings without confusing a renderer. The
+publisher rejects the reserved prefix `<!-- hhplab:renderer-` in supplied
+narrative and fully rendered body content, including placeholder substitutions,
+before adding its markers. A consumer parses the metadata JSON and exact
+comment markers from the Markdown AST; it does not split the body on headings.
+The site renderer extracts these exact publisher-owned comments before its
+raw-HTML check and rendering pass. It continues to reject any other raw HTML
+in supplied narrative.
+
+This is an additive body contract under `publication_format_version: 1`.
+There are no new frontmatter or provenance keys, so existing strict format-1
+schemas remain valid and Markdown renderers that ignore comments retain the
+same visible content. Consumers that need primary-finding or section cues must
+read the `v1` comment contract; legacy bodies without it remain ordinary
+format-1 content but do not provide those renderer cues. Retraction tombstones
+contain no renderer comment or section markers.
+
 ### 4.5 `provenance.json`
 
 Record the verified public bundle URL and manifest SHA-256,
@@ -624,7 +671,8 @@ carry those results.
 - **Retracted:** publish a tombstone for an existing slug, with its question,
   `retraction_note` and only the history still safe to disclose. Strip
   previous figures, CSVs, detailed provenance and withdrawn bundle links
-  from the public package. Where retention is authorized, keep the prior
+  from the public package, including the renderer metadata and body boundaries
+  described in §4.4. Where retention is authorized, keep the prior
   release outside the site's public tree. The site operator must withdraw
   copies still served by the site or its asset host. Retraction uses the
   existing release identity and can proceed when the old bundle is
@@ -824,3 +872,89 @@ fixtures) unless noted.
 20. An allowed source with an empty `evidence` list, or one with
     `terms_origin: default_unknown`, blocks publication of every value that
     depends on it.
+
+## Required package audit
+
+Run `hhplab results audit-package <dir> --json` on the **final public
+directory** after assembling bundles, comparison tables and side files.
+Require a zero exit and a passing report before release. Repeat after
+any table changes. Bundle verification alone cannot check side files.
+
+The audit inventories CSV and Parquet columns recursively. Each file
+reports its scope, structural fields, measures grouped by source,
+redistribution terms and unmapped columns. Only explicit permission for
+the applicable scope passes. Investigate unknowns, unmapped fields and
+unreadable tables before releasing. Exclude restricted values, including
+ZORI derivatives. Review free text, charts and other formats separately.
+
+Keep the JSON result with the verification evidence. The table digest
+binds the sorted relative paths and file contents. It excludes the JSON
+receipt itself. A matching digest alone cannot certify publication rights.
+
+## Package data tiers
+
+Every release package separates its files into three data tiers. Unknown
+redistribution terms count as restricted until the study owner records a dated
+decision with evidence.
+
+### Always ship: study-owned data
+
+Ship the study's own curation and eligibility records, analysis panels, results
+bundles, and scripts needed to produce the published tables and figures. Limit
+analysis panels to the columns used by the models and reader-facing tables,
+plus identifiers, dispositions, flags, and per-row source references. Include
+these files so a reader can replay from the prepared study inputs without
+rebuilding them from upstream sources.
+
+### Public source records
+
+For every exact public input file, include its publisher, source URL, release or
+vintage, access date, SHA-256, any known archive snapshot URL, terms link, and
+redistribution status. Generate the inventory from the release manifest's
+`inputs.source_manifests` and the HHP-Lab source registry:
+
+```sh
+hhplab results sources record \
+  --manifest /path/to/release_manifest.json \
+  --output-dir /path/to/package \
+  --json
+```
+
+The command writes `external-sources.json` and `external-sources.md`. A raw
+input binds to a registry source by exact SHA-256. A derived input is linked to
+an upstream registry record only after the local derived file matches its
+manifest SHA-256 and all registry history for its curated path identifies one
+upstream SHA-256. A path match alone never selects among revised source files.
+The JSON record includes a shell-safe acquisition command. Running that command fetches
+the source and compares its bytes with the recorded digest. A mismatch reports
+the expected and actual hashes, explains that the source may have been revised
+or moved, and does not write the mismatched bytes to the requested output path.
+
+### Restricted source records
+
+Do not include a restricted upstream file or derived values that its terms
+restrict. Record the same source details and status as for a public source, but
+keep the file out of the release assets. Give readers a bring-your-own-copy
+check for local replay inputs:
+
+```sh
+hhplab results sources verify-local \
+  --record /path/to/external-sources.json \
+  --record-id '<record id>' \
+  --file /path/to/reader-owned-source \
+  --finding '<affected finding id>' \
+  --json
+```
+
+The local file must match the recorded SHA-256. The command reports the supplied
+finding IDs as dependent on that reader-owned source. The record does not infer
+which findings are affected: callers must identify them from the release's
+replay steps. Optional mirroring of a permitted public raw file is a separate
+release choice; it does not change the source record or its hash.
+
+The inventory exits nonzero and reports `incomplete` when no source files are
+listed, a registry match is missing or ambiguous, required source metadata is
+absent, or terms remain unknown. Keep the unresolved input paths and hashes in
+the review record and resolve them before describing the package as complete.
+Public records use relative paths or basenames only; machine-local absolute
+paths must not be published.

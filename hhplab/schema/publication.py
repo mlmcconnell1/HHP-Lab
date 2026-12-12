@@ -26,6 +26,12 @@ type PublicationStatus = Literal["active", "superseded", "retracted"]
 type FigureKind = Literal["estimate_plot"]
 type ReproducibilityStatus = Literal["pass", "partial", "fail", "not_run"]
 type ProvenanceTier = Literal["recipe_bundle"]
+type CompatibleWithState = Literal[
+    "not_applicable",
+    "no_references_declared",
+    "none_compatible",
+    "some_compatible",
+]
 
 BAND_VERDICT_VALUES = frozenset(
     {
@@ -263,6 +269,29 @@ class PublicationPageFinding(PublicationModel):
             )
         if self.base_verdict is not PublicVerdict.INCONCLUSIVE and self.compatible_with is not None:
             raise ValueError("compatible_with is only present for inconclusive findings")
+        return self
+
+
+class RendererFindingCue(PublicationModel):
+    """Finding identity and reference-state cue embedded in the Markdown body."""
+
+    id: StrictStr = Field(min_length=1)
+    compatible_with_state: CompatibleWithState
+
+
+class PublicationRendererCues(PublicationModel):
+    """Versioned renderer metadata emitted as an HTML comment in index.md."""
+
+    primary_finding: StrictStr = Field(min_length=1)
+    findings: list[RendererFindingCue] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_renderer_findings(self) -> PublicationRendererCues:
+        ids = [finding.id for finding in self.findings]
+        if len(ids) != len(set(ids)):
+            raise ValueError("renderer finding IDs must be unique")
+        if self.primary_finding not in ids:
+            raise ValueError("primary_finding must identify one renderer finding")
         return self
 
 
@@ -829,6 +858,7 @@ class PublicationSource(PublicationModel):
 
 __all__ = [
     "BandVerdict",
+    "CompatibleWithState",
     "FigureKind",
     "HeadlineVerdict",
     "PublicationHistoryEntry",
@@ -841,10 +871,12 @@ __all__ = [
     "PublicationProvenanceBundle",
     "PublicationBundleReference",
     "PublicationFigure",
+    "PublicationRendererCues",
     "PublicationSource",
     "PublicationStatus",
     "PublicVerdict",
     "ReproducibilityStatus",
     "SafeUnavailableReason",
     "ProvenanceTier",
+    "RendererFindingCue",
 ]

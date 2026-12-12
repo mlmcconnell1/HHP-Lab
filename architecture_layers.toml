@@ -165,11 +165,14 @@ plan = "results-recipe-v2"
 baseline_commit = "900a29f9891f949bef5aaae354f4055b01033497"
 intent_file = ".elements/elements.working-intent.jsonl"
 reconcile_request = ".elements/plans/results-recipe-v2.reconcile.json"
-final_pin = ".elements/plans/augmented-msa.pin-receipt.json"
+final_pin = ".elements/plans/release-data.pin-receipt.json"
 bead_map = ".elements/plans/results-recipe-v2.bead-map.jsonl"
 bead_export = ".beads/issues.jsonl"
 
 [results_v2.elements]
+"intent:release:package_audit" = { path = "hhplab/results/package_audit.py", kind = "semantic/module", parent = "intent:results-v2:results", layer = "application", change = "new", bead = "coclab-release-data-tiers-irlvy.2" }
+"intent:release:source_records" = { path = "hhplab/results/source_records.py", kind = "semantic/module", parent = "intent:results-v2:results", layer = "application", change = "new", bead = "coclab-release-data-tiers-irlvy.3" }
+"intent:release:cli_sources" = { path = "hhplab/cli/results_sources.py", kind = "semantic/module", parent = "intent:results-v2:cli", layer = "interface", change = "new", bead = "coclab-release-data-tiers-irlvy.3" }
 "intent:augmented-msa:geography" = { path = "hhplab/geographies/msa/augmented.py", kind = "semantic/module", parent = "intent:results-v2:hhplab", layer = "domain", change = "new", bead = "coclab-oiovz" }
 "intent:augmented-msa:audit" = { path = "hhplab/sources/augmented_msa_audit.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-oiovz" }
 "intent:augmented-msa:biennial" = { path = "hhplab/sources/augmented_msa_biennial.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-fuu2q" }
@@ -237,6 +240,9 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = { path = "hhplab/recipe/recipe_schema.py", kind = "semantic/module", parent = "intent:results-v2:recipe", layer = "application", change = "extend", bead = "coclab-ccwlh.6" }
 
 [results_v2.import_prefixes]
+"intent:release:package_audit" = ["hhplab.results.lineage", "hhplab.schema.measures", "hhplab.schema.redistribution"]
+"intent:release:source_records" = ["hhplab.registry.source_registry", "hhplab.results.lineage", "hhplab.schema.redistribution", "hhplab.schema.results"]
+"intent:release:cli_sources" = ["hhplab.results.source_records"]
 "intent:augmented-msa:geography" = ["hhplab.geographies.coc.coc_io", "hhplab.geographies.msa.coverage", "hhplab.geographies.xwalks.county", "hhplab.sources.augmented_msa_controls", "hhplab.storage.provenance"]
 "intent:augmented-msa:audit" = []
 "intent:augmented-msa:biennial" = ["hhplab.geographies.msa.augmented", "hhplab.sources.augmented_msa_counts"]
@@ -250,7 +256,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:results-v2:analysis_dispatch" = ["hhplab.analysis", "hhplab.schema", "hhplab.recipe.results_plan"]
 "intent:results-v2:bands" = ["hhplab.schema"]
 "intent:results-v2:bundle" = ["hhplab.schema", "hhplab.storage", "hhplab.results.report", "hhplab.results.lineage"]
-"intent:results-v2:cli_results" = ["hhplab.results", "hhplab.recipe", "hhplab.storage", "hhplab.schema"]
+"intent:results-v2:cli_results" = ["hhplab.results", "hhplab.recipe", "hhplab.storage", "hhplab.schema", "hhplab.cli.results_sources"]
 "intent:results-v2:derive" = ["hhplab.schema"]
 "intent:results-v2:diagnostics" = ["hhplab.schema"]
 "intent:results-v2:ledger" = ["hhplab.schema", "hhplab.storage"]
@@ -279,6 +285,9 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = []
 
 [results_v2.responsibilities]
+"intent:release:package_audit" = "Inventory CSV and Parquet files throughout release packages, resolve measure permissions by scope, flag unmapped columns and bind decisions to the scanned files."
+"intent:release:source_records" = "Connect release manifest inputs to exact registry identities, disclose unresolved inputs and check fetched or reader-supplied files against recorded hashes."
+"intent:release:cli_sources" = "Expose source inventory, acquisition and local verification through the results CLI with JSON and nonzero exits for incomplete or mismatched evidence."
 "intent:augmented-msa:geography" = "Build versioned whole-CoC metro rosters, memberships, geometry witnesses and county crosswalks with coverage evidence."
 "intent:augmented-msa:audit" = "Report informational PIT and HIC checks for endpoints, areas and annual pairs without deciding eligibility."
 "intent:augmented-msa:biennial" = "Screen two-year spans with a missing middle PIT count against both annual boundary steps and documented count-method decisions. Consume the supplied archive independently of panel assembly."
@@ -306,7 +315,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:results-v2:bundle" = "Portable bundle writer, original/resolved/execution separation, manifest and hashes, partial/failure bundles; delegate report rendering."
 "intent:results-v2:cli_commands" = "Register new results group alongside existing commands without eager implementation ownership."
 "intent:results-v2:cli_recipe" = "Delegate v2 preflight appropriately; preserve v1 recipe build behavior."
-"intent:results-v2:cli_results" = "New results check/run/lock/history/verify group; JSON and exit codes; delegates application services."
+"intent:results-v2:cli_results" = "Route result, publication and package audit commands to application services. Register source record commands and preserve JSON output and exit codes."
 "intent:results-v2:correlation" = "Resolved-frame listwise Pearson/Spearman, no silent sample changes; preserve path API."
 "intent:results-v2:covariate_catalog" = "Declare reviewed redistribution terms and evidence for source specs; unknown default."
 "intent:results-v2:derive" = "Pure masks and closed derivation operations over full keyed panels; retain mask/baseline lineage; never silently drop rows."
@@ -352,7 +361,7 @@ bead_export = ".beads/issues.jsonl"
 [results_publication]
 plan = "results-publication"
 reconcile_request = ".elements/plans/results-publication.reconcile.json"
-final_pin = ".elements/plans/augmented-msa.pin-receipt.json"
+final_pin = ".elements/plans/release-data.pin-receipt.json"
 
 [results_publication.elements]
 "intent:results-publication:publication_schema" = { path = "hhplab/schema/publication.py", kind = "semantic/module", parent = "intent:results-v2:schema", layer = "contracts", change = "new", bead = "coclab-results-publication-qwqse.3" }

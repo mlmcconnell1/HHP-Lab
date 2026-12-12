@@ -400,6 +400,101 @@ def test_fit_skip_reason(n_pairs, vary_exposure, expected_reason):
     assert PILOT.fit_skip_reason(frame) == expected_reason
 
 
+def test_sheltered_pair_eligibility_uses_sheltered_ledger_decisions(tmp_path):
+    exclusion = 3
+    panel = pd.DataFrame(
+        [
+            {
+                "area_id": area,
+                "anchor_cbsa": cbsa,
+                "year": year,
+                "pit_unsheltered": 10 + year - 2018,
+                "sheltered_count": 20 + year - 2018,
+                "pit_sheltered": 20 + year - 2018,
+                "pit_total": 30 + 2 * (year - 2018),
+                "shelter_beds": 30 + year - 2018,
+                "population": 1000 + year - 2018,
+                "pit_status": "observed",
+                "hic_status": "observed",
+                "unemployment_rate_annual_m13": 4.0 + (year - 2018) / 10,
+                "unemployment_rate_matched_2024_25": 4.0 + (year - 2018) / 10,
+            }
+            for area, cbsa in (("area-1", "10000"), ("area-2", "20000"))
+            for year in (2018, 2019)
+        ]
+    )
+    ledger = pd.DataFrame(
+        [
+            {
+                "area_id": area,
+                "anchor_cbsa": cbsa,
+                "first_year": 2018,
+                "last_year": 2019,
+                "disposition": pit_disposition,
+                "pit_disposition": pit_disposition,
+                "sheltered_disposition": sheltered_disposition,
+                "first_year_pit_sheltered_exclusion": exclusion,
+                "sheltered_reason": "fixture decision",
+                "reason": "fixture decision",
+                "flags": "",
+                "sheltered_flags": "",
+                "sheltered_complete": True,
+                "sheltered_max_flag_level": "none",
+            }
+            for area, cbsa, pit_disposition, sheltered_disposition in (
+                ("area-1", "10000", "held", "accepted"),
+                ("area-2", "20000", "accepted", "held"),
+            )
+        ]
+    )
+    panel_path, ledger_path = tmp_path / "panel.parquet", tmp_path / "ledger.parquet"
+    panel.to_parquet(panel_path)
+    ledger.to_parquet(ledger_path)
+
+    pairs = PILOT.build_augmented_pairs(
+        panel_path, ledger_path, exclusions={}, outcome="sheltered"
+    )
+
+    assert pairs.sheltered_eligible.tolist() == [True, False]
+    assert pairs.unsheltered_eligible.tolist() == [False, True]
+    assert pairs.first_sheltered_count.eq(20).all()
+    assert pairs.d_sheltered.eq(1 + exclusion).all()
+    assert pairs.loc[1, "hold_or_missing_reason"] == "fixture decision"
+
+
+@pytest.mark.parametrize(
+    "flags,expected",
+    [
+        ("sheltered_exceeds_year_round_beds", True),
+        ("other|sheltered_non_year_round_capacity", True),
+        ("other", False),
+        ("", False),
+    ],
+)
+def test_sheltered_excess_screen_uses_reviewed_flags(flags, expected):
+    frame = pd.DataFrame({"analysis_flags": [flags]})
+    assert PILOT.has_sheltered_excess_flags(frame).tolist() == [expected]
+
+
+def test_sheltered_outcome_is_added_only_to_selected_public_projection():
+    frame = pd.DataFrame(
+        {
+            "d_unsheltered": [1],
+            "d_sheltered": [2],
+            "first_sheltered_count": [10],
+            "last_sheltered_count": [12],
+        }
+    )
+
+    default_projection = PILOT.public_sidefile(frame)
+    sheltered_projection = PILOT.public_sidefile(frame, sheltered=True)
+
+    assert "d_sheltered" not in default_projection
+    assert {"d_sheltered", "first_sheltered_count", "last_sheltered_count"} <= set(
+        sheltered_projection
+    )
+
+
 def test_substitute_bed_change_keeps_primary_values_when_alternative_is_missing():
     frame = pd.DataFrame(
         {
@@ -449,7 +544,7 @@ WITHHELD = {"path": "panels/cbsa.parquet", "reason": "withheld_input"}
 MISSING = {"path": "tables/x.csv", "reason": "missing_copy"}
 # The two reasons a real strict public bundle reported on 2026-12-10.
 WITHHELD_BY_TERMS = {"path": "tables/coefficients.csv",
-                     "reason": PILOT.SOURCE_TERMS_WITHHELD_REASON}
+                     "reason": "source_terms_withheld"}
 PANEL_WITHHELD = {"path": "panels/cbsa.parquet", "reason": "required_panel_withheld"}
 VERIFICATION_CASES = [
     # (label, report, public, acceptable)
@@ -478,3 +573,18 @@ VERIFICATION_CASES = [
 )
 def test_verification_acceptable(report, public, acceptable):
     assert PILOT.verification_acceptable(report, public=public) is acceptable
+
+
+@pytest.mark.parametrize("column,status", [("year", "pass"), ("lag_zori", "fail")])
+def test_public_receipt_records_audit_before_release(tmp_path, column, status):
+    (tmp_path / "side.csv").write_text(f"{column}\n2024\n")
+    if status == "fail":
+        with pytest.raises(RuntimeError, match="Public package audit failed"):
+            PILOT.write_public_receipt(tmp_path)
+    else:
+        assert PILOT.write_public_receipt(tmp_path)["status"] == status
+    receipt = json.loads((tmp_path / "verification_receipt.json").read_text())
+    audit = receipt["package_audit"]
+    assert audit["status"] == status
+    assert audit["files"][0]["path"] == "side.csv"
+    assert audit["audited_tables_sha256"] == PILOT.audit_package(tmp_path).audited_tables_sha256

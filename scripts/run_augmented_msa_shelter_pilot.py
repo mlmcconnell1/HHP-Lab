@@ -18,6 +18,8 @@ import pandas as pd
 import yaml
 
 from hhplab.recipe.loader import load_recipe
+from hhplab.results.lineage import SOURCE_TERMS_WITHHELD_CODE
+from hhplab.results.package_audit import audit_package
 from hhplab.results.runner import run_results
 from hhplab.results.verify import verify_bundle
 from hhplab.sources.augmented_msa_counts import FIRST_YEAR_COUNT_EXCLUSIONS
@@ -40,6 +42,9 @@ LEDGER_NAME = "augmented_msa_pair_ledger_v1.parquet"
 RELATIVE_BED_CHANGE_THRESHOLD = 0.60
 # Keep the original 1,000-bed screen to show its large-metro sensitivity explicitly.
 ABSOLUTE_BED_CHANGE_THRESHOLD = 1000
+SHELTERED_EXCESS_FLAGS = frozenset(
+    {"sheltered_exceeds_year_round_beds", "sheltered_non_year_round_capacity"}
+)
 MIN_FIT_PAIRS = 10
 STUDY_EXCLUSION_COLUMNS = (
     "area_id",
@@ -258,6 +263,33 @@ PUBLIC_SOURCE_BENCHMARK_COLUMNS = (
 PUBLIC_SOURCE_ACCEPTED_COLUMNS = (
     *BENCHMARK_PAIR_KEY_COLUMNS,
     *BENCHMARK_ENDPOINT_COLUMNS,
+)
+PUBLIC_SHELTERED_SIDEFILE_COLUMNS = (
+    "d_sheltered",
+    "first_sheltered_count",
+    "first_sheltered_count_adjusted",
+    "last_sheltered_count",
+    "sheltered_disposition",
+    "sheltered_reason",
+    "sheltered_complete",
+    "sheltered_eligible",
+    "sheltered_flags",
+    "sheltered_analysis_flags",
+    "sheltered_max_flag_level",
+    "sheltered_exclusion_reason",
+)
+PUBLIC_SHELTERED_PANEL_COLUMNS = (
+    "sheltered_count",
+    "sheltered_status",
+    "sheltered_pit_year_round_beds_ratio",
+    "sheltered_pit_exceeds_year_round_beds",
+)
+PUBLIC_SHELTERED_LEDGER_COLUMNS = (
+    "sheltered_disposition",
+    "sheltered_reason",
+    "sheltered_flags",
+    "sheltered_complete",
+    "sheltered_max_flag_level",
 )
 REPLAY_ENVIRONMENT_PACKAGES = (
     "numpy",
@@ -495,6 +527,15 @@ def within_combined_bed_change(
     return passes_absolute & passes_relative
 
 
+def has_sheltered_excess_flags(
+    frame: pd.DataFrame, *, column: str = "analysis_flags"
+) -> pd.Series:
+    """Mark rows carrying a reviewed sheltered-count excess/capacity flag."""
+    return frame[column].fillna("").map(
+        lambda value: bool(SHELTERED_EXCESS_FLAGS & set(str(value).split("|")))
+    )
+
+
 def substitute_bed_change(frame: pd.DataFrame, alternative_column: str) -> tuple[pd.DataFrame, int]:
     """Use an alternative bed change where available and primary beds elsewhere."""
     if alternative_column not in frame:
@@ -529,8 +570,14 @@ def fit_skip_reason(
 
 
 def build_augmented_pairs(
-    panel_path: Path, ledger_path: Path, exclusions: dict[str, str] | None = None
+    panel_path: Path,
+    ledger_path: Path,
+    exclusions: dict[str, str] | None = None,
+    *,
+    outcome: str = "unsheltered",
 ) -> pd.DataFrame:
+    if outcome not in {"unsheltered", "sheltered"}:
+        raise ValueError("Outcome must be 'unsheltered' or 'sheltered'.")
     exclusions = read_study_exclusions()["augmented"] if exclusions is None else exclusions
     panel = pd.read_parquet(panel_path)
     ledger = pd.read_parquet(ledger_path)
@@ -589,6 +636,19 @@ def build_augmented_pairs(
     pairs["year"] = pairs["last_year"].astype(int)
     pairs["msa_id"] = pairs["anchor_cbsa"].astype(str)
     pairs["d_unsheltered"] = pairs["last_pit_unsheltered"] - pairs["first_pit_unsheltered"]
+    if outcome == "sheltered" and {
+        "first_sheltered_count",
+        "last_sheltered_count",
+    } <= set(pairs):
+        first_exclusion = pairs.get(
+            "first_year_pit_sheltered_exclusion", pd.Series(0, index=pairs.index)
+        ).fillna(0)
+        pairs["first_sheltered_count_adjusted"] = (
+            pairs["first_sheltered_count"] - first_exclusion
+        )
+        pairs["d_sheltered"] = (
+            pairs["last_sheltered_count"] - pairs["first_sheltered_count_adjusted"]
+        )
     pairs["d_beds"] = pairs["last_shelter_beds"] - pairs["first_shelter_beds"]
     if {
         "first_panel_all_columns_shelter_beds",
@@ -643,6 +703,54 @@ def build_augmented_pairs(
     pairs["analysis_flags"] = pairs["flags"].fillna("")
     if "max_flag_level" not in pairs:
         pairs["max_flag_level"] = pairs["analysis_flags"].map(max_flag_level)
+    if outcome == "sheltered":
+        pairs["unsheltered_eligible"] = pairs["eligible"]
+        required_sheltered = {
+            "d_sheltered",
+            "sheltered_disposition",
+            "sheltered_reason",
+            "sheltered_complete",
+            "sheltered_flags",
+        }
+        if missing := required_sheltered - set(pairs.columns):
+            raise ValueError(
+                f"Sheltered outcome inputs are missing {sorted(missing)}; "
+                "use recipe-inputs-sheltered2."
+            )
+        pairs["sheltered_exclusion_reason"] = pairs["msa_id"].map(exclusions).fillna("")
+        counts_present = (
+            pairs.sheltered_complete.eq(True).fillna(False)
+            & pairs["d_sheltered"].notna()
+            & pairs["d_beds"].notna()
+        )
+        pairs["sheltered_eligible"] = (
+            pairs.sheltered_disposition.eq(ACCEPTED)
+            & counts_present
+            & pairs.complete_controls
+            & pairs.sheltered_exclusion_reason.eq("")
+        )
+        pairs["sheltered_analysis_flags"] = pairs.sheltered_flags.fillna("")
+        pairs["sheltered_max_flag_level"] = pairs.get(
+            "sheltered_max_flag_level", pairs["sheltered_analysis_flags"].map(max_flag_level)
+        )
+        pairs["eligible"] = pairs["sheltered_eligible"]
+        pairs["analysis_flags"] = pairs["sheltered_analysis_flags"]
+        pairs["max_flag_level"] = pairs["sheltered_max_flag_level"]
+        pairs["hold_or_missing_reason"] = np.select(
+            [
+                pairs.sheltered_disposition.ne(ACCEPTED),
+                ~counts_present,
+                ~pairs.complete_controls,
+                pairs.sheltered_exclusion_reason.ne(""),
+            ],
+            [
+                pairs.sheltered_reason.fillna("Sheltered pair is not accepted"),
+                "Missing sheltered endpoint counts or bed inventory",
+                "Missing controls",
+                pairs.sheltered_exclusion_reason,
+            ],
+            default="",
+        )
     return pairs
 
 
@@ -674,10 +782,13 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
     return triplets
 
 
-def public_sidefile(frame: pd.DataFrame) -> pd.DataFrame:
+def public_sidefile(frame: pd.DataFrame, *, sheltered: bool = False) -> pd.DataFrame:
     """Project a joined pair or triplet frame to its declared public columns."""
-    prior = tuple(f"{column}_prior" for column in PUBLIC_SIDEFILE_COLUMNS)
-    return public_source_frame(frame, PUBLIC_SIDEFILE_COLUMNS + prior)
+    columns = PUBLIC_SIDEFILE_COLUMNS
+    if sheltered:
+        columns += PUBLIC_SHELTERED_SIDEFILE_COLUMNS
+    prior = tuple(f"{column}_prior" for column in columns)
+    return public_source_frame(frame, columns + prior)
 
 
 def public_source_frame(frame: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
@@ -686,12 +797,9 @@ def public_source_frame(frame: pd.DataFrame, columns: Sequence[str]) -> pd.DataF
     return frame.loc[:, selected].copy()
 
 
-# Unavailable-artifact reasons that strict public mode produces by design. The
-# bundle writer (hhplab/results/bundle.py, lineage.py) records withheld artifacts
-# with a prose reason rather than a code, so that sentence is listed verbatim.
-SOURCE_TERMS_WITHHELD_REASON = "Source redistribution terms do not permit this artifact."
+# Strict public mode may omit these inputs by design.
 PUBLIC_WITHHOLDING_REASONS = frozenset({
-    SOURCE_TERMS_WITHHELD_REASON,
+    SOURCE_TERMS_WITHHELD_CODE,
     "withheld_input",
     "required_panel_withheld",
     "required_site_source_withheld",
@@ -722,7 +830,7 @@ def verification_acceptable(verification: dict, *, public: bool) -> bool:
 
 
 def panel_source_lineage(
-    sample_columns: Sequence[str], geo: str = "geo_id"
+    sample_columns: Sequence[str], geo: str = "geo_id", outcome: str = "d_unsheltered"
 ) -> dict[str, tuple[str, ...]]:
     """Per-column Results V2 source lineage for the shelter pilot panel.
 
@@ -737,7 +845,7 @@ def panel_source_lineage(
         geo: geo_sources,
         "year": ("hud/pit", "hud/hic"),
         **{column: () for column in sample_columns},
-        "d_unsheltered": ("hud/pit", "hhplab/augmented_msa_count_curation"),
+        outcome: ("hud/pit", "hhplab/augmented_msa_count_curation"),
         "d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
         "lag_d_beds_per_100": ("hud/hic", "hhplab/augmented_msa_count_curation"),
         "d_population": (
@@ -761,6 +869,7 @@ def _runner(
     geometry: dict,
     lagged: bool = False,
     adjust_current_beds: bool = False,
+    outcome: str = "d_unsheltered",
     public: bool = False,
 ) -> dict:
     reason = fit_skip_reason(
@@ -786,12 +895,14 @@ def _runner(
         for column in ("first_year", "last_year", "analysis_flags", "max_flag_level")
         if column in panel
     ]
-    model_columns = [
-        "d_unsheltered", "d_beds_per_100", "lag_d_beds_per_100", *CONTROLS
-    ]
+    if outcome not in {"d_unsheltered", "d_sheltered"}:
+        raise ValueError(f"Unsupported pilot outcome {outcome!r}.")
+    model_columns = [outcome, "d_beds_per_100", "lag_d_beds_per_100", *CONTROLS]
     key_columns = ["geo_id"] if geo == "geo_id" else ["geo_id", geo]
     panel = panel[[*key_columns, "year", *sample_columns, *model_columns]].copy()
-    panel.attrs["results_source_lineage_by_column"] = panel_source_lineage(sample_columns, geo)
+    panel.attrs["results_source_lineage_by_column"] = panel_source_lineage(
+        sample_columns, geo, outcome
+    )
     exp = "lag_d_beds_per_100" if lagged else "d_beds_per_100"
     predictors = [exp, "d_beds_per_100"] if adjust_current_beds else [exp]
     start = 2012 if lagged else 2011
@@ -832,7 +943,7 @@ def _runner(
                             "to_geometry": geometry,
                             "method": "identity",
                             "measures": [
-                                "d_unsheltered",
+                outcome,
                                 "d_beds_per_100",
                                 "lag_d_beds_per_100",
                                 *CONTROLS,
@@ -850,7 +961,7 @@ def _runner(
                 "method": "regression",
                 "input": "panels.cbsa",
                 "sample": {"years": {"from": start, "to": 2025}},
-                "outcome": "d_unsheltered",
+                "outcome": outcome,
                 "predictors": predictors,
                 "controls": CONTROLS,
                 "fixed_effects": ["year"],
@@ -903,6 +1014,17 @@ def _runner(
     }
 
 
+def write_public_receipt(out: Path) -> dict:
+    """Persist failed audits too, so the rejected columns are inspectable."""
+    report = audit_package(out).to_dict()
+    report["package"] = "."
+    receipt = out / "verification_receipt.json"
+    receipt.write_text(json.dumps({"package_audit": report}, indent=2) + "\n", encoding="utf-8")
+    if report["status"] != "pass":
+        raise RuntimeError(f"Public package audit failed. Review {receipt} before release.")
+    return {key: report[key] for key in ("status", "file_count", "audited_tables_sha256")}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, default=INPUTS)
@@ -923,6 +1045,12 @@ def main() -> None:
         "--public",
         action="store_true",
         help="Write a strict public candidate bundle; unresolved source terms are withheld.",
+    )
+    parser.add_argument(
+        "--outcome",
+        choices=("unsheltered", "sheltered"),
+        default="unsheltered",
+        help="Count outcome to model. Sheltered requires recipe-inputs-sheltered2.",
     )
     args = parser.parse_args()
     out = args.output_dir.resolve()
@@ -954,7 +1082,9 @@ def main() -> None:
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f"Output directory must be empty: {out}")
     out.mkdir(parents=True, exist_ok=True)
-    augmented = build_augmented_pairs(panel_path, ledger_path, exclusions["augmented"])
+    augmented = build_augmented_pairs(
+        panel_path, ledger_path, exclusions["augmented"], outcome=args.outcome
+    )
     augmented["pair_key"] = [
         f"{geo}:{start}:{end}"
         for geo, start, end in zip(
@@ -984,7 +1114,7 @@ def main() -> None:
         ("d_all_columns_beds", "augmented-all-columns"),
         ("d_sensitivity_beds", "augmented-matched-category-sensitivity"),
     ):
-        if exposure not in eligible_augmented:
+        if args.outcome == "sheltered" or exposure not in eligible_augmented:
             continue
         substituted_pairs, n_substituted = substitute_bed_change(eligible_augmented, exposure)
         alternative_bed_samples[label] = {
@@ -1056,9 +1186,12 @@ def main() -> None:
         ("augmented_common_triplets", aug_trip_common),
         ("benchmark_common_triplets", bench_trip_common),
     ):
-        (public_sidefile(data) if args.public else data).to_csv(
-            out / f"{name}.csv", index=False
+        sidefile = (
+            public_sidefile(data, sheltered=args.outcome == "sheltered")
+            if args.public
+            else data
         )
+        sidefile.to_csv(out / f"{name}.csv", index=False)
     geometry_aug = {"type": "augmented_msa", "source": "augmented_msa_v1"}
     geometry_old = {"type": "metro", "source": "census_msa_2023"}
     outputs = []
@@ -1292,77 +1425,156 @@ def main() -> None:
             True,
         ),
     ):
-        outputs.append(
-            _runner(
-                data, label=label, out=out, geo=geo, geometry=geometry,
-                lagged=lagged, public=args.public,
+        if args.outcome == "unsheltered":
+            outputs.append(
+                _runner(
+                    data, label=label, out=out, geo=geo, geometry=geometry,
+                    lagged=lagged, public=args.public,
+                )
             )
-        )
-    outputs.append(
-        _runner(
-            aug_triplets,
-            label="augmented-lag-adjust-current-beds",
-            out=out,
-            geo="area_id",
-            geometry=geometry_aug,
-            lagged=True,
-            adjust_current_beds=True,
-            public=args.public,
-        )
-    )
-    for label, sample in alternative_bed_samples.items():
-        robust_pairs = sample["pairs"]
+    if args.outcome == "unsheltered":
         outputs.append(
             _runner(
-                robust_pairs,
-                label=label,
-                out=out,
-                geo="area_id",
-                geometry=geometry_aug,
-                public=args.public,
-            )
-        )
-        robust_triplets = sample["triplets"]
-        outputs.append(
-            _runner(
-                robust_triplets,
-                label=f"{label}-lag",
+                aug_triplets,
+                label="augmented-lag-adjust-current-beds",
                 out=out,
                 geo="area_id",
                 geometry=geometry_aug,
                 lagged=True,
+                adjust_current_beds=True,
                 public=args.public,
             )
         )
+        for label, sample in alternative_bed_samples.items():
+            robust_pairs = sample["pairs"]
+            outputs.append(
+                _runner(
+                    robust_pairs,
+                    label=label,
+                    out=out,
+                    geo="area_id",
+                    geometry=geometry_aug,
+                    public=args.public,
+                )
+            )
+            robust_triplets = sample["triplets"]
+            outputs.append(
+                _runner(
+                    robust_triplets,
+                    label=f"{label}-lag",
+                    out=out,
+                    geo="area_id",
+                    geometry=geometry_aug,
+                    lagged=True,
+                    public=args.public,
+                )
+            )
+    else:
+        sheltered = augmented.loc[augmented.sheltered_eligible].copy()
+        sheltered_triplets = build_triplets(sheltered, "area_id")
+        common_outcome_pairs = sheltered.loc[sheltered.unsheltered_eligible]
+        common_outcome_triplets = build_triplets(
+            common_outcome_pairs.assign(eligible=True), "area_id"
+        )
+        no_excess = sheltered.loc[~has_sheltered_excess_flags(sheltered)]
+        no_excess_triplets = sheltered_triplets.loc[
+            ~has_sheltered_excess_flags(sheltered_triplets)
+            & ~has_sheltered_excess_flags(
+                sheltered_triplets, column="analysis_flags_prior"
+            )
+        ]
+        no_caution = sheltered.loc[
+            sheltered.sheltered_max_flag_level.map(FLAG_LEVEL_ORDER.__getitem__).lt(
+                FLAG_LEVEL_ORDER["caution"]
+            )
+        ]
+        no_caution_triplets = build_triplets(no_caution, "area_id")
+        no_huge_beds = sheltered.loc[within_absolute_bed_change(sheltered)]
+        no_huge_beds_triplets = sheltered_triplets.loc[
+            within_absolute_bed_change(sheltered_triplets, change_column="lag_d_beds")
+        ]
+        no_nyc_chicago = sheltered.loc[
+            ~sheltered.anchor_cbsa.astype(str).isin({"16980", "35620"})
+        ]
+        no_nyc_chicago_triplets = build_triplets(no_nyc_chicago, "area_id")
+        for label, sample, lagged in (
+            ("sheltered-all", sheltered, False),
+            ("sheltered-unsheltered-common", common_outcome_pairs, False),
+            ("sheltered-no-excess-occupancy", no_excess, False),
+            ("sheltered-no-caution-material", no_caution, False),
+            ("sheltered-no-bed-change-over-1000", no_huge_beds, False),
+            ("sheltered-no-nyc-chicago", no_nyc_chicago, False),
+            ("sheltered-lag-all", sheltered_triplets, True),
+            ("sheltered-lag-unsheltered-common", common_outcome_triplets, True),
+            ("sheltered-lag-no-excess-occupancy", no_excess_triplets, True),
+            ("sheltered-lag-no-caution-material", no_caution_triplets, True),
+            ("sheltered-lag-no-bed-change-over-1000", no_huge_beds_triplets, True),
+            ("sheltered-lag-no-nyc-chicago", no_nyc_chicago_triplets, True),
+        ):
+            outputs.append(
+                _runner(
+                    sample,
+                    label=label,
+                    out=out,
+                    geo="area_id",
+                    geometry=geometry_aug,
+                    lagged=lagged,
+                    outcome="d_sheltered",
+                    public=args.public,
+                )
+            )
     benchmark["disposition"] = np.where(
         benchmark.exclusion_reason.eq(""), "accepted", "excluded_by_shelter_design"
     )
     benchmark["hold_or_missing_reason"] = benchmark.exclusion_reason
-    coverage = pd.concat(
-        [augmented.assign(panel="augmented"), benchmark.assign(panel="benchmark")],
-        ignore_index=True,
-        sort=False,
-    )
+    if args.outcome == "sheltered":
+        coverage = augmented.assign(
+            panel="augmented_sheltered",
+            disposition=augmented.sheltered_disposition,
+        )
+    else:
+        coverage = pd.concat(
+            [augmented.assign(panel="augmented"), benchmark.assign(panel="benchmark")],
+            ignore_index=True,
+            sort=False,
+        )
     coverage.groupby(
         ["panel", "first_year", "last_year", "disposition"], dropna=False
     ).size().rename("pair_count").reset_index().to_csv(
         out / "cohort_year_coverage.csv", index=False
     )
-    augmented[
-        [
-            "area_id",
-            "anchor_cbsa",
-            "first_year",
-            "last_year",
-            "disposition",
-            "reason",
-            "flags",
-            "complete_counts",
-            "eligible",
-            "exclusion_reason",
-            "hold_or_missing_reason",
-        ]
-    ].to_csv(out / "pair_coverage_reasons.csv", index=False)
+    if args.outcome == "sheltered":
+        augmented[
+            [
+                "area_id",
+                "anchor_cbsa",
+                "first_year",
+                "last_year",
+                "sheltered_disposition",
+                "sheltered_reason",
+                "sheltered_flags",
+                "sheltered_complete",
+                "sheltered_eligible",
+                "sheltered_exclusion_reason",
+                "hold_or_missing_reason",
+            ]
+        ].to_csv(out / "pair_coverage_reasons.csv", index=False)
+    else:
+        augmented[
+            [
+                "area_id",
+                "anchor_cbsa",
+                "first_year",
+                "last_year",
+                "disposition",
+                "reason",
+                "flags",
+                "complete_counts",
+                "eligible",
+                "exclusion_reason",
+                "hold_or_missing_reason",
+            ]
+        ].to_csv(out / "pair_coverage_reasons.csv", index=False)
     benchmark[
         [
             "msa_id",
@@ -1404,7 +1616,7 @@ def main() -> None:
                     "fit": record["label"],
                     "n_pairs": record["n_pairs"],
                     "n_areas": record["n_areas"],
-                    "reason": SOURCE_TERMS_WITHHELD_REASON,
+                    "reason": SOURCE_TERMS_WITHHELD_CODE,
                 }
             )
             continue
@@ -1427,7 +1639,13 @@ def main() -> None:
                 "areas": fit_row["n_clusters"],
             }
         )
-    pd.DataFrame(estimates).to_csv(out / "coefficient_comparison.csv", index=False)
+    pd.DataFrame(
+        estimates,
+        columns=[
+            "sample", "term", "estimate", "se", "ci_lo", "ci_hi", "ci_level",
+            "p", "n", "n_clusters", "areas",
+        ],
+    ).to_csv(out / "coefficient_comparison.csv", index=False)
     pd.DataFrame(
         withheld_estimates, columns=["fit", "n_pairs", "n_areas", "reason"]
     ).to_csv(out / "withheld_estimates.csv", index=False)
@@ -1442,10 +1660,14 @@ def main() -> None:
     if args.public:
         source_frames = {
             PANEL_NAME: public_source_frame(
-                pd.read_parquet(panel_path), PUBLIC_SOURCE_PANEL_COLUMNS
+                pd.read_parquet(panel_path),
+                PUBLIC_SOURCE_PANEL_COLUMNS
+                + (PUBLIC_SHELTERED_PANEL_COLUMNS if args.outcome == "sheltered" else ()),
             ),
             LEDGER_NAME: public_source_frame(
-                pd.read_parquet(args.input_dir / LEDGER_NAME), PUBLIC_SOURCE_LEDGER_COLUMNS
+                pd.read_parquet(args.input_dir / LEDGER_NAME),
+                PUBLIC_SOURCE_LEDGER_COLUMNS
+                + (PUBLIC_SHELTERED_LEDGER_COLUMNS if args.outcome == "sheltered" else ()),
             ),
             "benchmark_pairs.parquet": public_source_frame(
                 pd.read_parquet(benchmark_path), PUBLIC_SOURCE_BENCHMARK_COLUMNS
@@ -1478,9 +1700,15 @@ def main() -> None:
             f"| {row['sample']} | {row['n']} | {row['n_clusters']} | {row['estimate']:.2f} | "
             f"[{row['ci_lo']:.2f}, {row['ci_hi']:.2f}] |"
         )
+    disposition_column = (
+        "sheltered_disposition" if args.outcome == "sheltered" else "disposition"
+    )
     without_controls = augmented.loc[
-        augmented.disposition.eq(ACCEPTED) & ~augmented.complete_controls
+        augmented[disposition_column].eq(ACCEPTED) & ~augmented.complete_controls
     ]
+    n_accepted = int(augmented[disposition_column].eq(ACCEPTED).sum())
+    n_held = int(augmented[disposition_column].eq("held").sum())
+    n_unavailable = int(augmented[disposition_column].eq("unavailable").sum())
     n_benchmark = int(benchmark.eligible.sum())
     new_triplet_count = int(
         (~aug_triplets.anchor_cbsa.astype(str).isin(benchmark_area_ids)).sum()
@@ -1499,25 +1727,75 @@ def main() -> None:
         )
         else ""
     )
+    study_scope = (
+        "The sheltered endpoint exclusion is subtracted from the first sheltered count once. "
+        "Sheltered eligibility, flags, and reasons use the sheltered-specific pair ledger."
+        if args.outcome == "sheltered"
+        else (
+            "The 2024–25 pair uses January–September and November–December in both years. "
+            "Earlier pairs use the full annual unemployment averages. Bridgeport (14860) "
+            "stays outside the shelter study sample. Manchester–Nashua (31700) is included "
+            "through its documented 11-municipality reporting footprint, with controls for "
+            "the same towns; it is left out of the frozen benchmark comparison only."
+        )
+    )
+    coverage_summary = (
+        f"The sheltered ledger has {n_accepted} accepted, {n_held} held, and "
+        f"{n_unavailable} unavailable pairs. {len(without_controls)} accepted pairs have "
+        "incomplete controls."
+        if args.outcome == "sheltered"
+        else (
+            f"The augmented ledger has {n_accepted} accepted, {n_held} held, and "
+            f"{n_unavailable} unavailable pairs. {len(without_controls)} accepted pairs have "
+            f"incomplete controls. The benchmark has {n_benchmark} eligible pairs, including "
+            f"{len(common)} eligible in both samples. {north_port_note}"
+        )
+    )
+    coverage_details = (
+        "The [sheltered pair ledger](pair_coverage_reasons.csv) records the sheltered-specific "
+        "decision, flags, and reason for each pair. Pair and triplet tables carry those flags."
+        if args.outcome == "sheltered"
+        else (
+            f"Areas present in the augmented scope but absent from the benchmark contribute "
+            f"{len(new_area_pairs)} pairs and {new_triplet_count} lag triplets. "
+            f"The benchmark-common-areas-only fits retain "
+            f"{aug_benchmark_areas.anchor_cbsa.nunique()} augmented areas and "
+            f"{aug_trip_benchmark_areas.anchor_cbsa.nunique()} areas in the lag fit."
+        )
+    )
+    sensitivity_summary = (
+        "The six same-year fits and their six lagged counterparts compare all accepted pairs, "
+        "overlap with the unsheltered sample, omit sheltered excess/capacity flags, omit caution "
+        "and material flags, omit bed changes over 1,000 (lagged exposure for lag fits), and "
+        "omit New York and Chicago."
+        if args.outcome == "sheltered"
+        else (
+            "Unflagged fits retain the historical definition: they omit any pair with a flag. "
+            "No-caution fits omit pairs or triplets whose strongest flag is caution or material; "
+            "no-material fits omit only pairs or triplets whose strongest flag is material. "
+            "Relative bed-change fits omit a pair when the absolute bed change exceeds "
+            f"{RELATIVE_BED_CHANGE_THRESHOLD:.0%} of first-year area year-round beds. "
+            f"Absolute fits omit changes greater than {ABSOLUTE_BED_CHANGE_THRESHOLD:,} beds. "
+            "Combined fits omit pairs that cross either threshold. All three fit families include "
+            "augmented, benchmark, and lagged samples. Pair flags under both screens are listed in "
+            "bed_change_flag_comparison.csv."
+        )
+    )
     readme = [
         "# Augmented MSA shelter-capacity pilot",
         "",
-        "The `subst_fd` model estimates the association between the change in unsheltered PIT "
+        f"The `subst_fd` model estimates the association between the change in {args.outcome} PIT "
         "counts and the change in year-round shelter beds, per 100 beds. It adjusts for changes "
         "in population and unemployment, includes outcome-year fixed effects, and clusters "
         "standard errors by geography. The lag model uses the previous pair’s bed change "
         "with the current pair’s outcome and controls. Lag rows require two eligible "
         "adjacent pairs.",
         "",
-        "The 2024–25 pair uses January–September and November–December in both years. "
-        "Earlier pairs use the full annual unemployment averages. Bridgeport (14860) "
-        "stays outside the shelter study sample. Manchester–Nashua (31700) is included "
-        "through its documented 11-municipality reporting footprint, with controls for "
-        "the same towns; it is left out of the frozen benchmark comparison only.",
+        study_scope,
         "",
         "## Estimates",
         "",
-        "Coefficients show the change in the unsheltered count per 100 additional beds. "
+        f"Coefficients show the change in the {args.outcome} count per 100 additional beds. "
         "Intervals are 95% clustered Wald intervals. `N` is the sample size and `Areas` is the "
         "number of geography clusters.",
         "",
@@ -1555,35 +1833,21 @@ def main() -> None:
         "",
         "## Coverage and composition",
         "",
-        f"The augmented ledger has {int(augmented.disposition.eq('accepted').sum())} accepted, "
-        f"{int(augmented.disposition.eq('held').sum())} held, and "
-        f"{int(augmented.disposition.eq('unavailable').sum())} unavailable pairs. "
-        f"{len(without_controls)} accepted pairs have incomplete controls. "
-        f"The benchmark has {n_benchmark} eligible pairs, including {len(common)} eligible "
-        f"in both samples. {north_port_note}".rstrip(),
+        coverage_summary,
         "",
-        f"Areas present in the augmented scope but absent from the benchmark contribute "
-        f"{len(new_area_pairs)} pairs and {new_triplet_count} lag triplets. "
-        f"The benchmark-common-areas-only fits retain "
-        f"{aug_benchmark_areas.anchor_cbsa.nunique()} augmented areas and "
-        f"{aug_trip_benchmark_areas.anchor_cbsa.nunique()} areas in the lag fit.",
+        coverage_details,
         "",
         "The [coverage matrix](cohort_year_coverage.csv) summarizes pair counts. "
-        "The [augmented pair ledger](pair_coverage_reasons.csv) and "
-        "[benchmark ledger](benchmark_pair_coverage_reasons.csv) record the reason for each hold "
-        "or exclusion. The pair and triplet tables carry the associated flags.",
+        + (
+            "The [benchmark coverage ledger](benchmark_pair_coverage_reasons.csv) remains a "
+            "reference for the unsheltered benchmark cohort."
+            if args.outcome == "sheltered"
+            else "The benchmark ledger records the reason for each hold or exclusion."
+        ),
         "",
         "## Sensitivity and reproduction",
         "",
-        "Unflagged fits retain the historical definition: they omit any pair with a flag. "
-        "No-caution fits omit pairs or triplets whose strongest flag is caution or material; "
-        "no-material fits omit only pairs or triplets whose strongest flag is material. "
-        "Relative bed-change fits omit a pair when the absolute bed change exceeds "
-        f"{RELATIVE_BED_CHANGE_THRESHOLD:.0%} of first-year area year-round beds. "
-        f"Absolute fits omit changes greater than {ABSOLUTE_BED_CHANGE_THRESHOLD:,} beds. "
-        "Combined fits omit pairs that cross either threshold. All three fit families include "
-        "augmented, benchmark, and lagged samples. Pair flags under both screens are listed in "
-        "bed_change_flag_comparison.csv.",
+        sensitivity_summary,
         "",
         "Run this command from the repository root to rebuild from the bundled inputs.",
         "",
@@ -1593,6 +1857,7 @@ def main() -> None:
         f"  --benchmark-panel {shlex.quote(str(source / 'benchmark_pairs.parquet'))} \\",
         f"  --benchmark-accepted {shlex.quote(str(source / 'benchmark_accepted_pairs.csv'))} \\",
         f"  --output-dir {shlex.quote(str(out) + '-replay')}"
+        f"{' --outcome sheltered' if args.outcome == 'sheltered' else ''}"
         f"{' --public' if args.public else ''}",
         "```",
         "",
@@ -1618,6 +1883,7 @@ def main() -> None:
                     name: _hash(path) for name, path in source_inputs
                 },
                 "public_candidate": args.public,
+                "outcome": args.outcome,
                 "environment": environment,
                 "common_pair_count": len(common),
                 "common_triplet_count": len(common_triplets),
@@ -1635,6 +1901,7 @@ def main() -> None:
     run_summary = {
         "status": "complete",
         "output_dir": str(out),
+        "outcome": args.outcome,
         "common_pairs": len(common),
         "common_triplets": len(common_triplets),
         "verified_bundle_count": sum(record["status"] == "complete" for record in outputs),
@@ -1642,6 +1909,8 @@ def main() -> None:
         "skipped_fits": [record["label"] for record in skipped_fits],
         "bed_substitution_counts": bed_substitution_counts,
     }
+    if args.public:
+        run_summary["package_audit"] = write_public_receipt(out)
     (out / "run_summary.json").write_text(json.dumps(run_summary, indent=2) + "\n")
     print(json.dumps(run_summary))
 

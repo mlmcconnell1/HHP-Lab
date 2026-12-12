@@ -15,7 +15,13 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from hhplab.results.lineage import ArtifactLineage, distribution_plan, permission_record
+from hhplab.results.lineage import (
+    SOURCE_TERMS_WITHHELD_CODE,
+    SOURCE_TERMS_WITHHELD_MESSAGE,
+    ArtifactLineage,
+    distribution_plan,
+    permission_record,
+)
 from hhplab.schema.redistribution import (
     ArtifactScope,
     PermissionRecord,
@@ -1164,7 +1170,8 @@ def _add_withheld_record(
             "path": path,
             "sources": sorted(set(sources)) or ["unknown-artifact"],
             "replay_dependencies": sorted(set(replay_dependencies)),
-            "reason": "Source redistribution terms do not permit this artifact.",
+            "reason": SOURCE_TERMS_WITHHELD_CODE,
+            "message": SOURCE_TERMS_WITHHELD_MESSAGE,
             "rebuild": "Restore authorized source inputs and replay the recipe locally.",
         }
     )

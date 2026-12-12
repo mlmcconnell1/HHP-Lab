@@ -173,6 +173,70 @@ def test_variant_substitutions_are_simultaneous_and_keep_base_term_aliases() -> 
     assert variant.required_columns[:3] == ("y", "x2", "z")
 
 
+def test_variant_added_predictor_has_identity_term_lineage_and_numeric_requirements() -> None:
+    recipe = _recipe(
+        analyses=[
+            {
+                "id": "model",
+                "method": "regression",
+                "input": "panel",
+                "sample": {"years": {"from": 2020, "to": 2022}},
+                "outcome": "y",
+                "predictors": ["x"],
+                "controls": [],
+                "report": ["n"],
+            }
+        ],
+        variants=[
+            {
+                "id": "added_predictor",
+                "applies_to": ["model"],
+                "override": {"predictors": ["x", "z"]},
+            }
+        ],
+    )
+
+    variant = next(item for item in _plan(recipe).analyses if item.variant_id == "added_predictor")
+
+    assert variant.effective_spec["predictors"] == ("x", "z")
+    assert variant.base_term_by_effective_term == {"y": "y", "x": "x", "z": "z"}
+    assert variant.required_columns == ("y", "x", "z")
+    assert variant.numeric_columns == ("y", "x", "z")
+    assert variant.sample_source == variant.result_key
+    assert variant.base_membership_key is None
+
+
+def test_variant_removed_predictor_is_absent_from_effective_term_lineage() -> None:
+    recipe = _recipe(
+        analyses=[
+            {
+                "id": "model",
+                "method": "regression",
+                "input": "panel",
+                "sample": {"years": {"from": 2020, "to": 2022}},
+                "outcome": "y",
+                "predictors": ["x", "z"],
+                "controls": [],
+                "report": ["n"],
+            }
+        ],
+        variants=[
+            {
+                "id": "removed_predictor",
+                "applies_to": ["model"],
+                "override": {"predictors": ["z"]},
+            }
+        ],
+    )
+
+    variant = next(
+        item for item in _plan(recipe).analyses if item.variant_id == "removed_predictor"
+    )
+
+    assert variant.base_term_by_effective_term == {"y": "y", "z": "z"}
+    assert variant.required_columns == ("y", "z")
+
+
 def test_substitution_collision_with_untouched_term_is_rejected() -> None:
     recipe = _recipe(
         variants=[

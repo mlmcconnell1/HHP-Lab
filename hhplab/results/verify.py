@@ -21,6 +21,10 @@ from hhplab.results.bundle import (
     _distribution_safe_annotations,
     read_bundle_permissions,
 )
+from hhplab.results.lineage import (
+    SOURCE_TERMS_WITHHELD_CODE,
+    SOURCE_TERMS_WITHHELD_MESSAGE,
+)
 from hhplab.schema.contracts import PUBLIC_SAMPLE_ANNOTATION_NOTICE, project_annotation_contract
 from hhplab.schema.results import (
     BUNDLE_FORMAT_VERSION,
@@ -423,6 +427,14 @@ def _unavailable_artifacts(
     if unavailable and manifest.statuses.distribution_status.value != "withheld":
         errors.append("withheld artifacts require distribution_status=withheld")
     for item in unavailable:
+        if item.get("reason") == SOURCE_TERMS_WITHHELD_MESSAGE:
+            # Older format-1 bundles recorded the public explanation as reason.
+            item["reason"] = SOURCE_TERMS_WITHHELD_CODE
+            item.setdefault("message", SOURCE_TERMS_WITHHELD_MESSAGE)
+        elif item.get("reason") == SOURCE_TERMS_WITHHELD_CODE:
+            message = item.get("message")
+            if not isinstance(message, str) or not message.strip():
+                errors.append("source_terms_withheld artifacts require a nonblank message")
         relative = item.get("path")
         if not isinstance(relative, str):
             errors.append("withheld artifact path must be a string")

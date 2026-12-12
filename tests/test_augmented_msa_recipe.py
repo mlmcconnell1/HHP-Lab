@@ -245,12 +245,77 @@ def test_2024_2025_hash_witness_matches_frozen_roster_and_adds_only_missing_pair
     assert annual_witness["evidence_ref"].eq(HASH_WITNESS_ROWS["evidence_ref"].iloc[0]).all()
 
 
+def test_2024_2025_hash_witness_ignores_nonmember_rows_for_subset_roster() -> None:
+    subset_memberships = HASH_MEMBERSHIPS.loc[HASH_MEMBERSHIPS["coc_id"].eq("CO-503")]
+
+    combined = merge_2024_2025_hash_witness(
+        HISTORICAL_ARCHIVE_ROWS,
+        HASH_WITNESS_ROWS,
+        HASH_EQUIVALENCE_ROWS,
+        subset_memberships,
+    )
+
+    annual_witness = combined.query("old_year == 2024 and new_year == 2025")
+    assert annual_witness["coc_id"].tolist() == ["CO-503"]
+
+
+def test_2024_2025_hash_witness_requires_every_subset_member() -> None:
+    subset_memberships = HASH_MEMBERSHIPS.loc[HASH_MEMBERSHIPS["coc_id"].eq("CO-503")]
+    missing_member_witness = HASH_WITNESS_ROWS.loc[HASH_WITNESS_ROWS["coc_id"].eq("NY-508")]
+
+    with pytest.raises(ValueError, match="missing frozen membership CoC IDs.*CO-503"):
+        merge_2024_2025_hash_witness(
+            HISTORICAL_ARCHIVE_ROWS,
+            missing_member_witness,
+            HASH_EQUIVALENCE_ROWS,
+            subset_memberships,
+        )
+
+
+def test_2024_2025_hash_witness_rejects_duplicate_selected_member() -> None:
+    duplicate_witness = pd.concat([HASH_WITNESS_ROWS, HASH_WITNESS_ROWS.iloc[[0]]])
+
+    with pytest.raises(ValueError, match="must have unique CoC IDs"):
+        merge_2024_2025_hash_witness(
+            HISTORICAL_ARCHIVE_ROWS,
+            duplicate_witness,
+            HASH_EQUIVALENCE_ROWS,
+            HASH_MEMBERSHIPS,
+        )
+
+
+def test_2024_2025_hash_witness_ignores_malformed_duplicate_nonmember_rows() -> None:
+    subset_memberships = HASH_MEMBERSHIPS.loc[HASH_MEMBERSHIPS["coc_id"].eq("CO-503")]
+    malformed_nonmember = HASH_WITNESS_ROWS.loc[HASH_WITNESS_ROWS["coc_id"].eq("NY-508")].copy()
+    malformed_nonmember["first_year"] = malformed_nonmember["first_year"].astype(object)
+    malformed_nonmember["geometry_hash_match"] = malformed_nonmember[
+        "geometry_hash_match"
+    ].astype(object)
+    malformed_nonmember.loc[:, "first_year"] = "not-a-year"
+    malformed_nonmember.loc[:, "geometry_hash_match"] = float("nan")
+    malformed_nonmember.loc[:, "geom_hash_b2024"] = None
+    witness_with_extra_rows = pd.concat(
+        [HASH_WITNESS_ROWS, malformed_nonmember], ignore_index=True
+    )
+
+    combined = merge_2024_2025_hash_witness(
+        HISTORICAL_ARCHIVE_ROWS,
+        witness_with_extra_rows,
+        HASH_EQUIVALENCE_ROWS,
+        subset_memberships,
+    )
+
+    annual_witness = combined.query("old_year == 2024 and new_year == 2025")
+    assert annual_witness["coc_id"].tolist() == ["CO-503"]
+
+
 @pytest.mark.parametrize(
     ("column", "replacement", "message"),
     [
         ("last_year", 2024, "only 2024→2025"),
         ("boundary_vintage_b2025", "2024", "mismatched boundary vintages"),
         ("geometry_hash_match", False, "nonmatching feature hash"),
+        ("geometry_hash_match", float("nan"), "missing feature hash match value"),
         ("geom_hash_b2025", "stale-hash", "does not match the frozen roster"),
         ("roster_version", "augmented_msa_v2", "mismatched roster version"),
     ],
@@ -258,6 +323,7 @@ def test_2024_2025_hash_witness_matches_frozen_roster_and_adds_only_missing_pair
         "wrong-transition",
         "wrong-vintage",
         "nonmatching-hash",
+        "missing-hash-match",
         "roster-hash-drift",
         "wrong-roster",
     ],
@@ -266,6 +332,7 @@ def test_2024_2025_hash_witness_rejects_invalid_evidence(
     column: str, replacement: object, message: str
 ) -> None:
     invalid_witness = HASH_WITNESS_ROWS.copy()
+    invalid_witness[column] = invalid_witness[column].astype(object)
     invalid_witness.loc[0, column] = replacement
 
     with pytest.raises(ValueError, match=message):

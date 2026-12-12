@@ -70,6 +70,10 @@ def test_distribution_truth_table(terms, scope, override, private, expected):
     if not expected:
         assert plan["withheld"][0]["sources"] == ["source"]
         assert plan["withheld"][0]["replay_dependencies"] == ["panel"]
+        assert plan["withheld"][0]["reason"] == "source_terms_withheld"
+        assert plan["withheld"][0]["message"] == (
+            "Source redistribution terms do not permit this artifact."
+        )
 
 
 def test_derived_and_sample_requirements_propagate_restricted_source():

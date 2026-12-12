@@ -27,7 +27,9 @@ from hhplab.schema.publication import (
     PublicationIndexEntry,
     PublicationPage,
     PublicationProvenance,
+    PublicationRendererCues,
     PublicationSource,
+    PublicVerdict,
 )
 from hhplab.schema.redistribution import ArtifactDisposition, ArtifactScope, RedistributionStatus
 from hhplab.schema.results import AnalysisStatus, ExecutionStatus, FindingsPayload, canonical_bytes
@@ -366,6 +368,14 @@ def prepare_publication_bundle(
 
 _INDEX_FILE = "findings-index.json"
 _PAGE_FILE = "index.md"
+_RENDERER_RESERVED_PREFIX = "<!-- hhplab:renderer-"
+_RENDERER_METADATA_PREFIX = "<!-- hhplab:renderer-metadata:v1 "
+_RENDERER_SECTION_MARKERS = {
+    "how_sure_start": "<!-- hhplab:renderer-section:v1:how_sure:start -->",
+    "how_sure_end": "<!-- hhplab:renderer-section:v1:how_sure:end -->",
+    "research_start": "<!-- hhplab:renderer-section:v1:research_details:start -->",
+    "research_end": "<!-- hhplab:renderer-section:v1:research_details:end -->",
+}
 _PROVENANCE_FILE = "provenance.json"
 _RENAME_NOREPLACE = 1
 _RENAME_EXCHANGE = 2
@@ -892,6 +902,55 @@ def _finding_addresses(data: PublicationBundle) -> list[dict[str, Any]]:
     ]
 
 
+def _renderer_cues(source: PublicationSource, data: PublicationBundle) -> PublicationRendererCues:
+    cue_findings = []
+    for finding_id in source.findings:
+        finding = data.findings[finding_id]
+        if finding.base.verdict is not PublicVerdict.INCONCLUSIVE:
+            state = "not_applicable"
+        elif not data.declarations[finding_id].get("reference_values", ()):
+            state = "no_references_declared"
+        elif not finding.base.compatible_with:
+            state = "none_compatible"
+        else:
+            state = "some_compatible"
+        cue_findings.append({"id": finding_id, "compatible_with_state": state})
+    try:
+        return PublicationRendererCues.model_validate(
+            {"primary_finding": source.primary_finding, "findings": cue_findings}
+        )
+    except ValueError as exc:
+        raise PublicationError(
+            "renderer_cues_invalid", "Renderer cues do not match the findings."
+        ) from exc
+
+
+def _renderer_metadata_comment(cues: PublicationRendererCues) -> str:
+    payload = cues.model_dump_json().replace("-", "\\u002d").replace("<", "\\u003c")
+    return f"{_RENDERER_METADATA_PREFIX}{payload} -->"
+
+
+def _reject_renderer_marker_injection(markdown: str) -> None:
+    if _RENDERER_RESERVED_PREFIX.casefold() in markdown.casefold():
+        raise PublicationError(
+            "reserved_renderer_marker",
+            "Publication text contains a reserved publisher renderer marker.",
+        )
+
+
+def _validate_renderer_body(body: str, metadata: str) -> None:
+    markers = (metadata, *_RENDERER_SECTION_MARKERS.values())
+    if any(body.count(marker) != 1 for marker in markers):
+        raise PublicationError(
+            "renderer_boundary_invalid", "Generated renderer markers are missing or duplicated."
+        )
+    positions = [body.index(marker) for marker in markers]
+    if positions != sorted(positions):
+        raise PublicationError(
+            "renderer_boundary_invalid", "Generated renderer markers are out of order."
+        )
+
+
 def _results_body(
     source: PublicationSource,
     data: PublicationBundle,
@@ -912,6 +971,9 @@ def _results_body(
         for name in _band_parameter_names(declaration["bands"])
         if name in data.parameters
     }
+    _reject_renderer_marker_injection(narrative)
+    for description in source.variant_descriptions.values():
+        _reject_renderer_marker_injection(description)
     try:
         rendered = render_narrative(
             narrative,
@@ -951,23 +1013,47 @@ def _results_body(
     except FigureError as exc:
         raise PublicationError("figure_failed", str(exc)) from exc
     primary = data.findings[source.primary_finding]
-    sections = [rendered.markdown, "## How sure are we?"]
+    for finding in data.findings.values():
+        for variant in finding.variants:
+            _reject_renderer_marker_injection(variant.id)
+    cues = _renderer_cues(source, data)
+    metadata_comment = _renderer_metadata_comment(cues)
+    robustness_section = ["## How sure are we?"]
     if source.superseded_by:
-        sections.insert(0, f"This finding was [superseded](../{source.superseded_by}/).")
-    sections.extend(escape_markdown_text(item) for item in (
+        rendered_narrative = (
+            f"This finding was [superseded](../{source.superseded_by}/).\n\n"
+            f"{rendered.markdown}"
+        )
+    else:
+        rendered_narrative = rendered.markdown
+    robustness_section.extend(escape_markdown_text(item) for item in (
         primary.robustness_text, primary.base.compatible_with_text
     ) if item)
     if data.contents.manifest.statuses.diagnostics_status.value in {"fail", "incomplete"}:
-        sections.append("Some diagnostics failed or could not be completed.")
-    sections.extend(escape_markdown_text(note["text"]) for note in data.caveats)
+        robustness_section.append("Some diagnostics failed or could not be completed.")
+    robustness_section.extend(escape_markdown_text(note["text"]) for note in data.caveats)
     if research.figures_markdown:
-        sections.append(research.figures_markdown)
-    sections.append("## For researchers")
-    sections.append(research.research_markdown)
-    sections.append(
+        robustness_section.append(research.figures_markdown)
+    research_section = ["## For researchers", research.research_markdown]
+    research_section.append(
         f"[Download the verified results bundle](<{source.bundle.public_url}>) "
         f"(SHA-256 `{data.contents.manifest_sha256}`)."
     )
+    supplied_markdown = "\n\n".join(
+        [rendered_narrative, *robustness_section, *research_section]
+    )
+    _reject_renderer_marker_injection(supplied_markdown)
+    body = "\n\n".join([
+        metadata_comment,
+        rendered_narrative,
+        _RENDERER_SECTION_MARKERS["how_sure_start"],
+        *robustness_section,
+        _RENDERER_SECTION_MARKERS["how_sure_end"],
+        _RENDERER_SECTION_MARKERS["research_start"],
+        *research_section,
+        _RENDERER_SECTION_MARKERS["research_end"],
+    ])
+    _validate_renderer_body(body, metadata_comment)
     provenance = {
         "placeholders": list(rendered.placeholders),
         "result_values": [
@@ -975,7 +1061,7 @@ def _results_body(
         ],
         "artifacts": list(research.artifacts),
     }
-    return "\n\n".join(sections), research.assets, provenance, rendered.warnings
+    return body, research.assets, provenance, rendered.warnings
 
 
 def publish(

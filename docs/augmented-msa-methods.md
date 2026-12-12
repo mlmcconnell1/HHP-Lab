@@ -285,7 +285,7 @@ per 100 more year-round beds.
 |---|---:|---|---:|---|
 | All accepted | 1,119 | 88.3 [80.2, 96.4] | 886 | 16.5 [9.0, 24.0] |
 | Pairs also in the unsheltered sample | 882 | 89.2 [81.6, 96.8] | 660 | 14.9 [7.3, 22.6] |
-| Omit sheltered counts above year-round beds | 921 | 88.9 [81.3, 96.4] | 693 | 17.1 [9.9, 24.2] |
+| Omit excess-occupancy or non-year-round capacity flags | 921 | 88.9 [81.3, 96.4] | 693 | 17.1 [9.9, 24.2] |
 | Omit caution and material flags | 708 | 79.9 [72.5, 87.4] | 514 | 17.8 [−7.6, 43.2] |
 | Omit bed changes over 1,000 | 1,100 | 57.3 [39.9, 74.7] | 870 | 1.6 [−15.6, 18.8] |
 | Omit New York and Chicago | 1,109 | 64.0 [54.6, 73.4] | 879 | 5.1 [−14.4, 24.7] |
@@ -294,8 +294,22 @@ New beds are largely filled in the year they open: every same-year interval
 excludes zero, and most of each 100 beds shows up as sheltered people. The
 estimate is closest to one-for-one where New York and Chicago drive it, and
 about 60 per 100 beds elsewhere. The lagged association is not robust: it
-disappears without the largest bed changes. These fits are exploratory and are
-not yet Results V2 bundles; the script is outside the repository.
+disappears without the largest bed changes.
+
+To reproduce the six exploratory comparisons at both timings, run
+`scripts/run_augmented_msa_shelter_pilot.py --outcome sheltered` with
+`--input-dir` pointing to the sheltered recipe inputs and the same
+`--benchmark-panel` and `--benchmark-accepted` files as the original
+pilot. Choose an empty `--output-dir`. Add `--public` for the audited
+projection. The default outcome remains unsheltered.
+
+The capacity screen uses the ledger flags `sheltered_exceeds_year_round_beds`
+and `sheltered_non_year_round_capacity` on either pair in a triplet.
+For the 1,000-bed screen, test only the exposure used by the fit, which is
+the prior pair's bed change for a lagged fit. Apply first-year exclusions
+only to the affected pair. The December 8 intervals above used normal
+critical values. Results V2 uses clustered CR1 standard errors and Student's
+t critical values, so its confidence intervals are slightly wider.
 
 The final rent pilot package is
 `~/HHP-Output/augmented-msa-v1-20261201/rent-pilot-final/`. Its strict sample
@@ -400,6 +414,70 @@ These rules were added on December 4, 2026. They do not change any pair disposit
 Accepted pairs therefore top out at caution, and a test enforces this. Pairs and triplets carry `max_flag_level`; a triplet takes the higher level of its two pairs. Every pair touching 2022 carries `pandemic_2022_endpoint`, because the shelter system was still unwinding non-congregate placements. The pilot keeps the historical "unflagged" fits for comparability, which drop any pair with any flag, and adds "no-caution" fits (levels none and info) and "no-material" fits (none, info and caution).
 
 **Two-year pairs.** Areas whose member CoCs count unsheltered people only every other year get a separate ledger, `augmented_msa_biennial_pair_ledger_v1.parquet`, keyed by two-year spans with both endpoints observed and no span crossing 2021. Its decisions are in `recipes/site-inputs/augmented-msa/biennial-count-curation.json`. It is never mixed into the annual ledger or the triplets. Since December 5 it keeps only spans in which at least one member lacks an observed middle-year unsheltered count. Its scope screen compares PIT source CoCs and count operations at both endpoints and HIC sources in all three years. Its boundary screen applies the annual review threshold (1% and 1 km²) to both annual steps. A span that passes these screens is held with `local_method_evidence_pending` until curation documents the unsheltered method and geography at both endpoints for each member that lacks the middle-year count.
+
+### December 12 boundary review
+
+Of the 22 two-year comparisons flagged in wave 5, ten 2023–25 spans
+cleared the missing-map check when the panel supplied the verified
+2024–25 geometry hashes. For the other twelve, the
+[annual residual table](../recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv)
+records each endpoint and intervening year. For each area, dissolve the
+release-r2 roster members in the corrected HUD annual map and separately
+in B2024. Project polygons and 2020 Census blocks to EPSG 5070 before
+taking block centroids. Assign each populated block once per union.
+`added` counts people in the annual union alone, `removed` counts people
+in B2024 alone, and `residual_pct` divides their sum by the population
+inside the B2024 union. Use the largest share across the three years.
+
+Eight spans cleared the geography screen. The four above 1% were Chicago,
+Dallas–Fort Worth, Grand Rapids and St. Louis, all in 2011–13. The
+[curation records](../recipes/site-inputs/augmented-msa/biennial-count-curation.json)
+identify the missing evidence. The geography review alone changed no
+eligibility decisions. Eighteen spans still needed local method review
+after the geometry checks, separate from the 60 already reviewed with
+incomplete local evidence.
+
+### Follow-up on local count reports
+
+Of those 60 spans, San Francisco 2017–19 now has the missing San Mateo
+reports. Both describe coverage of all census tracts. The ledger retains
+the hold for a joint comparability decision across all four members.
+The [2017 Santa Barbara report](https://sbact.org/s/2017Report.pdf)
+describes recruitment and location selection on pages 3–4. Comparing
+2015–17 and 2017–19 still requires the other endpoints.
+The [Palm Beach application](https://discover.pbc.gov/communityservices/humanservices/PDF/2017_NOFA-CoC-Application.pdf#page=22)
+describes added teams and overnight park coverage in §2C-4a. It does
+not establish comparability with 2015 for Miami's 2015–17 span.
+
+### Florida coastal gaps
+
+The [HUD jurisdiction crosswalk](https://files.hudexchange.info/resources/documents/CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf)
+lists Collier under FL-606 and Manatee and Sarasota under FL-500. Florida's
+[2025 Council on Homelessness report, table 4](https://development.myflfamilies.com/external/documents/64946.pdf#page=26)
+identifies the same county catchments. These administrative boundaries
+support county controls. They cannot establish that field teams visited
+every block.
+
+We subtracted all B2024 CoC polygons from each 2020 county polygon and
+then removed Census TIGER/Line 2020 area water for
+[Collier](https://www2.census.gov/geo/tiger/TIGER2020/AREAWATER/tl_2020_12021_areawater.zip)
+and [Sarasota](https://www2.census.gov/geo/tiger/TIGER2020/AREAWATER/tl_2020_12115_areawater.zip).
+Population is assigned by whole block centroid. A coastal block can have
+its centroid in water, so these counts describe geometry sensitivity and
+do not estimate people missed by the PIT.
+
+| County | Gross gap (km²) | Land gap (km²) | Population before mask | Population after mask |
+| --- | ---: | ---: | ---: | ---: |
+| Collier | 1,468.58 | 9.25 | 3,894 | 1,122 |
+| Sarasota | 1,026.72 | 1.03 | 4,332 | 771 |
+
+Reaggregating the pinned release-r2 PEP and LAUS inputs with full county
+weights left both sets of accepted comparisons intact. Across 11 Naples
+pairs, the annual population change differed by −24 to +442 people and
+the unemployment rate change was unchanged to rounding. Across ten
+North Port pairs, using both Manatee and Sarasota changed the population
+difference by +673 to +2,341 and the unemployment rate difference by
+−0.00094 to +0.00213 percentage points. The frozen release remains unchanged.
 
 **Pilot sensitivity definitions (December 5).**
 - **Study exclusions.** `study-exclusions.csv` retains Bridgeport for the augmented study and Manchester–Nashua only for the frozen benchmark comparison; the release pair ledger records Manchester–Nashua’s documented-footprint exception and its 2021 mask / 2014 carry-forward decisions.

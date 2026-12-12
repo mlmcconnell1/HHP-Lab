@@ -363,6 +363,66 @@ def test_withheld_and_environment_reasons_combine_with_partial_precedence(tmp_pa
     assert report.exit_code == 3
 
 
+@pytest.mark.parametrize(
+    ("withheld_reason", "withheld_message", "expected_message"),
+    [
+        (
+            "source_terms_withheld",
+            "Source redistribution terms do not permit this artifact.",
+            "Source redistribution terms do not permit this artifact.",
+        ),
+        (
+            "source_terms_withheld",
+            "A revised permission review still prohibits redistribution.",
+            "A revised permission review still prohibits redistribution.",
+        ),
+        (
+            "Source redistribution terms do not permit this artifact.",
+            None,
+            "Source redistribution terms do not permit this artifact.",
+        ),
+    ],
+    ids=["machine-readable", "revised-prose-preserved", "legacy-prose-normalized"],
+)
+def test_verification_reports_machine_readable_source_withholding(
+    tmp_path, withheld_reason, withheld_message, expected_message
+) -> None:
+    record = {
+        "path": "panels/private.parquet",
+        "sources": ["restricted"],
+        "replay_dependencies": ["panel:private"],
+        "reason": withheld_reason,
+        "rebuild": "Restore authorized data and replay the recipe.",
+    }
+    if withheld_message is not None:
+        record["message"] = withheld_message
+    bundle = _make_bundle(tmp_path / "bundle", withheld=[record])
+
+    report = verify_bundle(bundle, replay=_replay(), current_environment=ENVIRONMENT)
+
+    assert report.integrity == "pass"
+    assert report.reproducibility == "partial"
+    unavailable = next(item for item in report.unavailable if item["path"] == record["path"])
+    assert unavailable["reason"] == "source_terms_withheld"
+    assert unavailable["message"] == expected_message
+
+
+@pytest.mark.parametrize("message", [None, "", "   "], ids=["missing", "empty", "whitespace"])
+def test_coded_source_withholding_requires_nonblank_message(tmp_path, message) -> None:
+    record = {
+        "path": "panels/private.parquet",
+        "reason": "source_terms_withheld",
+        "message": message,
+    }
+    bundle = _make_bundle(tmp_path / "bundle", withheld=[record])
+
+    report = verify_bundle(bundle, replay=_replay(), current_environment=ENVIRONMENT)
+
+    assert report.integrity == "pass"
+    assert report.reproducibility == "fail"
+    assert any("require a nonblank message" in error for error in report.errors)
+
+
 def test_withheld_panel_excludes_only_dependent_results_and_lists_them(tmp_path) -> None:
     private_diagnostic = {
         "id": "private_identity",

@@ -29,7 +29,13 @@ PANEL = pd.DataFrame(
 )
 
 
-def _recipe(*, unresolved: bool = False, diagnostics=None, grouped: bool = False):
+def _recipe(
+    *,
+    unresolved: bool = False,
+    diagnostics=None,
+    grouped: bool = False,
+    add_predictor: bool = False,
+):
     parameters = (
         {"delta": {"unresolved": "Researcher-supplied threshold"}} if unresolved else {}
     )
@@ -84,9 +90,17 @@ def _recipe(*, unresolved: bool = False, diagnostics=None, grouped: bool = False
             ),
             "variants": [
                 {
-                    "id": "classical",
-                    "applies_to": ["fit", "fit2"] if grouped else ["fit"],
-                    "override": {"inference": {"method": "classical"}},
+                    "id": "added_predictor" if add_predictor else "classical",
+                    "applies_to": (
+                        ["fit"]
+                        if add_predictor
+                        else ["fit", "fit2"] if grouped else ["fit"]
+                    ),
+                    "override": (
+                        {"predictors": ["x", "z"]}
+                        if add_predictor
+                        else {"inference": {"method": "classical"}}
+                    ),
                 }
             ],
             "diagnostics": diagnostics or [],
@@ -124,6 +138,29 @@ def test_replay_reconstructs_analysis_and_reuses_base_membership_for_inference_v
     assert replay["tables"]["regression_estimates"]
     assert replay["diagnostics"]["diagnostics"] == []
     assert replay["findings"]["findings"] == []
+
+
+def test_offline_replay_executes_variant_added_predictor_with_complete_cases():
+    resolved, execution = _replay_inputs(_recipe(add_predictor=True))
+    panel = PANEL.assign(z=[0.2, 0.4, float("nan"), 0.6, 0.3, 0.8])
+    replay = replay_results(resolved, execution, {"panel": panel})
+
+    assert replay["analyses"]["fit@base"]["status"] == "complete"
+    assert replay["analyses"]["fit@added_predictor"]["status"] == "complete"
+    assert len(replay["samples"]["fit@base"]) == len(PANEL)
+    added_sample = replay["samples"]["fit@added_predictor"]
+    assert added_sample["included"].sum() == len(PANEL) - 1
+    assert added_sample.loc[~added_sample["included"], "geo_id"].tolist() == ["a"]
+    added_coefficient = [
+        row
+        for row in replay["tables"]["regression_estimates"]
+        if row["analysis"] == "fit"
+        and row["variant"] == "added_predictor"
+        and row["term"] == "z"
+    ]
+    assert len(added_coefficient) == 1
+    assert added_coefficient[0]["base_term"] == "z"
+    assert added_coefficient[0]["role"] == "predictor"
 
 
 def test_group_inference_variant_reuses_context_membership_for_every_member():

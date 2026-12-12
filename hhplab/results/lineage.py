@@ -29,6 +29,9 @@ from hhplab.schema.redistribution import (
 from hhplab.schema.results import ResultContractError
 from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS, STUDY_SOURCE_COVERAGE_SPECS
 
+SOURCE_TERMS_WITHHELD_CODE = "source_terms_withheld"
+SOURCE_TERMS_WITHHELD_MESSAGE = "Source redistribution terms do not permit this artifact."
+
 
 def declared_source_terms(
     source_ids: Iterable[str], registry_entries: Mapping[str, SourceRegistryEntry] | None = None
@@ -311,7 +314,8 @@ def distribution_plan(
                         "path": path,
                         "sources": [],
                         "replay_dependencies": [],
-                        "reason": "Source redistribution terms do not permit this artifact.",
+                        "reason": SOURCE_TERMS_WITHHELD_CODE,
+                        "message": SOURCE_TERMS_WITHHELD_MESSAGE,
                         "rebuild": (
                             "Restore authorized source inputs and replay the recipe locally."
                         ),

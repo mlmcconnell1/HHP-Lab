@@ -1,0 +1,357 @@
+"""Source-record contracts: bind manifest hashes, preserve unknowns, and fail closed."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from hhplab.cli.results_sources import sources_app
+from hhplab.registry.source_registry import register_source
+from hhplab.results.source_records import (
+    ExternalSourceRecordError,
+    build_external_source_record,
+    fetch_recorded_source,
+    verify_local_source,
+    write_external_source_record,
+)
+from hhplab.schema.redistribution import RedistributionEvidence, SourceRedistribution
+
+SHA256 = hashlib.sha256(b"zillow source bytes").hexdigest()
+OTHER_SHA256 = hashlib.sha256(b"different curated bytes").hexdigest()
+SOURCE_URL = "https://data.example.test/zori.csv"
+WAYBACK_URL = "https://web.archive.org/web/20261212000000/https://data.example.test/zori.csv"
+TERMS_EVIDENCE = RedistributionEvidence(
+    "https://www.zillow.com/corporate/terms-of-use/",
+    "2026-12-12",
+    "Test evidence for source-record contract.",
+)
+
+
+def _manifest(path: Path, *, wrong_digest: bool = False) -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "release_id": "fixture-release",
+                "inputs": {
+                    "source_manifests": {
+                        "roster": {
+                            "source_files": {
+                                "zori_download": {
+                                    "path": "data/raw/zori.csv",
+                                    "sha256": OTHER_SHA256 if wrong_digest else SHA256,
+                                }
+                            }
+                        },
+                        "controls": {
+                            "inputs": {
+                                "zori": {
+                                    "path": "/private/machine/cache/zori.csv",
+                                    "sha256": SHA256,
+                                }
+                            }
+                        },
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _registry(path: Path, *, sha256: str = SHA256, source_url: str = SOURCE_URL) -> None:
+    register_source(
+        "zori",
+        source_url,
+        sha256,
+        source_name="Zillow ZORI county monthly file",
+        local_path="data/raw/zori.csv",
+        metadata={
+            "download_date": "2026-12-12",
+            "curated_path": "data/curated/zori/zori__county__Z2026.parquet",
+            "wayback_url": WAYBACK_URL,
+        },
+        registry_path=path,
+        redistribution=SourceRedistribution("restricted", "restricted"),
+        redistribution_evidence=(TERMS_EVIDENCE,),
+    )
+
+
+def test_source_record_binds_exact_hash_and_inventories_both_manifest_sections(tmp_path):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+
+    assert record["status"] == "complete"
+    assert record["release"]["release_id"] == "fixture-release"
+    assert record["unresolved_inputs"] == []
+    assert len(record["source_records"]) == 1
+    source = record["source_records"][0]
+    assert source["source_id"] == "zori"
+    assert source["publisher"] == "Zillow ZORI county monthly file"
+    assert source["release_label"] == "download_date=2026-12-12"
+    assert source["access_date"] == "2026-12-12"
+    assert source["sha256"] == SHA256
+    assert source["wayback_url"] == WAYBACK_URL
+    assert source["terms_links"] == [TERMS_EVIDENCE.url]
+    assert source["redistribution_status"] == "restricted"
+    assert {item["file_id"] for item in source["manifest_inputs"]} == {
+        "source_files/zori_download",
+        "inputs/zori",
+    }
+    assert source["manifest_inputs"][0]["path"] != "/private/machine/cache/zori.csv"
+    assert "fetch" in source["acquisition_command"]
+    assert "external-sources.json" not in record["release"]
+
+
+def test_path_match_cannot_bind_a_different_registry_hash(tmp_path):
+    manifest_path = tmp_path / "release_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "inputs": {
+                    "source_manifests": {
+                        "controls": {
+                            "inputs": {
+                                "zori": {
+                                    "path": "data/raw/zori.csv",
+                                    "sha256": OTHER_SHA256,
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path, sha256=SHA256)
+
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+
+    assert record["status"] == "incomplete"
+    assert record["source_records"] == []
+    assert record["unresolved_inputs"][0]["sha256"] == OTHER_SHA256
+    assert "no source-registry" in record["unresolved_inputs"][0]["reason"]
+
+
+def test_derived_artifact_links_only_after_its_manifest_hash_is_verified(tmp_path):
+    manifest_path = tmp_path / "release_manifest.json"
+    derived_path = tmp_path / "data/curated/zori/derived.parquet"
+    derived_path.parent.mkdir(parents=True)
+    derived_path.write_bytes(b"derived curated artifact")
+    derived_sha256 = hashlib.sha256(derived_path.read_bytes()).hexdigest()
+    raw_sha256 = hashlib.sha256(b"upstream raw download").hexdigest()
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "inputs": {
+                    "source_manifests": {
+                        "controls": {
+                            "inputs": {
+                                "zori": {
+                                    "path": "data/curated/zori/derived.parquet",
+                                    "sha256": derived_sha256,
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    registry_path = tmp_path / "registry.parquet"
+    register_source(
+        "zori",
+        SOURCE_URL,
+        raw_sha256,
+        source_name="Zillow ZORI county monthly file",
+        local_path="data/raw/zori.csv",
+        metadata={
+            "download_date": "2026-12-12",
+            "curated_path": "data/curated/zori/derived.parquet",
+            "wayback_url": WAYBACK_URL,
+        },
+        registry_path=registry_path,
+        redistribution=SourceRedistribution("restricted", "restricted"),
+        redistribution_evidence=(TERMS_EVIDENCE,),
+    )
+
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+
+    assert record["status"] == "complete"
+    source = record["source_records"][0]
+    assert source["sha256"] == raw_sha256
+    input_file = source["manifest_inputs"][0]
+    assert input_file["sha256"] == derived_sha256
+    assert input_file["binding"] == "unique_curated_path"
+
+
+def test_derived_artifact_path_does_not_select_between_revised_raw_hashes(tmp_path):
+    manifest_path = tmp_path / "release_manifest.json"
+    derived_path = tmp_path / "data/curated/zori/derived.parquet"
+    derived_path.parent.mkdir(parents=True)
+    derived_path.write_bytes(b"derived curated artifact")
+    derived_sha256 = hashlib.sha256(derived_path.read_bytes()).hexdigest()
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "inputs": {
+                    "source_manifests": {
+                        "controls": {
+                            "inputs": {
+                                "zori": {
+                                    "path": "data/curated/zori/derived.parquet",
+                                    "sha256": derived_sha256,
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    registry_path = tmp_path / "registry.parquet"
+    for raw_value in (b"upstream raw release one", b"revised upstream raw release"):
+        register_source(
+            "zori",
+            SOURCE_URL,
+            hashlib.sha256(raw_value).hexdigest(),
+            source_name="Zillow ZORI county monthly file",
+            local_path="data/raw/zori.csv",
+            metadata={
+                "download_date": "2026-12-12",
+                "curated_path": "data/curated/zori/derived.parquet",
+            },
+            registry_path=registry_path,
+            redistribution=SourceRedistribution("restricted", "restricted"),
+            redistribution_evidence=(TERMS_EVIDENCE,),
+        )
+
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+
+    assert record["status"] == "incomplete"
+    assert record["source_records"] == []
+    assert "multiple distinct source-registry" in record["unresolved_inputs"][0]["reason"]
+
+
+def test_unreviewed_terms_make_record_incomplete(tmp_path):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    register_source(
+        "other",
+        SOURCE_URL,
+        SHA256,
+        source_name="Unreviewed example source",
+        local_path="data/raw/zori.csv",
+        metadata={"download_date": "2026-12-12"},
+        registry_path=registry_path,
+    )
+
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+
+    assert record["status"] == "incomplete"
+    assert record["source_records"][0]["redistribution_status"] == "unknown"
+    assert record["source_records"][0]["terms_links"] == []
+    assert any("terms are unknown" in reason for reason in record["incomplete_reasons"])
+
+
+def test_writer_refuses_to_overwrite_existing_source_record(tmp_path):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    output_dir = tmp_path / "release"
+    output_dir.mkdir()
+    (output_dir / "external-sources.json").write_text("existing", encoding="utf-8")
+
+    with pytest.raises(ExternalSourceRecordError, match="refusing to overwrite"):
+        write_external_source_record(manifest_path, output_dir, registry_path=registry_path)
+
+
+def test_reader_owned_source_check_reports_dependency_and_affected_findings(tmp_path):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+    record_path = tmp_path / "external-sources.json"
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    source_path = tmp_path / "reader-owned-zori.csv"
+    source_path.write_bytes(b"zillow source bytes")
+
+    checked = verify_local_source(
+        record_path, record["source_records"][0]["record_id"], source_path,
+        affected_findings=("shelter-rise",),
+    )
+
+    assert checked["status"] == "verified"
+    assert checked["dependent_on_restricted_source"] is True
+    assert checked["affected_findings"] == ["shelter-rise"]
+    assert "reader-supplied source zori" in checked["dependency_label"]
+
+    source_path.write_bytes(b"different source bytes")
+    mismatch = verify_local_source(
+        record_path, record["source_records"][0]["record_id"], source_path
+    )
+    assert mismatch["status"] == "hash_mismatch"
+    assert mismatch["dependency_label"] is None
+
+
+def test_fetch_reports_hash_mismatch_without_writing(tmp_path, monkeypatch):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+    record_path = tmp_path / "external-sources.json"
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    output_path = tmp_path / "download.csv"
+
+    import urllib.request
+
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"revised upstream file")
+    )
+    result = fetch_recorded_source(
+        record_path, record["source_records"][0]["record_id"], output_path
+    )
+
+    assert result["status"] == "hash_mismatch"
+    assert result["output_written"] is False
+    assert "revised vintage" in result["explanation"]
+    assert not output_path.exists()
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"zillow source bytes")
+    )
+    record_id = record["source_records"][0]["record_id"]
+    assert fetch_recorded_source(record_path, record_id, output_path)["status"] == "verified"
+    assert output_path.read_bytes() == b"zillow source bytes"
+    with pytest.raises(ExternalSourceRecordError, match="already exists"):
+        fetch_recorded_source(record_path, record_id, output_path)
+
+
+def test_record_cli_returns_nonzero_and_writes_explicit_incomplete_report(tmp_path):
+    manifest_path = tmp_path / "release_manifest.json"
+    manifest_path.write_text(json.dumps({"inputs": {"source_manifests": {}}}), encoding="utf-8")
+    output_dir = tmp_path / "output"
+    result = CliRunner().invoke(
+        sources_app,
+        [
+            "record", "--manifest", str(manifest_path), "--output-dir", str(output_dir),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 2
+    report = json.loads(result.stdout)
+    assert report["status"] == "incomplete"
+    assert report["source_record_count"] == 0
+    assert report["unresolved_input_count"] == 0

@@ -40,3 +40,5 @@
 {"key": "boundary-annotation-ownership", "id": "coclab-n3e28", "depends_on": [], "intent_ids": ["intent:preparation:boundary_annotations", "intent:preparation:annotations", "intent:site-universe:input_resolver"]}
 {"key": "augmented-msa-boundary-inputs", "id": "coclab-fuu2q", "depends_on": [], "intent_ids": ["intent:augmented-msa:counts", "intent:augmented-msa:biennial", "intent:augmented-msa:panel"]}
 {"key": "augmented-msa-architecture", "id": "coclab-oiovz", "depends_on": ["coclab-fuu2q"], "intent_ids": ["intent:augmented-msa:geography", "intent:augmented-msa:audit", "intent:augmented-msa:controls", "intent:augmented-msa:flags", "intent:augmented-msa:sheltered", "intent:site-universe:input_resolver"]}
+{"key": "release-package-audit", "id": "coclab-release-data-tiers-irlvy.2", "depends_on": [], "intent_ids": ["intent:release:package_audit", "intent:results-v2:cli_results"]}
+{"key": "release-source-records", "id": "coclab-release-data-tiers-irlvy.3", "depends_on": [], "intent_ids": ["intent:release:source_records", "intent:release:cli_sources", "intent:results-v2:cli_results"]}
