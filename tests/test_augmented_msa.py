@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+from geopandas import GeoDataFrame
+from shapely.geometry import box
 
 from hhplab.geographies.msa.augmented import (
     AUGMENTED_ROSTER_VERSION,
+    build_augmented_area_county_crosswalk,
     build_augmented_msa_candidates,
     build_augmented_msa_memberships,
     build_augmented_msa_roster,
@@ -139,6 +142,78 @@ def test_memberships_are_whole_coc_and_scoped_to_roster():
     ]
     assert memberships["coc_type"].eq("local").all()
     assert memberships["containment_threshold"].eq(0.8).all()
+
+
+@pytest.mark.parametrize(
+    ("area_id", "coc_id", "county_fips", "role"),
+    [
+        (
+            "augmented-34940",
+            "FL-606",
+            ["12021"],
+            "naples_administrative_footprint",
+        ),
+        (
+            "augmented-35840",
+            "FL-500",
+            ["12081", "12115"],
+            "north_port_administrative_footprint",
+        ),
+    ],
+    ids=["naples-collier", "north-port-manatee-sarasota"],
+)
+@pytest.mark.parametrize("matching_coc", [True, False], ids=["assigned", "wrong-coc"])
+def test_florida_county_controls_retain_pre_override_weights_and_sources(
+    area_id: str, coc_id: str, county_fips: list[str], role: str, matching_coc: bool
+):
+    # The target overlaps all listed counties. A neighboring area intersects
+    # the last county with less than 0.1% of its resident population.
+    population, included, sliver = 10_000, 6_000, 5
+    count = len(county_fips)
+    counties = GeoDataFrame(
+        {"GEOID": county_fips},
+        geometry=[box(i, 0, i + 1, 1) for i in range(count)],
+        crs="EPSG:5070",
+    )
+    areas = GeoDataFrame(
+        {"area_id": [area_id, "neighbor"]},
+        geometry=[box(0, 0, count, 0.6), box(count - 0.5, 0.9, count, 1)],
+        crs=counties.crs,
+    )
+    block_totals = pd.DataFrame({
+        "area_id": [area_id] * count + ["neighbor"],
+        "county_fips": [*county_fips, county_fips[-1]],
+        "population_in_area": [included] * count + [sliver],
+    })
+    result = build_augmented_area_county_crosswalk(
+        areas,
+        counties,
+        pd.DataFrame({"county_fips": county_fips, "population_2020": population}),
+        block_derived_area_county_population=block_totals,
+        memberships=pd.DataFrame({
+            "area_id": [area_id], "coc_id": [coc_id if matching_coc else "FL-999"]
+        }),
+    )
+    target = result.loc[result.area_id.eq(area_id)].set_index("county_fips")
+    neighbor = result.loc[result.area_id.eq("neighbor")].iloc[0]
+    assert target.index.tolist() == county_fips
+    assert target.pre_override_resident_population_fraction.eq(included / population).all()
+    assert target.pre_override_resident_population_in_area.eq(included).all()
+    assert neighbor.pre_override_resident_population_fraction == sliver / population
+    assert neighbor.pre_override_resident_population_in_area == sliver
+    if not matching_coc:
+        assert target.resident_population_fraction.eq(included / population).all()
+        assert neighbor.resident_population_fraction == sliver / population
+        assert result.allocation_status.eq("block_population").all()
+        return
+    assert target.resident_population_fraction.eq(1.0).all()
+    assert target.resident_population_in_area.eq(population).all()
+    assert target.geography_role.eq(role).all()
+    assert target.allocation_status.eq("confirmed_administrative_geography").all()
+    assert target.source_ref.str.contains("CoC-Con-Plan-Jurisdiction").all()
+    assert target.source_ref.str.contains("64946.pdf#page=26", regex=False).all()
+    assert neighbor.resident_population_fraction == 0
+    assert neighbor.allocation_status == "excluded_admin_overlap_rounding_sliver"
 
 
 @pytest.mark.parametrize(

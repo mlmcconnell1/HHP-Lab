@@ -358,11 +358,11 @@ comparison, and review of changes before publishing.
 County allocation starts with the 2020 tract population in each selected
 CoC and county. The materializer verifies the selected CoC geometry hashes
 against B2024 before using the tract-mediated B2025 crosswalk. Published
-administrative scope supplies whole-county weights for Denver, Buffalo and
-Houston. The crosswalk retains the original estimates and the reason for
-each override. For the other areas, fractional county weights assume that
-the county value applies to the part of its population inside the study
-area. The control support audit records excluded slivers whose combined
+administrative scope supplies whole-county weights for Denver, Buffalo,
+Houston, Tucson, Naples and North Port. The crosswalk retains the original
+estimates and the reason for each override. Fractional weights assume the
+county value applies to the part of its population inside the study area.
+The control support audit records excluded slivers whose combined
 estimated population is below half a resident per area.
 
 - **Population.** January population is the midpoint of the two surrounding
@@ -449,7 +449,7 @@ The [Palm Beach application](https://discover.pbc.gov/communityservices/humanser
 describes added teams and overnight park coverage in §2C-4a. It does
 not establish comparability with 2015 for Miami's 2015–17 span.
 
-### Florida coastal gaps
+### Florida coastal gaps and county controls
 
 The [HUD jurisdiction crosswalk](https://files.hudexchange.info/resources/documents/CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf)
 lists Collier under FL-606 and Manatee and Sarasota under FL-500. Florida's
@@ -457,6 +457,23 @@ lists Collier under FL-606 and Manatee and Sarasota under FL-500. Florida's
 identifies the same county catchments. These administrative boundaries
 support county controls. They cannot establish that field teams visited
 every block.
+
+New builds assign all of Collier County to Naples when FL-606 is a member,
+and all of Manatee and Sarasota counties to North Port when FL-500 is a
+member. The crosswalk records the unadjusted population share and count in
+`pre_override_resident_population_fraction` and
+`pre_override_resident_population_in_area`. These fields also preserve any
+small overlaps removed from neighboring areas to avoid double counting.
+
+| Area | County | Original weight | New weight |
+| --- | --- | ---: | ---: |
+| Naples | Collier | 96.3230% | 100% |
+| North Port | Manatee | 89.4566% | 100% |
+| North Port | Sarasota | 94.1692% | 100% |
+
+The original weights allocate population through census tracts. The
+independent land-gap check below uses block centroids. The two methods
+answer different questions and need not produce the same percentages.
 
 We subtracted all B2024 CoC polygons from each 2020 county polygon and
 then removed Census TIGER/Line 2020 area water for
@@ -472,12 +489,36 @@ do not estimate people missed by the PIT.
 | Sarasota | 1,026.72 | 1.03 | 4,332 | 771 |
 
 Reaggregating the pinned release-r2 PEP and LAUS inputs with full county
-weights left both sets of accepted comparisons intact. Across 11 Naples
+weights preserved all accepted comparisons. Across 11 unsheltered Naples
 pairs, the annual population change differed by −24 to +442 people and
 the unemployment rate change was unchanged to rounding. Across ten
 North Port pairs, using both Manatee and Sarasota changed the population
 difference by +673 to +2,341 and the unemployment rate difference by
-−0.00094 to +0.00213 percentage points. The frozen release remains unchanged.
+−0.00094 to +0.00213 percentage points. Removing Miami's overlap with
+Collier (0.54 residents in the original allocation) changed its annual
+population differences by less than 0.02 people.
+
+#### Shelter regression sensitivity
+
+The comparison uses release-r2 inputs for both outcomes, with the same
+benchmark, model and eligibility rules on each side. The only changed
+control input is the county crosswalk. The sheltered baseline includes
+12 comparisons accepted after the December 8 exploratory run, 11 in
+Manchester–Nashua and one in St. Louis. Both sides use those decisions.
+Estimates are people per 100 additional year-round shelter beds.
+
+| Outcome and timing | Observations | Original weights | Whole counties | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Unsheltered, same year | 902 | 1.529831 | 1.530170 | +0.000339 |
+| Unsheltered, one-year lag | 680 | −0.453361 | −0.452074 | +0.001286 |
+| Sheltered, same year | 1,131 | 88.275505 | 88.275489 | −0.000016 |
+| Sheltered, one-year lag | 895 | 16.480421 | 16.480724 | +0.000304 |
+
+Changes are computed before rounding. All 37 unsheltered and 12 sheltered
+fits retained the same observations. The largest absolute change was
+0.02675 people per 100 beds in the unflagged unsheltered lag model.
+Every 95% interval that included zero still included it, and every interval
+that excluded zero stayed on the same side. The frozen release remains unchanged.
 
 **Pilot sensitivity definitions (December 5).**
 - **Study exclusions.** `study-exclusions.csv` retains Bridgeport for the augmented study and Manchester–Nashua only for the frozen benchmark comparison; the release pair ledger records Manchester–Nashua’s documented-footprint exception and its 2021 mask / 2014 carry-forward decisions.

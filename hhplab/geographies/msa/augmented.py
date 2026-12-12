@@ -34,9 +34,14 @@ MEMBER_OVERLAP_ROUNDING_M2 = 1.0
 ADMIN_OVERRIDE_SLIVER_FRACTION = 0.001
 ELIGIBLE_REGIONAL_COC_TYPES = frozenset({"statewide", "balance_of_state", "commonwealth"})
 
-# Published administrative footprints used to correct immaterial HUD polygon
-# slivers in the current study areas. These sets are versioned with the input
-# geography and retain their source and review rationale in the output.
+# Published administrative footprints used to correct reviewed county-scope gaps
+# and immaterial HUD polygon slivers in the current study areas. These sets are
+# versioned with the input geography and retain their source and rationale.
+FLORIDA_COUNTY_SCOPE_SOURCE = (
+    "https://files.hudexchange.info/resources/documents/"
+    "CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf; "
+    "https://development.myflfamilies.com/external/documents/64946.pdf#page=26"
+)
 ADMINISTRATIVE_COUNTY_OVERRIDES = {
     "augmented-19740": {
         "coc_id": "CO-503",
@@ -83,6 +88,28 @@ ADMINISTRATIVE_COUNTY_OVERRIDES = {
             "and TPCH describes its PIT as countywide. The 2023-2025 AZ-501 boundary "
             "archive omits 314.537 km2 containing 51,417 2020 residents; use whole-county "
             "support to correct this confirmed archive defect (reviewed 2026-12-05)."
+        ),
+    },
+    "augmented-34940": {
+        "coc_id": "FL-606",
+        "county_fips": ("12021",),
+        "area_name": "Naples",
+        "source_ref": FLORIDA_COUNTY_SCOPE_SOURCE,
+        "review_note": (
+            "HUD's jurisdiction crosswalk assigns Collier County to FL-606, and the "
+            "Florida Council on Homelessness 2025 report identifies the same county "
+            "catchment. Use whole-county support as an administrative control."
+        ),
+    },
+    "augmented-35840": {
+        "coc_id": "FL-500",
+        "county_fips": ("12081", "12115"),
+        "area_name": "North Port",
+        "source_ref": FLORIDA_COUNTY_SCOPE_SOURCE,
+        "review_note": (
+            "HUD's jurisdiction crosswalk assigns Manatee and Sarasota counties to FL-500, "
+            "and the Florida Council on Homelessness 2025 report identifies the same "
+            "county catchment. Use whole-county support as an administrative control."
         ),
     },
 }
@@ -459,7 +486,7 @@ def _apply_administrative_county_overrides(
     county_population: pd.DataFrame,
     memberships: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Apply documented county-scope decisions for Denver, Buffalo, Houston and Tucson."""
+    """Apply documented county-scope decisions for reviewed augmented areas."""
     county_areas = county_geometries[["GEOID", "geometry"]].copy()
     county_areas["county_fips"] = county_areas["GEOID"].astype(str).str.zfill(5)
     county_areas = county_areas.to_crs(ALBERS_EQUAL_AREA_CRS)
@@ -506,7 +533,8 @@ def _apply_administrative_county_overrides(
         rows["resident_population_in_area"] = rows["population_2020"]
         rows["allocation_method"] = "administrative_whole_county_override"
         rows["allocation_status"] = "confirmed_administrative_geography"
-        rows["geography_role"] = f"{override['area_name'].lower()}_administrative_footprint"
+        role_name = override["area_name"].lower().replace(" ", "_")
+        rows["geography_role"] = f"{role_name}_administrative_footprint"
         rows["review_note"] = override["review_note"]
         rows["source_ref"] = override["source_ref"]
         result = result.loc[
