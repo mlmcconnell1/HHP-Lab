@@ -21,6 +21,11 @@ PIT_2024_SOURCE = "data/curated/pit/pit_vintage__P2024.parquet"
 PIT_2025_SOURCE = "data/curated/pit/pit_vintage__P2025.parquet"
 HIC_SOURCE_PATTERN = "data/curated/hic/hic__H{year}.parquet"
 MERGER_PREDECESSORS_SOURCE = "recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv"
+DEFAULT_ARCHIVE_COMPARISONS = (
+    Path.home()
+    / "HHP-Output/historical-site-selection/full-period-boundary-curation-20261027"
+    / "corrected/annual-comparisons.csv"
+)
 # Entries are (frozen_member_coc_id, year, predecessor_coc_id): reason.
 HIC_PREDECESSOR_OMISSION_ALLOWLIST: dict[tuple[str, int, str], str] = {}
 # Hold reasons that concern only the unsheltered component. A pair held for nothing

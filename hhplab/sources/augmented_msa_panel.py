@@ -24,6 +24,7 @@ from hhplab.sources.augmented_msa_biennial import (
 )
 from hhplab.sources.augmented_msa_counts import (
     COUNT_YEARS,
+    DEFAULT_ARCHIVE_COMPARISONS,
     HIC_SOURCE_PATTERN,
     PIT_2024_SOURCE,
     PIT_2025_SOURCE,
@@ -61,11 +62,6 @@ CONTROL_FILES = {
     "zori": "augmented_msa_zori_v1.parquet",
     "control_support": "augmented_msa_control_support_v1.parquet",
 }
-DEFAULT_ARCHIVE_COMPARISONS = (
-    Path.home()
-    / "HHP-Output/historical-site-selection/full-period-boundary-curation-20261027"
-    / "corrected/annual-comparisons.csv"
-)
 GEOMETRY_HASH_EQUIVALENCE_FILENAME = "augmented_msa_geometry_hash_equivalence_v1.parquet"
 HASH_WITNESS_EVIDENCE_PATH = (
     "recipes/site-inputs/augmented-msa/geometry-hash-equivalence-2024-2025.csv"
@@ -503,7 +499,10 @@ def build_augmented_msa_recipe_inputs(
     biennial_curation_path = root / BIENNIAL_CURATION_PATH
     biennial_curation = read_augmented_msa_biennial_curation(biennial_curation_path)
     biennial_pair_ledger = build_augmented_msa_biennial_pair_ledger(
-        endpoints, endpoint_audit, biennial_curation
+        endpoints,
+        endpoint_audit,
+        biennial_curation,
+        archive_comparisons=archive,
     )
     biennial_pair_ledger["max_flag_level"] = biennial_pair_ledger["flags"].map(max_flag_level)
     area_audit = build_augmented_msa_area_audit(endpoint_audit)

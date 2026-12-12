@@ -38,3 +38,5 @@
 {"key": "reference-table-joins", "id": "coclab-gl6pz", "depends_on": [], "intent_ids": ["intent:preparation:reference_adapters"]}
 {"key": "native-result-measure-metadata", "id": "coclab-vzash", "depends_on": [], "intent_ids": ["intent:results-v2:measure_registry"]}
 {"key": "boundary-annotation-ownership", "id": "coclab-n3e28", "depends_on": [], "intent_ids": ["intent:preparation:boundary_annotations", "intent:preparation:annotations", "intent:site-universe:input_resolver"]}
+{"key": "augmented-msa-boundary-inputs", "id": "coclab-fuu2q", "depends_on": [], "intent_ids": ["intent:augmented-msa:counts", "intent:augmented-msa:biennial", "intent:augmented-msa:panel"]}
+{"key": "augmented-msa-architecture", "id": "coclab-oiovz", "depends_on": ["coclab-fuu2q"], "intent_ids": ["intent:augmented-msa:geography", "intent:augmented-msa:audit", "intent:augmented-msa:controls", "intent:augmented-msa:flags", "intent:augmented-msa:sheltered", "intent:site-universe:input_resolver"]}

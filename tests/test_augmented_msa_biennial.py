@@ -230,6 +230,28 @@ def test_boundary_screen_uses_both_annual_archive_steps(archive_kwargs, expected
     assert expected_flag in pair["flags"].split("|")
 
 
+def test_explicit_reviewed_archive_does_not_load_default_archive(monkeypatch):
+    endpoints, audit = _frames()
+    reviewed_archive = _archive_comparisons(
+        flagged_step=(MEMBERS[0], 2012, 2013)
+    )
+    monkeypatch.setattr(
+        "hhplab.sources.augmented_msa_biennial._read_archive_comparisons",
+        lambda: pytest.fail("explicit archive should bypass the default archive loader"),
+    )
+
+    ledger = build_augmented_msa_biennial_pair_ledger(
+        endpoints, audit, archive_comparisons=reviewed_archive
+    )
+    pair = ledger.loc[
+        ledger["area_id"].eq(AREA_ID)
+        & ledger["first_year"].eq(2011)
+        & ledger["last_year"].eq(2013)
+    ].iloc[0]
+
+    assert "middle_year_boundary_review_required" in pair["flags"].split("|")
+
+
 @pytest.mark.parametrize(
     ("missing_years", "missing_coc", "emitted"),
     [((2012,), None, True), ((2012,), MEMBERS[0], True), ((), None, False)],

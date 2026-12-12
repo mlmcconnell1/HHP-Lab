@@ -499,7 +499,7 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
     monkeypatch.setattr(
         panel_module,
         "merge_2024_2025_hash_witness",
-        lambda archive, *args: archive,
+        lambda archive, *args: archive.assign(review_witness=["merged-by-panel"]),
     )
     monkeypatch.setattr(
         panel_module,
@@ -526,10 +526,16 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
         "build_augmented_msa_endpoint_audit",
         lambda frame, supplement, digest: frame.copy(),
     )
+    forwarded_archives = []
+
+    def fake_build_biennial(endpoints, audit, curation, *, archive_comparisons):
+        forwarded_archives.append(archive_comparisons)
+        return biennial.copy()
+
     monkeypatch.setattr(
         panel_module,
         "build_augmented_msa_biennial_pair_ledger",
-        lambda endpoints, audit, curation: biennial.copy(),
+        fake_build_biennial,
     )
     monkeypatch.setattr(
         panel_module,
@@ -568,6 +574,8 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
         archive_comparisons=archive_path,
     )
 
+    assert len(forwarded_archives) == 1
+    assert forwarded_archives[0]["review_witness"].tolist() == ["merged-by-panel"]
     assert outputs["biennial_pair_ledger"].is_file()
     biennial_frame = pd.read_parquet(outputs["biennial_pair_ledger"])
     annual_keys = set(

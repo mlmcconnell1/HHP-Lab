@@ -12,7 +12,11 @@ from pathlib import Path
 import pandas as pd
 
 from hhplab.geographies.msa.augmented import AUGMENTED_ROSTER_VERSION
-from hhplab.sources.augmented_msa_counts import MASKED_YEARS, _text
+from hhplab.sources.augmented_msa_counts import (
+    DEFAULT_ARCHIVE_COMPARISONS,
+    MASKED_YEARS,
+    _text,
+)
 
 BIENNIAL_PAIR_LEDGER_FILENAME = "augmented_msa_biennial_pair_ledger_v1.parquet"
 BIENNIAL_GAPS_PATH = (
@@ -74,10 +78,6 @@ def _usable(row: pd.Series | None, key: str) -> bool:
 
 def _read_archive_comparisons() -> pd.DataFrame:
     """Read the same corrected annual archive used by the annual ledger build."""
-    # The panel build already reads this file for the annual ledger. A shared
-    # loader is not currently exposed, so import its configured path lazily.
-    from hhplab.sources.augmented_msa_panel import DEFAULT_ARCHIVE_COMPARISONS
-
     archive_path = Path(DEFAULT_ARCHIVE_COMPARISONS)
     if not archive_path.is_file():
         raise FileNotFoundError(
