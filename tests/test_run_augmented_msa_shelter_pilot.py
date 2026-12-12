@@ -1,10 +1,15 @@
 """Small, file-backed-free checks for shelter-pilot cohort helpers."""
 
+import csv
 import importlib.util
+import json
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
+
+from hhplab.schema.measures import ZORI_PANEL_MEASURE_DICTIONARY
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts/run_augmented_msa_shelter_pilot.py"
 SPEC = importlib.util.spec_from_file_location("augmented_msa_shelter_pilot", SCRIPT_PATH)
@@ -249,6 +254,123 @@ def test_all_scope_exclusion_applies_to_both_populations(tmp_path):
         "augmented": {"14860": "Bridgeport"},
         "benchmark": {"14860": "Bridgeport"},
     }
+
+
+@pytest.mark.parametrize("public", [True, False], ids=["public", "private"])
+def test_driver_projects_only_public_evidence_and_replay_inputs(tmp_path, monkeypatch, public):
+    inputs = PILOT.PACKAGE / "release-r2/package/shelter-pilot-public/source"
+    panel = inputs / PILOT.PANEL_NAME
+    if not panel.is_file() or "zori" not in pq.read_schema(panel).names:
+        pytest.skip("Original release-r2 inputs with ZORI are unavailable")
+
+    # Exercise the file writers without running the full regression suite.
+    monkeypatch.setattr(PILOT, "fit_skip_reason", lambda *args, **kwargs: "fixture")
+    output = tmp_path / "pilot"
+    monkeypatch.setattr("sys.argv", [
+        str(SCRIPT_PATH), "--input-dir", str(inputs), "--output-dir", str(output),
+        "--benchmark-panel", str(inputs / "benchmark_pairs.parquet"),
+        "--benchmark-accepted", str(inputs / "benchmark_accepted_pairs.csv"),
+        *(["--public"] if public else []),
+    ])
+    PILOT.main()
+    manifest = json.loads((output / "run_manifest.json").read_text())
+    shipped = output / "source" / PILOT.PANEL_NAME
+    assert manifest["panel_sha256"] == PILOT._hash(shipped)
+    assert manifest["original_inputs_sha256"][PILOT.PANEL_NAME] == PILOT._hash(panel)
+    assert ("zori" in pq.read_schema(shipped).names) == (not public)
+    with (output / "augmented_triplets.csv").open() as stream:
+        header = next(csv.reader(stream))
+    assert ("first_zori" in header) == (not public)
+    assert len(header) == len(set(header))
+
+
+def test_public_pair_and_triplet_sidefiles_use_declared_columns():
+    zillow_columns = {
+        entry.column
+        for entry in ZORI_PANEL_MEASURE_DICTIONARY
+        if entry.source_provider == "zillow"
+    }
+    input_columns = {
+        **{column: [1] for column in PILOT.PUBLIC_SIDEFILE_COLUMNS},
+        "zori": [100.0],
+        "first_zori": [99.0],
+        "last_zori": [101.0],
+        "zori_coc": [102.0],
+        "unrelated_extra_measure": [5],
+    }
+    frame = pd.DataFrame(input_columns)
+
+    pair = PILOT.public_sidefile(frame)
+    triplet = PILOT.public_sidefile(
+        frame.assign(d_beds_prior=[-2], first_year_prior=[2018], last_year_prior=[2019])
+    )
+
+    assert pair.columns.is_unique and triplet.columns.is_unique
+    assert {"first_year_prior", "last_year_prior"} <= set(triplet)
+    assert "unrelated_extra_measure" not in pair
+    assert "zori" not in pair
+    assert "first_zori" not in pair
+    assert "last_zori" not in pair
+    assert not (zillow_columns & set(pair.columns))
+    assert not ({"zori", "first_zori", "last_zori"} & set(triplet.columns))
+    assert "d_unsheltered" in pair
+    assert "first_shelter_beds" in pair
+    assert "d_beds_prior" in triplet
+
+
+def test_public_source_inputs_are_positive_allowlisted_and_replay_complete():
+    panel = pd.DataFrame(
+        {
+            **{column: [1] for column in PILOT.PUBLIC_SOURCE_PANEL_COLUMNS},
+            "zori": [2.0],
+            "zori_coverage_ratio": [0.9],
+            "definition_version_zori": ["v1"],
+            "unknown_measure": [3],
+        }
+    )
+    projected_panel = PILOT.public_source_frame(panel, PILOT.PUBLIC_SOURCE_PANEL_COLUMNS)
+    assert set(projected_panel.columns) == set(PILOT.PUBLIC_SOURCE_PANEL_COLUMNS)
+    assert not any("zori" in column for column in projected_panel.columns)
+
+
+@pytest.mark.parametrize(
+    ("columns", "required"),
+    [
+        (
+            PILOT.PUBLIC_SOURCE_LEDGER_COLUMNS,
+            {
+                "first_year_pit_sheltered_exclusion",
+                "first_year_shelter_beds_exclusion",
+                "sensitivity_first_shelter_beds",
+                "sensitivity_last_shelter_beds",
+            },
+        ),
+        (
+            PILOT.PUBLIC_SOURCE_BENCHMARK_COLUMNS,
+            {"d_unsheltered", "d_beds", "d_population", "d_unemployment"},
+        ),
+    ],
+    ids=["ledger", "benchmark"],
+)
+def test_public_replay_inputs_keep_required_fields(columns, required):
+    source_frame = pd.DataFrame({**{column: [1] for column in columns}, "extra": [2]})
+    projected = PILOT.public_source_frame(source_frame, columns)
+    assert required <= set(projected.columns)
+    assert "extra" not in projected
+
+
+def test_public_source_panel_allowlist_retains_model_support_columns():
+    assert {
+        "pit_total",
+        "pit_sheltered",
+        "all_columns_shelter_beds",
+        "population_vintage",
+        "pit_sensitivity_total",
+        "pit_sensitivity_unsheltered",
+        "hic_sensitivity_shelter_beds",
+        "unemployment_rate_annual_m13",
+        "unemployment_rate_matched_2024_25",
+    } <= set(PILOT.PUBLIC_SOURCE_PANEL_COLUMNS)
 
 
 def test_study_exclusions_reader_reports_missing_curation_file(tmp_path):

@@ -831,7 +831,7 @@ def _result_page(
         headline_verdict=str(primary.headline_verdict),
         base_verdict=str(primary.base.verdict),
         robustness_status=str(primary.robustness_status),
-        headline_text=primary.headline_text,
+        headline_text=source.headline_text,
         superseded_by=source.superseded_by,
         tags=source.tags,
         geographies=source.geographies,

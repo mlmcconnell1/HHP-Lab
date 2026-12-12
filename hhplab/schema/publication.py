@@ -58,6 +58,21 @@ class HeadlineVerdict(StrEnum):
     MIXED = "mixed"
 
 
+STANDARD_VERDICT_TEXT: dict[HeadlineVerdict, str] = {
+    HeadlineVerdict.SUPPORTS_CLAIM: "The evidence supports this.",
+    HeadlineVerdict.PARTLY_SUPPORTS_CLAIM: "The evidence partly supports this.",
+    HeadlineVerdict.NO_MEANINGFUL_EFFECT: (
+        "The range of effects supported by the data lies within the study's equivalence margin."
+    ),
+    HeadlineVerdict.CONTRADICTS_CLAIM: "The evidence points the other way.",
+    HeadlineVerdict.INCONCLUSIVE: "The data can't settle this.",
+    HeadlineVerdict.MIXED: "The alternative analyses give mixed results.",
+}
+STANDARD_HEADLINE_TEXTS = frozenset(
+    text.casefold() for text in STANDARD_VERDICT_TEXT.values()
+)
+
+
 class SafeUnavailableReason(StrEnum):
     """Closed public wording for an unavailable robustness check."""
 
@@ -680,6 +695,7 @@ class PublicationSource(PublicationModel):
     bundle: PublicationBundleReference | None = None
     findings: list[StrictStr] = Field(default_factory=list)
     primary_finding: StrictStr | None = None
+    headline_text: StrictStr | None = None
     variant_descriptions: dict[StrictStr, StrictStr] = Field(default_factory=dict)
     figures: list[PublicationFigure] = Field(default_factory=list)
     change_note: StrictStr | None = None
@@ -708,6 +724,19 @@ class PublicationSource(PublicationModel):
     def validate_optional_note(cls, value: str | None, info) -> str | None:
         if value is not None and not value.strip():
             raise ValueError(f"{info.field_name} must not be blank when provided")
+        return value
+
+    @field_validator("headline_text")
+    @classmethod
+    def validate_authored_headline(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        if not value.strip():
+            raise ValueError("headline_text must not be blank")
+        if value.strip().casefold() in STANDARD_HEADLINE_TEXTS:
+            raise ValueError(
+                "headline_text must be authored, not a standard verdict sentence"
+            )
         return value
 
     @field_validator("tags")
@@ -751,6 +780,12 @@ class PublicationSource(PublicationModel):
             raise ValueError(
                 f"figure findings must be cited by this publication: {uncited_figures}"
             )
+
+        if self.status in {"active", "superseded"}:
+            if self.headline_text is None:
+                raise ValueError(
+                    "active or superseded publication requires an authored headline_text"
+                )
 
         if self.status == "active":
             if self.geographies is None:

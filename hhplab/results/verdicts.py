@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Any
 
 from hhplab.schema.publication import (
+    STANDARD_VERDICT_TEXT,
     HeadlineVerdict,
     PublicVerdict,
     SafeUnavailableReason,
@@ -80,7 +81,7 @@ class PublishedFinding:
     claim: str
     base: PublishedEvaluation
     headline_verdict: HeadlineVerdict
-    headline_text: str
+    verdict_text: str
     robustness_status: RobustnessStatus
     robustness_text: str
     variants: tuple[PublishedVariant, ...]
@@ -102,13 +103,9 @@ _BAND_VERDICT_VALUES = frozenset(
     }
 )
 _DEFAULT_VERDICT_TEXT: Mapping[PublicVerdict, str] = {
-    PublicVerdict.SUPPORTS_CLAIM: "The evidence supports this.",
-    PublicVerdict.PARTLY_SUPPORTS_CLAIM: "The evidence partly supports this.",
-    PublicVerdict.NO_MEANINGFUL_EFFECT: (
-        "The range of effects supported by the data lies within the study's equivalence margin."
-    ),
-    PublicVerdict.CONTRADICTS_CLAIM: "The evidence points the other way.",
-    PublicVerdict.INCONCLUSIVE: "The data can't settle this.",
+    PublicVerdict(key.value): value
+    for key, value in STANDARD_VERDICT_TEXT.items()
+    if key is not HeadlineVerdict.MIXED
 }
 
 
@@ -222,8 +219,8 @@ def resolve_public_finding(
         if robustness_status is RobustnessStatus.FRAGILE
         else HeadlineVerdict(base.verdict.value)  # type: ignore[union-attr]
     )
-    headline_text = (
-        "The alternative analyses give mixed results."
+    verdict_text = (
+        STANDARD_VERDICT_TEXT[HeadlineVerdict.MIXED]
         if headline_verdict is HeadlineVerdict.MIXED
         else base.verdict_text
     )
@@ -232,7 +229,7 @@ def resolve_public_finding(
         claim=claim,
         base=base,
         headline_verdict=headline_verdict,
-        headline_text=headline_text,
+        verdict_text=verdict_text,
         robustness_status=robustness_status,
         robustness_text=_robustness_text(robustness_status, resolved_variants),
         variants=tuple(resolved_variants),

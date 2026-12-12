@@ -97,6 +97,20 @@ HHP_CURATION_LICENSE_EVIDENCE = RedistributionEvidence(
     "roster are distributed under CC BY 4.0 with attribution to HHP-Lab; covers only "
     "HHP-Lab's own curation and roster, not the third-party sources they cite.",
 )
+ZILLOW_ZORI_RESEARCH_EVIDENCE = RedistributionEvidence(
+    "https://www.zillow.com/research/data/",
+    "2026-12-12",
+    "Zillow Research identifies the downloadable Zillow Observed Rent Index (ZORI). "
+    "HHP-Lab owner decision: ZORI values and derived area aggregates are restricted "
+    "for redistribution unless written permission or applicable terms expressly allow it.",
+)
+ZILLOW_TERMS_EVIDENCE = RedistributionEvidence(
+    "https://www.zillow.com/corporate/terms-of-use/",
+    "2026-12-12",
+    "Zillow Terms of Use §4(C), consulted for the HHP-Lab owner's dated decision to "
+    "restrict ZORI values and derived area aggregates absent written permission or "
+    "applicable terms allowing redistribution.",
+)
 
 
 @dataclass(frozen=True)
@@ -198,6 +212,8 @@ CORE_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
         ),
     ),
     "zori": SourceCoverageSpec(
+        redistribution=SourceRedistribution("restricted", "restricted"),
+        redistribution_evidence=(ZILLOW_ZORI_RESEARCH_EVIDENCE, ZILLOW_TERMS_EVIDENCE),
         source_id="zori",
         provider="zillow",
         product="zori",

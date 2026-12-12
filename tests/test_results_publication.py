@@ -159,6 +159,7 @@ def _source(root, bundle_path, *, slug="study", narrative=None, **updates) -> Pa
         },
         "findings": ["effect"],
         "primary_finding": "effect",
+        "headline_text": "The observed association stayed within the declared study scope.",
         "figures": [],
         **updates,
     }
@@ -208,6 +209,10 @@ def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict)
     assert published.exit_code == 0, published.output
     metadata = _page(dest / "study")
     assert metadata["headline_verdict"] == verdict
+    assert metadata["headline_text"] == (
+        "The observed association stayed within the declared study scope."
+    )
+    assert "verdict_text" not in metadata
     assert metadata["reproducibility"] == "pass"
     assert metadata["lock_status"] == {"status": "unlocked"}
     assert metadata["findings"][0]["base_verdict"] == verdict

@@ -27,6 +27,7 @@ from hhplab.results.verdicts import (
     resolve_public_finding,
 )
 from hhplab.schema.publication import (
+    STANDARD_VERDICT_TEXT,
     BandVerdict,
     PublicationHistoryEntry,
     PublicationIndexEntry,
@@ -58,6 +59,7 @@ ACTIVE_SOURCE = {
     "bundle": BUNDLE_REFERENCE,
     "findings": ["finding-a"],
     "primary_finding": "finding-a",
+    "headline_text": "The program improved the measured outcome in participating areas.",
     "variant_descriptions": {"alt-model": "Uses a different model specification."},
     "figures": [{"kind": "estimate_plot", "finding": "finding-a"}],
     "change_note": None,
@@ -70,7 +72,7 @@ ACTIVE_PAGE = {
     "headline_verdict": "supports_claim",
     "base_verdict": "supports_claim",
     "robustness_status": "robust",
-    "headline_text": "The evidence supports this.",
+    "headline_text": "The program improved the measured outcome in participating areas.",
     "status": "active",
     "superseded_by": None,
     "retraction_note": None,
@@ -193,6 +195,9 @@ def test_band_verdict_alias_rejects_evaluation_or_display_only_values(value: str
 def test_publication_source_accepts_active_and_tombstone_only_retraction() -> None:
     active = PublicationSource.model_validate(ACTIVE_SOURCE)
     assert active.findings == ["finding-a"]
+    assert active.headline_text == (
+        "The program improved the measured outcome in participating areas."
+    )
     assert active.bundle is not None and active.bundle.manifest_sha256 == SHA256
 
     tombstone = PublicationSource.model_validate(
@@ -207,6 +212,30 @@ def test_publication_source_accepts_active_and_tombstone_only_retraction() -> No
     )
     assert tombstone.bundle is None
     assert tombstone.findings == []
+
+
+@pytest.mark.parametrize(
+    "headline_text",
+    [None, "", "   ", *STANDARD_VERDICT_TEXT.values()],
+    ids=[
+        "missing", "blank", "whitespace", "supports", "partly-supports",
+        "no-effect", "contradicts", "inconclusive", "mixed",
+    ],
+)
+def test_active_publication_requires_authored_headline(headline_text: str | None) -> None:
+    source = deepcopy(ACTIVE_SOURCE)
+    if headline_text is None:
+        source.pop("headline_text")
+    else:
+        source["headline_text"] = headline_text
+    with pytest.raises(ValidationError, match="headline_text"):
+        PublicationSource.model_validate(source)
+
+
+def test_standard_verdict_sentence_is_rejected_case_insensitively() -> None:
+    source = {**ACTIVE_SOURCE, "headline_text": "  THE DATA CAN'T SETTLE THIS.  "}
+    with pytest.raises(ValidationError, match="standard verdict sentence"):
+        PublicationSource.model_validate(source)
 
 
 @pytest.mark.parametrize(
@@ -466,7 +495,44 @@ def test_resolver_maps_declared_band_and_preserves_lock_independent_base_text() 
     assert result.base_verdict is PublicVerdict.SUPPORTS_CLAIM
     assert result.headline_verdict is HeadlineVerdict.SUPPORTS_CLAIM
     assert result.base.verdict_text == "The evidence supports this."
+    assert result.verdict_text == "The evidence supports this."
     assert result.robustness_text == "No robustness checks were specified."
+
+
+@pytest.mark.parametrize(
+    ("headline_verdict", "base_status", "variant_status"),
+    [
+        ("supports_claim", "claim", None),
+        ("partly_supports_claim", "claim", None),
+        ("no_meaningful_effect", "claim", None),
+        ("contradicts_claim", "claim", None),
+        ("inconclusive", "inconclusive", None),
+        ("mixed", "claim", "near"),
+    ],
+    ids=["supports", "partly-supports", "no-effect", "contradicts", "inconclusive", "mixed"],
+)
+def test_resolver_keeps_standard_badge_sentence_for_each_verdict(
+    headline_verdict: str, base_status: str, variant_status: str | None
+) -> None:
+    declaration = deepcopy(DECLARATION)
+    if headline_verdict == "no_meaningful_effect":
+        declaration["bands"][2]["public_verdict"] = headline_verdict
+        base_status = "equivalent"
+    elif headline_verdict in {"inconclusive", "mixed"}:
+        base_status = "inconclusive" if headline_verdict == "inconclusive" else "claim"
+    else:
+        declaration["bands"][0]["public_verdict"] = headline_verdict
+        base_status = "claim"
+    record = _record(
+        base=_evaluation(base_status),
+        variants={"alt-model": _evaluation(variant_status)} if variant_status else {},
+        robustness=RobustnessStatus.FRAGILE if variant_status else RobustnessStatus.UNINFORMATIVE,
+    )
+    if variant_status:
+        declaration["robustness"] = {"variants": ["alt-model"]}
+    result = _resolve(declaration, record)
+    assert result.headline_verdict.value == headline_verdict
+    assert result.verdict_text == STANDARD_VERDICT_TEXT[HeadlineVerdict(headline_verdict)]
 
 
 @pytest.mark.parametrize(
@@ -581,6 +647,7 @@ def test_fragile_compares_exact_band_labels_even_when_public_verdict_is_same() -
     result = _resolve(declaration, record)
     variant = result.variants[0]
     assert result.headline_verdict is HeadlineVerdict.MIXED
+    assert result.verdict_text == "The alternative analyses give mixed results."
     assert result.base_verdict is PublicVerdict.SUPPORTS_CLAIM
     assert variant.evaluation.verdict is PublicVerdict.SUPPORTS_CLAIM
     assert variant.agrees is False

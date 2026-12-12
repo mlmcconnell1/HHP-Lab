@@ -115,18 +115,24 @@ appear as an unavailable check with a public-safe reason. It has no verdict
 or agreement flag. An ambiguous variant blocks publication of the cited
 finding.
 
-### 3.3 Robustness and the displayed verdict
+### 3.3 Robustness, verdict badge and authored headline
 
-The page headline shows the base evaluation's verdict, adjusted by the finding's
-robustness status (results spec §8.4):
+The verdict badge shows the base evaluation's verdict, adjusted by the finding's
+robustness status (results spec §8.4). Its standardized sentence is generated
+from the verdict vocabulary. The page headline is separately authored for each
+publication in `publication.yaml` as `headline_text`; it must describe what
+the data show, remain valid under every declared sensitivity check, and cannot
+repeat any standardized verdict sentence (including the `mixed` sentence).
+An active or superseded publication without a nonblank authored headline is
+invalid.
 
-| robustness status | Headline | Additional display |
+| robustness status | Badge verdict | Standard badge sentence | Additional display |
 | --- | --- | --- |
-| `robust` | base verdict | "Holds up across N alternative analyses." |
-| `fragile` | `mixed` | Base verdict shown second, with the variants that disagree. |
-| `uninformative` | base verdict | Caveat: "The checks were too noisy to confirm or contradict this." |
-| `incomplete` | base verdict | Caveat: "Some checks could not be run," with the reasons. |
-| no robustness section | base verdict | "No robustness checks were specified." |
+| `robust` | base verdict | fixed sentence for that verdict | "Holds up across N alternative analyses." |
+| `fragile` | `mixed` | "The alternative analyses give mixed results." | Base verdict shown second, with the variants that disagree. |
+| `uninformative` | base verdict | fixed sentence for that verdict | Caveat: "The checks were too noisy to confirm or contradict this." |
+| `incomplete` | base verdict | fixed sentence for that verdict | Caveat: "Some checks could not be run," with the reasons. |
+| no robustness section | base verdict | fixed sentence for that verdict | "No robustness checks were specified." |
 
 `mixed` is a display verdict only. Use the bundle's robustness result and
 the declaration's variant list together. With no declared variants, use the
@@ -199,7 +205,10 @@ bundle:
   doi: null                        # optional, e.g. a Zenodo DOI
 
 findings: [substitution]           # finding ids cited, in display order
-primary_finding: substitution      # drives the headline verdict
+primary_finding: substitution      # drives the verdict badge
+headline_text: >                   # authored answer; required for active pages
+  Changes in shelter beds did not line up with changes in unsheltered counts
+  across the study metros.
 
 variant_descriptions:              # plain language, one line each; required
   lagged_beds: Uses last year's bed count instead of this year's.
@@ -248,10 +257,10 @@ publication_format_version: 1
 slug: ...
 title: ...
 question: ...
-headline_verdict: no_meaningful_effect   # after §3.3 adjustment
+headline_verdict: no_meaningful_effect   # badge verdict after §3.3 adjustment
 base_verdict: no_meaningful_effect
 robustness_status: robust
-headline_text: The range of effects supported by the data lies within the study's equivalence margin.
+headline_text: Changes in shelter beds did not line up with changes in unsheltered counts across the study metros.
 status: active
 superseded_by: null
 tags: [...]
@@ -279,6 +288,13 @@ limitations: [...]                       # copied from the recipe finding
 history:                                 # §8
   - {published_at: ..., run_id: ..., manifest_sha256: ..., headline_verdict: ..., lock_status: ..., status: active, change_note: ...}
 ```
+
+For this example, the badge sentence generated from
+`headline_verdict: no_meaningful_effect` is "The range of effects supported by
+the data lies within the study's equivalence margin." The separate
+`headline_text` is the authored answer shown as the page headline. The standard
+badge sentence is not copied into `headline_text` or serialized as a second
+page headline field.
 
 The body of `index.md` is the narrative after placeholder substitution. It is
 followed by a generated "For researchers" section. That section holds the

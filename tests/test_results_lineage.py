@@ -146,7 +146,7 @@ def test_registry_terms_roundtrip_and_unknown_default(tmp_path):
 
 def test_reviewed_products_and_unknown_defaults():
     assert CORE_SOURCE_COVERAGE_SPECS["acs5"].redistribution == PUBLIC_DATA_TERMS
-    assert CORE_SOURCE_COVERAGE_SPECS["zori"].redistribution == UNKNOWN_TERMS
+    assert CORE_SOURCE_COVERAGE_SPECS["zori"].redistribution == RESTRICTED
     assert CORE_SOURCE_COVERAGE_SPECS["pit"].redistribution == PUBLIC_DATA_TERMS
     assert COVARIATE_SOURCE_SPECS["census_bps"].redistribution == PUBLIC_DATA_TERMS
     assert CORE_SOURCE_COVERAGE_SPECS["acs5"].to_dict()["redistribution_evidence"]
@@ -177,13 +177,42 @@ def test_study_product_terms_are_scoped_and_evidenced():
 
     resolved = resolve_permission_sources(
         (*allowed_products, "fred/unrelated-series", "zillow/zori",
-         "local/hha_pit_override", "hhplab/augmented_msa_roster")
+         "zillow", "zillow/unrelated", "local/hha_pit_override",
+         "hhplab/augmented_msa_roster")
     )
     assert resolved["fred/unrelated-series"].terms == UNKNOWN_TERMS
-    assert resolved["zillow/zori"].terms == UNKNOWN_TERMS
+    assert resolved["zillow/zori"].terms == RESTRICTED
+    assert resolved["zillow/zori"].terms_origin is PermissionTermsOrigin.CATALOG
+    assert resolved["zillow/zori"].evidence
+    assert resolved["zillow"].terms == UNKNOWN_TERMS
+    assert resolved["zillow"].terms_origin is PermissionTermsOrigin.DEFAULT_UNKNOWN
+    assert resolved["zillow/unrelated"].terms == UNKNOWN_TERMS
+    assert resolved["zillow/unrelated"].terms_origin is PermissionTermsOrigin.DEFAULT_UNKNOWN
     assert resolved["usda/ers_county_laus"].terms == PUBLIC_DATA_TERMS
     assert resolved["fred/bls_laus_supplement"].terms == PUBLIC_DATA_TERMS
     assert resolved["local/hha_pit_override"].terms == UNKNOWN_TERMS
+
+
+@pytest.mark.parametrize("source_id", ["zori", "zillow/zori"])
+@pytest.mark.parametrize("scope", [ArtifactScope.ROW_LEVEL, ArtifactScope.AGGREGATE])
+def test_zillow_zori_permissions_are_restricted_with_dated_evidence(source_id, scope):
+    permissions = resolve_permission_sources((source_id,))
+    record = permission_record(
+        [ArtifactLineage("results/zori.json", (source_id,), scope)],
+        permissions,
+        allow_unknown_aggregates=True,
+    )
+
+    source = record.sources[source_id]
+    assert source.terms == RESTRICTED
+    assert source.terms_origin is PermissionTermsOrigin.CATALOG
+    assert {item.url for item in source.evidence} == {
+        "https://www.zillow.com/research/data/",
+        "https://www.zillow.com/corporate/terms-of-use/",
+    }
+    assert {item.reviewed_on for item in source.evidence} == {"2026-12-12"}
+    assert record.artifacts[0].strict_disposition.value == "withheld"
+    assert record.artifacts[0].written_disposition.value == "withheld"
 
 
 def test_exact_product_declarations_and_explicit_ingestion_restrictions():
@@ -195,7 +224,7 @@ def test_exact_product_declarations_and_explicit_ingestion_restrictions():
         metadata={"redistribution": RESTRICTED.to_dict()},
     )
     terms = declared_source_terms(("acs5", "census_unknown", "zori"), {"acs5": restricted})
-    assert terms == {"acs5": RESTRICTED, "census_unknown": UNKNOWN_TERMS, "zori": UNKNOWN_TERMS}
+    assert terms == {"acs5": RESTRICTED, "census_unknown": UNKNOWN_TERMS, "zori": RESTRICTED}
     assert declared_source_terms(("census/acs5", "bls/laus", "census/unreviewed")) == {
         "census/acs5": PUBLIC_DATA_TERMS,
         "bls/laus": PUBLIC_DATA_TERMS,
@@ -348,8 +377,8 @@ def test_permission_record_rejects_inconsistent_terms_or_dispositions():
 
 def test_permission_record_revalidates_written_override_disposition():
     record = permission_record(
-        [ArtifactLineage("results/value.json", ("zori",), ArtifactScope.AGGREGATE)],
-        resolve_permission_sources(("zori",)),
+        [ArtifactLineage("results/value.json", ("unreviewed",), ArtifactScope.AGGREGATE)],
+        resolve_permission_sources(("unreviewed",)),
         allow_unknown_aggregates=True,
     ).to_dict()
     artifact = record["artifacts"][0]

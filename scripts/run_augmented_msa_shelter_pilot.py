@@ -71,6 +71,194 @@ BENCHMARK_FLOAT_ENDPOINT_COLUMNS = frozenset(
         "last_unemployment_rate",
     }
 )
+# The public pair and triplet ledgers are human-readable evidence files. Keep
+# their model inputs, endpoints, decisions, identifiers, flags, and source
+# references without publishing unrelated joined panel measures.
+PUBLIC_SIDEFILE_COLUMNS = (
+    "area_id",
+    "anchor_cbsa",
+    "msa_id",
+    "geo_id",
+    "pair_key",
+    "common_triplet",
+    "year",
+    "first_year",
+    "last_year",
+    "d_unsheltered",
+    "d_beds",
+    "d_all_columns_beds",
+    "d_sensitivity_beds",
+    "d_beds_per_100",
+    "lag_d_beds_per_100",
+    "lag_d_beds",
+    "lag_d_all_columns_beds",
+    "lag_d_sensitivity_beds",
+    "d_population",
+    "d_unemployment",
+    "first_year_pit_sheltered_exclusion",
+    "first_year_shelter_beds_exclusion",
+    "first_pit_total",
+    "first_pit_sheltered",
+    "sensitivity_first_shelter_beds",
+    "sensitivity_last_shelter_beds",
+    "pair_sensitivity_note",
+    "first_pit_unsheltered",
+    "last_pit_unsheltered",
+    "first_shelter_beds",
+    "last_shelter_beds",
+    "first_population",
+    "last_population",
+    "first_january_population",
+    "last_january_population",
+    "first_unemployment_rate",
+    "last_unemployment_rate",
+    "first_pit_status",
+    "last_pit_status",
+    "first_hic_status",
+    "last_hic_status",
+    "first_pit_source_refs",
+    "last_pit_source_refs",
+    "first_hic_source_refs",
+    "last_hic_source_refs",
+    "first_source_coc_ids",
+    "last_source_coc_ids",
+    "first_source_ref_annual_m13",
+    "last_source_ref_annual_m13",
+    "first_source_ref_matched_2024_25",
+    "last_source_ref_matched_2024_25",
+    "first_source_vintage_annual_m13",
+    "last_source_vintage_annual_m13",
+    "first_source_vintage_matched_2024_25",
+    "last_source_vintage_matched_2024_25",
+    "first_source_digests_annual_m13",
+    "last_source_digests_annual_m13",
+    "first_source_digests_matched_2024_25",
+    "last_source_digests_matched_2024_25",
+    "disposition",
+    "pit_disposition",
+    "eligible",
+    "exclusion_reason",
+    "hold_or_missing_reason",
+    "reason",
+    "evidence",
+    "analysis_flags",
+    "flags",
+    "max_flag_level",
+    "first_pit_vintage",
+    "last_pit_vintage",
+    "first_population_vintage",
+    "last_population_vintage",
+    "first_pit_operations",
+    "last_pit_operations",
+    "first_hic_operations",
+    "last_hic_operations",
+    "frozen_coc_ids",
+    "source_gaps",
+)
+PUBLIC_SOURCE_PANEL_COLUMNS = (
+    "area_id",
+    "anchor_cbsa",
+    "year",
+    "pit_unsheltered",
+    "pit_total",
+    "pit_sheltered",
+    "shelter_beds",
+    "all_columns_shelter_beds",
+    "pit_sensitivity_total",
+    "pit_sensitivity_unsheltered",
+    "hic_sensitivity_shelter_beds",
+    "sensitivity_note",
+    "population",
+    "population_vintage",
+    "pit_status",
+    "hic_status",
+    "pit_observed_mask",
+    "hic_observed_mask",
+    "flags",
+    "source_coc_ids",
+    "pit_source_refs",
+    "hic_source_refs",
+    "endpoint_evidence",
+    "source_ref_annual_m13",
+    "source_digests_annual_m13",
+    "source_vintage_annual_m13",
+    "unemployment_rate_annual_m13",
+    "source_ref_matched_2024_25",
+    "source_digests_matched_2024_25",
+    "source_vintage_matched_2024_25",
+    "unemployment_rate_matched_2024_25",
+    "geo_id",
+    "definition_version_used",
+)
+PUBLIC_SOURCE_LEDGER_COLUMNS = (
+    "area_id",
+    "anchor_cbsa",
+    "first_year",
+    "last_year",
+    "roster_version",
+    "disposition",
+    "pit_disposition",
+    "reason",
+    "evidence",
+    "flags",
+    "pit_complete",
+    "hic_complete",
+    "archive_review_threshold_met",
+    "evidence_based_pair_resolution",
+    "first_year_pit_sheltered_exclusion",
+    "first_year_shelter_beds_exclusion",
+    "sensitivity_first_shelter_beds",
+    "sensitivity_last_shelter_beds",
+    "pair_sensitivity_note",
+)
+PUBLIC_SOURCE_BENCHMARK_COLUMNS = (
+    *BENCHMARK_PAIR_KEY_COLUMNS,
+    *BENCHMARK_ENDPOINT_COLUMNS,
+    "year",
+    "d_unsheltered",
+    "d_beds",
+    "d_population",
+    "d_unemployment",
+    "d_unemployment_for_pair",
+    "msa_name",
+    "frozen_coc_ids",
+    "source_inputs_available",
+    "disposition",
+    "source_gaps",
+    "known_incompatible_endpoints",
+    "boundary_endpoints_to_review",
+    "count_method_change",
+    "pit_classification_note",
+    "bed_count_sensitivity",
+    "first_pit_vintage",
+    "first_population_vintage",
+    "last_pit_vintage",
+    "last_population_vintage",
+    "first_pit_operations",
+    "first_hic_operations",
+    "last_pit_operations",
+    "last_hic_operations",
+    "first_pit_hic_gaps",
+    "last_pit_hic_gaps",
+    "first_population_missing_county_years",
+    "last_population_missing_county_years",
+    "unemployment_comparison",
+    "unemployment_month_count",
+    "first_unemployment_rate_for_pair",
+    "last_unemployment_rate_for_pair",
+    "first_unemployment_months",
+    "last_unemployment_months",
+    "bed_count_sensitivity_evidence",
+    "pit_count_sensitivity",
+    "last_pit_unsheltered_hud",
+    "last_shelter_beds_hud",
+    "last_pit_override_ref",
+    "last_hic_override_ref",
+)
+PUBLIC_SOURCE_ACCEPTED_COLUMNS = (
+    *BENCHMARK_PAIR_KEY_COLUMNS,
+    *BENCHMARK_ENDPOINT_COLUMNS,
+)
 REPLAY_ENVIRONMENT_PACKAGES = (
     "numpy",
     "pandas",
@@ -486,6 +674,18 @@ def build_triplets(pairs: pd.DataFrame, area_key: str) -> pd.DataFrame:
     return triplets
 
 
+def public_sidefile(frame: pd.DataFrame) -> pd.DataFrame:
+    """Project a joined pair or triplet frame to its declared public columns."""
+    prior = tuple(f"{column}_prior" for column in PUBLIC_SIDEFILE_COLUMNS)
+    return public_source_frame(frame, PUBLIC_SIDEFILE_COLUMNS + prior)
+
+
+def public_source_frame(frame: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
+    """Project a copied replay input to its declared public fields."""
+    selected = [column for column in columns if column in frame]
+    return frame.loc[:, selected].copy()
+
+
 # Unavailable-artifact reasons that strict public mode produces by design. The
 # bundle writer (hhplab/results/bundle.py, lineage.py) records withheld artifacts
 # with a prose reason rather than a code, so that sentence is listed verbatim.
@@ -856,7 +1056,9 @@ def main() -> None:
         ("augmented_common_triplets", aug_trip_common),
         ("benchmark_common_triplets", bench_trip_common),
     ):
-        data.to_csv(out / f"{name}.csv", index=False)
+        (public_sidefile(data) if args.public else data).to_csv(
+            out / f"{name}.csv", index=False
+        )
     geometry_aug = {"type": "augmented_msa", "source": "augmented_msa_v1"}
     geometry_old = {"type": "metro", "source": "census_msa_2023"}
     outputs = []
@@ -1231,13 +1433,45 @@ def main() -> None:
     ).to_csv(out / "withheld_estimates.csv", index=False)
     source = out / "source"
     source.mkdir()
-    for name, path in (
-        (PANEL_NAME, args.input_dir / PANEL_NAME),
+    source_inputs = (
+        (PANEL_NAME, panel_path),
         (LEDGER_NAME, args.input_dir / LEDGER_NAME),
         ("benchmark_pairs.parquet", benchmark_path),
         ("benchmark_accepted_pairs.csv", args.benchmark_accepted),
-    ):
-        shutil.copyfile(path, source / name)
+    )
+    if args.public:
+        source_frames = {
+            PANEL_NAME: public_source_frame(
+                pd.read_parquet(panel_path), PUBLIC_SOURCE_PANEL_COLUMNS
+            ),
+            LEDGER_NAME: public_source_frame(
+                pd.read_parquet(args.input_dir / LEDGER_NAME), PUBLIC_SOURCE_LEDGER_COLUMNS
+            ),
+            "benchmark_pairs.parquet": public_source_frame(
+                pd.read_parquet(benchmark_path), PUBLIC_SOURCE_BENCHMARK_COLUMNS
+            ),
+        }
+        for name, path in source_inputs[:3]:
+            write_parquet_with_provenance(
+                source_frames[name],
+                source / name,
+                ProvenanceBlock(
+                    extra={
+                        "source_file": name,
+                        "source_sha256": _hash(path),
+                        "public_projection": True,
+                    }
+                ),
+            )
+        source_frames["benchmark_accepted_pairs.csv"] = public_source_frame(
+            accepted_csv, PUBLIC_SOURCE_ACCEPTED_COLUMNS
+        )
+        source_frames["benchmark_accepted_pairs.csv"].to_csv(
+            source / "benchmark_accepted_pairs.csv", index=False
+        )
+    else:
+        for name, path in source_inputs:
+            shutil.copyfile(path, source / name)
     rendered_rows = []
     for row in estimates:
         rendered_rows.append(
@@ -1374,10 +1608,15 @@ def main() -> None:
     (out / "run_manifest.json").write_text(
         json.dumps(
             {
-                "panel_sha256": _hash(panel_path),
-                "pair_ledger_sha256": _hash(ledger_path),
-                "benchmark_panel_sha256": _hash(benchmark_path),
-                "benchmark_accepted_csv_sha256": _hash(args.benchmark_accepted),
+                "panel_sha256": _hash(source / PANEL_NAME),
+                "pair_ledger_sha256": _hash(source / LEDGER_NAME),
+                "benchmark_panel_sha256": _hash(source / "benchmark_pairs.parquet"),
+                "benchmark_accepted_csv_sha256": _hash(
+                    source / "benchmark_accepted_pairs.csv"
+                ),
+                "original_inputs_sha256": {
+                    name: _hash(path) for name, path in source_inputs
+                },
                 "public_candidate": args.public,
                 "environment": environment,
                 "common_pair_count": len(common),
