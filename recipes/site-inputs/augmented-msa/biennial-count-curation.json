@@ -11,14 +11,114 @@
   },
   "pairs": [
     {
+      "area_id": "augmented-12420",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "TX-503 covered Austin and Travis County in January with volunteer interviews and observations in both years. ECHO reports 1,266 and 1,577 unsheltered, matching HUD. The 2025 local sheltered figure is two below HUD and does not enter this outcome. No material named inventory transfer identified.",
+      "evidence": "https://www.austinecho.org/wp-content/uploads/2021/12/Point-in-Time-Presentation_Report-2023_FINAL.pdf#page=4 (pp. 4–6) | https://www.austinecho.org/wp-content/uploads/2025/04/2025-PIT-Count-Policy-Brief-1.pdf (pp. 1–2) | HUD TX-503 PopSub and HIC 2023 and 2025, year-round beds 1,381 to 1,894.",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-12580",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "MD-501 expanded from known encounter sites to a full Baltimore City census in 2025. This changes geographic coverage even with unchanged CoC boundaries. Carroll County (MD-506) also lacks verified paired field methods.",
+      "evidence": "https://homeless.baltimorecity.gov/sites/default/files/Baltimore%20City%202023%20PIT%20Count%20Report.pdf#page=3 (pp. 3–4) | https://s3.amazonaws.com/baltimorecity.gov.if-us-east-1/s3fs-public/2025-10/2025%20Baltimore%20City%20PIT%20Count%20Report.pdf#page=9 (pp. 9–10)",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-17020",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "CA-519 used a Butte County census with geographic hubs, Counting Us interviews and observation for nonresponse on both January counts. Volunteer participation grew in 2025 within the same design. Local unsheltered totals match HUD (580 and 606). The Pallet/Genesis shelter had both year-round and overflow beds at both endpoints. Declining overflow alone does not establish a transfer.",
+      "evidence": "https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/2023_pit_executive_summary.pdf#page=5 | https://www.buttehomelesscoc.com/uploads/1/1/7/5/117500423/2025_pit_executive_summary.pdf#page=5 | HUD CA-519 HIC 2023 and 2025 pp. 1–2, year-round beds 736 to 934, Jesus Center Pallet 177 year-round and 177 overflow, Genesis 230 and 5.",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-23420",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "CA-514 changed direct coverage in Fresno and Madera counties from 37 of 67 ZIP codes to 53 of 67. The number of areas requiring extrapolation fell from 30 to 14. Matching HUD totals do not resolve this change.",
+      "evidence": "https://fresnomaderahomeless.org/s/2023PITExecutiveSummary-9pgf.pdf#page=7 | https://static1.squarespace.com/static/5cc7bc02e8ba44aa938ccd4f/t/6a234b887506e800338af021/1780697999907/2025%2BFMCoC%2BPIT%2BExec%2BSummary.pdf#page=1",
+      "flags": "pit_method_break"
+    },
+    {
+      "area_id": "augmented-32780",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "OR-502 describes Jackson County youth outreach and continuity with 2022 in its 2023 application. Verify the general street and service-site coverage in 2023 against the 2025 walking surveys and follow-up interviews.",
+      "evidence": "https://accesshelps.org/wp-content/uploads/FY23-Consolidated-Application.pdf#page=49 (pp. 49–50) | https://accesshelps.org/wp-content/uploads/2025-CoC-PIT-Count-Press-Release.pdf#page=1",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-33100",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "FL-601 reports 1,624 and 1,323 unsheltered in Broward County. The 2024 application describes youth site selection and the absence of a 2024 unsheltered count. The 2025 report describes a three-day countywide effort. Comparable general street coverage in 2023 remains unverified.",
+      "evidence": "https://www.broward.org/Homeless/Documents/CoC_application_posting_10-28-24.pdf#page=49 (pp. 49–50) | https://www.broward.org/BrowardHousingCouncil/Documents/AnnualReports/2025_Broward_%20Housing_CouncilAnnualReport_ADA.pdf#page=31 (printed p. 28)",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-37980",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "NJ-502 reported 60 unsheltered in 2023. Burlington County's 2025 report lists 30 but also says the county opted out of the unsheltered count and discusses seated classifications. Verify actual street coverage and classifications before using the endpoint. The FY2024 application confirms no formal intervening count.",
+      "evidence": "https://monarchhousing.org/wp-content/uploads/2023/08/Burlington-PIT-Report-2023.pdf#page=11 | https://nj-burlingtoncounty.civicplus.com/DocumentCenter/View/20225/FY2024-Burlington-CoC-Application-PDF#page=50 | https://monarchhousing.org/wp-content/uploads/2025/07/PIT-Report-2025-Burlington.pdf#page=23 (pp. 11, 23)",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-40140",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "accepted",
+      "pit_disposition": "accepted",
+      "reason": "CA-608 retained January countywide street, service-site, unincorporated-area and youth counts. Local unsheltered totals match HUD (2,441 and 1,978). CA-609 has an observed intervening count. Neither member showed a material named HIC category transfer.",
+      "evidence": "https://rivcohws.org/sites/g/files/aldnop131/files/2025-04/FINAL%20FULL%20REPORT%206.1.23.pdf#page=12 (PDF pp. 12–13, 27) | https://rivcohws.org/sites/g/files/aldnop131/files/2025-08/2025%20Homeless%20Point%20In%20Time%20Count%20and%20Survey_1.pdf#page=13 (PDF pp. 13–15) | HUD CA-608 and CA-609 PopSub and HIC 2023 and 2025, combined year-round beds 2,775 to 3,712.",
+      "flags": ""
+    },
+    {
+      "area_id": "augmented-41420",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "OR-504 covered Marion and Polk counties in both years. The 2023 instructions describe three days at designated locations. The 2025 instructions include street teams, events and weeklong service-provider caseload outreach. Verify how much of this outreach was also included in 2023.",
+      "evidence": "https://mwvhomelessalliance.org/point-in-time-pit-count/ | https://mwvhomelessalliance.org/2025-point-in-time-count/",
+      "flags": "local_method_evidence_incomplete"
+    },
+    {
+      "area_id": "augmented-41940",
+      "first_year": 2023,
+      "last_year": 2025,
+      "disposition": "held",
+      "pit_disposition": "held",
+      "reason": "CA-500 moved from a mapped canvass across Santa Clara County cities and unincorporated areas to stratified sampling. In 2025 teams covered all 183 high-probability areas and a sample of 59 of 225 low-probability areas, weighting the latter.",
+      "evidence": "https://www.sanjoseca.gov/home/showpublisheddocument/124258/638919124124430000#page=63 | https://files.santaclaracounty.gov/exjcpb1571/2025-09/santa-clara-county-point-in-time-count-2025-final-report.pdf#page=51 (Appendix A, pp. 50–53)",
+      "flags": "pit_method_break"
+    },
+    {
       "area_id": "augmented-12980",
       "first_year": 2011,
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "No populated blocks changed membership in Battle Creek. Verify MI-514 field methods for both endpoints.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 12980, 2011-2013",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "reason": "No populated blocks changed membership in Battle Creek. HUD inventory identifies MI-514, but the state cadence policy and inventory do not establish either local street count method.",
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 12980, 2011-2013 | https://files.hudexchange.info/reports/published/CoC_HIC_State_MI_2013.pdf#page=8 | https://kzoococ.org/wp-content/uploads/2023/03/MSHMIS-Operating-Policies-and-Procedures.pdf#page=7",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-16980",
@@ -37,8 +137,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Chicago's maximum residual was 0.0012%. Verify endpoint methods for IL-500, IL-502, IL-511, IL-514 and IL-517.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2013-2015",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2013-2015 | https://allchicago.org/continuum-of-care/archived-hic-pit-reports/ and https://voorheescenter.uic.edu/reports-2/ cover Chicago city only. The suburban field methods remain unverified.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-16980",
@@ -47,8 +147,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Chicago's maximum residual was 0.0006%. Verify endpoint methods for IL-511, IL-514 and IL-517.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2015-2017",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 16980, 2015-2017 | https://www.courthousenews.com/wp-content/uploads/2024/01/2023-pit-report-chicago.pdf#page=7 describes city methods for this period. It does not establish suburban coverage.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-19100",
@@ -67,8 +167,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Detroit's maximum residual was 0.0161%. Verify endpoint methods for MI-501, MI-502 and MI-518.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 19820, 2013-2015",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 19820, 2013-2015 | https://hand2014.squarespace.com/reports and https://hand2014.squarespace.com/s/2015-PIT-report_all-data.pdf (pp. 1, 4) report Detroit, Hamtramck and Highland Park results. Suburban field methods remain unverified.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-24340",
@@ -87,8 +187,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Miami's residual was 0.0207% throughout. Verify endpoint methods for FL-601 and FL-605.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 33100, 2011-2013",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 33100, 2011-2013 | https://www.broward.org/BrowardHousingCouncil/Documents/AnnualReports/BHCAnnualReport2013.pdf#page=18 and https://discover.pbc.gov/communityservices/humanservices/HHADocuments/CoC-2011-PIT-SubPopsHUDReport.pdf#page=1 give results without paired street protocols.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-33100",
@@ -97,8 +197,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Miami's residual was 0.0207% throughout. Verify endpoint methods for FL-605.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 33100, 2013-2015",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 33100, 2013-2015 | https://discover.pbc.gov/communityservices/humanservices/PDF/2017_NOFA-CoC-Application.pdf#page=22 describes later changes but does not establish both earlier Palm Beach field protocols.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-34940",
@@ -107,8 +207,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Naples had a maximum residual of 0.4687%. Verify endpoint methods for FL-606.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 34940, 2011-2013",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 34940, 2011-2013 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_FL-606-2011_FL_2011.pdf identifies Collier County. Paired local canvass reports remain missing.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-37340",
@@ -117,8 +217,8 @@
       "disposition": "held",
       "pit_disposition": "held",
       "reason": "Palm Bay's residual was 0.4696% throughout. Verify endpoint methods for FL-513.",
-      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 37340, 2013-2015",
-      "flags": "boundary_residual_negligible|local_method_evidence_pending"
+      "evidence": "recipes/site-inputs/augmented-msa/biennial-boundary-residuals.csv, 37340, 2013-2015 | https://brevardhomelesscoalition.org/join-the-coc/ identifies the Brevard coalition. No paired historical field protocols were located.",
+      "flags": "boundary_residual_negligible|local_method_evidence_incomplete"
     },
     {
       "area_id": "augmented-41180",
@@ -886,9 +986,9 @@
       "last_year": 2017,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Hold with local_method_evidence_incomplete. The dated 2015 local ASR report was fetched and read. The 2017 County report is publisher-indexed and its report text describes a complete countywide enumeration similar to 2015, with youth-count improvements, but the required PDF could not be obtained: the County report URL returned HTTP 403 through fetch.sh, the City of San Jos\u00e9 hosted copy also returned HTTP 403, and the archived ASR report endpoint did not yield a working report. HUD Exchange application/attachment searches did not surface an alternate downloadable 2017 local method report. Because the dated 2017 report could not be downloaded and read as required, evidence remains incomplete.",
-      "evidence": "https://www.billwilsoncenter.org/file_download/40bdb8e2-f4a7-4ace-8dbb-3327ab86cc46 | https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf | https://www.sanjoseca.gov/home/showpublisheddocument/14097/636677134388370000 | https://asr-admin-web-owner.squarespace.com/homelessness-reports/2014/8/15/santa-clara-county-homeless-census-and-survey | https://web.archive.org/cdx/search/cdx?url=sccgov.org%2Fsites%2Fosh%2FContinuumofCare%2FReportsandPublications%2FDocuments%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "CA-500 retained the general countywide street count, but in 2017 school district reporting expanded substantially to 12 of 32 districts. The county identifies increased inclusion of families through school contacts as a possible explanation for the higher unsheltered share among families.",
+      "evidence": "https://www.billwilsoncenter.org/file_download/40bdb8e2-f4a7-4ace-8dbb-3327ab86cc46#page=62 | https://www.sanjoseca.gov/home/showpublisheddocument/14081/636677134366500000#page=11 | https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf#page=60 (pp. 44, 60)",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-41940",
@@ -896,9 +996,9 @@
       "last_year": 2019,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Hold with local_method_evidence_incomplete. The 2017 County endpoint report was publisher-indexed but could not be obtained via fetch.sh: County and City-hosted file URLs returned HTTP 403, and the attempted archived publisher-domain listing timed out. The 2019 County report is indexed and states the census used a complete countywide enumeration, but the County file URL and City of San Jos\u00e9 hosted copy returned HTTP 403 through fetch.sh. HUD Exchange application/attachment searches did not yield alternate downloadable local endpoint method reports. Thus both dated endpoint PDFs could not be downloaded and read as required.",
-      "evidence": "https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf | https://files.santaclaracounty.gov/migrated/2019%20SCC%20Homeless%20Census%20and%20Survey%20Report.pdf | https://www.sanjoseca.gov/home/showpublisheddocument/38890/636987964835130000 | https://asr-admin-web-owner.squarespace.com/homelessness-reports/2014/8/15/santa-clara-county-homeless-census-and-survey | https://web.archive.org/cdx/search/cdx?url=sccgov.org%2Fsites%2Fosh%2FContinuumofCare%2FReportsandPublications%2FDocuments%2F%2A&output=json&filter=mimetype%3Aapplication%2Fpdf&collapse=urlkey | https://www.hudexchange.info/",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "CA-500 included school district outreach in both countywide counts. Participation fell from 12 districts to seven. The 2019 methodology warns this may have reduced identification of unsheltered families, even after removing duplicates with the street count.",
+      "evidence": "https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf#page=60 | https://siliconvalleyathome.org/wp-content/uploads/2021/02/2019-SCC-Homeless-Census-and-Survey-Report.pdf#page=56 (Appendix A, Santa Clara County Office of Education count)",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-42020",

@@ -449,6 +449,40 @@ The [Palm Beach application](https://discover.pbc.gov/communityservices/humanser
 describes added teams and overnight park coverage in §2C-4a. It does
 not establish comparability with 2015 for Miami's 2015–17 span.
 
+### December 12 biennial field review
+
+Of the 18 comparisons that cleared the geography checks, three passed
+the local count and inventory review. The [pair records](../recipes/site-inputs/augmented-msa/biennial-count-curation.json)
+give the endpoint sources and page references. Changes below are totals
+for the full augmented area over the same two years.
+
+| Area, 2023–25 | Change in year-round beds | Change in unsheltered people |
+| --- | ---: | ---: |
+| Austin | +513 | +311 |
+| Chico | +198 | +26 |
+| Riverside–San Bernardino | +937 | −803 |
+
+Chico had more volunteers in 2025 and a large decline in reported
+overflow capacity. Its all-columns bed change was +73. Austin's local
+2025 report counted two fewer sheltered people than HUD. Its unsheltered
+figure agrees with HUD. Riverside County retained street, service-site,
+youth and unincorporated-area counts. San Bernardino County also had
+an intervening observation.
+
+Baltimore expanded beyond known sites, Fresno changed the number of ZIP
+codes canvassed, and Santa Clara County moved to sampling. The other 12
+comparisons still need local field evidence. Two earlier Santa Clara
+holds now have a documented coverage issue. School district outreach
+expanded to 12 districts in [2017](https://files.santaclaracounty.gov/migrated/2017%20Santa%20Clara%20County%20Homeless%20Census%20and%20Survey%20Report.pdf#page=60)
+and declined to seven in [2019](https://siliconvalleyathome.org/wp-content/uploads/2021/02/2019-SCC-Homeless-Census-and-Survey-Report.pdf#page=56).
+
+The rebuilt ledger contains 19 accepted comparisons across 10 areas,
+112 held and 95 unavailable. The current controlled sample still has
+16 comparisons across eight areas. The 2023 rows lack an unemployment
+rate for the same 11 months used in 2025. Keep the three new comparisons
+out of controlled fits until matched 2023–25 controls are available
+(`coclab-basiu`).
+
 ### Florida coastal gaps and county controls
 
 The [HUD jurisdiction crosswalk](https://files.hudexchange.info/resources/documents/CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf)
