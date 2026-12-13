@@ -96,8 +96,8 @@
       "last_year": 2025,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "OR-504 covered Marion and Polk counties in both years. The 2023 instructions describe three days at designated locations. The 2025 instructions include street teams, events and weeklong service-provider caseload outreach. Verify how much of this outreach was also included in 2023.",
-      "evidence": "https://mwvhomelessalliance.org/point-in-time-pit-count/ | https://mwvhomelessalliance.org/2025-point-in-time-count/",
+      "reason": "OR-504 combined geographic canvassing and known locations in Marion and Polk counties in 2023. Targeted volunteer shifts covered three days within a week of outreach. The 2025 instructions explicitly include service-provider caseload surveys alongside street teams and events. The 2023 report does not establish equivalent general caseload outreach or prove it was absent.",
+      "evidence": "https://mwvhomelessalliance.org/wp-content/uploads/2023/02/1.30.23-PIT-Project-Report-3.pdf#page=5 (pp. 3–9) | https://mwvhomelessalliance.org/2025-point-in-time-count/ (Service Provider Caseload Surveys)",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -266,8 +266,8 @@
       "last_year": 2017,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: no Cobb/Marietta GA-506 2015 or 2017 PIT method report was located. Cobb Homeless Alliance\u2019s data page lists the 2019 presentation and current count information but not these endpoint reports; the Wayback CDX query for archived Cobb Homeless Alliance PIT PDFs returned no records. Georgia DCA statewide PIT reports were checked but do not establish the GA-506 unsheltered method and geography at both endpoints. No method break is inferred from unavailable endpoint reports. Wave 4 boundary and HIC screens are carried forward.",
-      "evidence": "Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "reason": "The state reports describe several combinations of street canvassing and service-based interviews. Neither establishes which procedure Cobb County (GA-506) used or what areas teams actually covered in 2015 and 2017.",
+      "evidence": "https://dca.georgia.gov/document/publications/2015-report-homelessness/download#page=12 (pp. 12–13) | https://dca.georgia.gov/document/publications/2017-statewide-report-homelessness/download#page=4 (pp. 4–5)",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -276,8 +276,8 @@
       "last_year": 2019,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: no Cobb/Marietta GA-506 2017 PIT method report was located after checking Cobb Homeless Alliance\u2019s data page and its Wayback CDX listing. The publisher lists a 2019 presentation, but the 2017 endpoint is unavailable; Georgia DCA statewide materials do not establish the local unsheltered method and geography for GA-506. No method break is inferred from the missing endpoint. Wave 4 boundary and HIC screens are carried forward.",
-      "evidence": "Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
+      "reason": "Marietta confirms volunteers surveyed sheltered and unsheltered people in Cobb County in January 2019. The state report describes multiple local approaches in 2017 without identifying GA-506's procedure. Comparable countywide street coverage remains unverified.",
+      "evidence": "https://dca.georgia.gov/document/publications/2017-statewide-report-homelessness/download#page=4 | https://www.mariettaga.gov/DocumentCenter/View/9185/2018-CAPER#page=11",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -606,9 +606,9 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete. Required members are CA-600, CA-602, CA-606 and CA-612, which lack a 2014 unsheltered count. LAHSA's 2013 report shows partial street-count coverage (1,355 census tracts), and a 2015 LAHSA presentation reportedly gives 89% tract coverage against 72% in 2013, which would be a coverage break; that 2015 document could not be retrieved for verification (the publisher and City Clerk copies return HTML). Orange County's 2013 and 2015 reports were retrieved. Long Beach (CA-606) and Glendale (CA-612) endpoint reports were not found on the publisher sites or in Wayback CDX listings. Wave 4 boundary and HIC screens carry forward.",
-      "evidence": "CA-600 2013: https://oclawin.org/wp-content/uploads/2015/08/los-angeles-homeless-services-authority-2013.pdf; CA-600 2015: https://www.lahsa.org/news?article=18-lahsa-releases-2015-greater-los-angeles-homeless-count-results; CA-602 2013: https://ochmis.org/reports/FINAL%20OCP_2013_PITReport_FINAL%20REPORT_082013.pdf; CA-602 2015: https://ochmis.org/wp-content/uploads/2012/10/211OC-2015_FINAL-PITReport_FUNDERS-8-5-2015.pdf; Wayback CDX queries listed row by row in method_table.csv; Wave 4 endpoint/HIC column-move and boundary-residual decisions reused without recalculation.",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "CA-600 expanded street counting from 1,355 to 1,687 of the same 1,887 census tracts (72% to 89%). LAHSA reports increases from 48% to 78% in SPA 2 and 70% to 100% in SPA 6. This coverage change alone holds the union regardless of CA-602, CA-606 and CA-612.",
+      "evidence": "https://oclawin.org/wp-content/uploads/2015/08/los-angeles-homeless-services-authority-2013.pdf | https://www.sbceh.org/uploads/4/5/0/7/45075441/3-18-15_sbech_general_mtg_minutes_%40_first_christian_ch.pdf#page=6 (March 18, 2015 South Bay Coalition and LAHSA meeting, street count table)",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-31080",
@@ -716,8 +716,8 @@
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Hold for local_method_evidence_incomplete. TN-504 endpoint method reports for 2011 and 2013 could not be located after checking the Nashville/MDHA publisher materials and count pages, the Nashville.gov publisher-domain PDF Wayback CDX query (attempted through fetch.sh; it did not return a usable listing before timeout), and targeted searches for FY2011 and FY2013 TN-504 CoC applications/attachments. The FY2015 application and later count-method documents do not provide the required paired 2011/2013 endpoint method and geography. The available Nashville trend materials report counts only, so comparability cannot be established.",
-      "evidence": "https://www.nashville-mdha.org/ | https://www.nashville.gov/departments/homelessness-services | Wayback CDX https://web.archive.org/cdx/search/cdx?url=nashville.gov/*&output=json&filter=mimetype:application/pdf&collapse=urlkey (attempted; timed out without usable listing); FY2015 TN-504 CoC application https://www.nashville-mdha.org/wp-content/uploads/2015/02/FY2015-CoC-Application-for-TN-504-Nashville-Davidson-County-TN.pdf is later context only; searched HUD FY2011/FY2013 TN-504 application/attachments with no endpoint method reports located",
+      "reason": "Nashville reports street and camp counts at both endpoints and reuse of the 2011 outdoor figure in 2012. The reports do not establish comparable field coverage for TN-504 in 2011 and 2013.",
+      "evidence": "https://www.nashville.gov/sites/default/files/2025-12/Homelessness-Background-Report-Revised_NashvilleNext.pdf#page=4 | https://www.nashville-mdha.org/wp-content/uploads/2016/06/2010-to-2015-HUD-PIT-for-Nashville-Trends.pdf",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -766,8 +766,8 @@
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: Required members: NJ-512; endpoint reports searched for 2011 and 2013. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
-      "evidence": "Research review 2026-12-05. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained.",
+      "reason": "NJ-512's 2014 Salem County report gives earlier results, but describes the revised 2014 collection process. It does not establish how the county reached unsheltered households in 2011 and 2013.",
+      "evidence": "https://monarchhousing.org/wp-content/uploads/2022/10/Salem-County-2014.pdf#page=5 (Data Collection Methods and historical comparisons) | https://monarchhousing.org/nj-counts/",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -776,8 +776,8 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: Required members: NJ-512; endpoint reports searched for 2013 and 2015. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
-      "evidence": "Research review 2026-12-05. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained.",
+      "reason": "The NJ-512 report for 2015 describes paper surveys, personal interviews and agency records for unsheltered people in Salem County. The 2014 report describes a revised survey. Verify the county's actual 2013 procedure before comparing the two endpoints.",
+      "evidence": "https://monarchhousing.org/wp-content/uploads/2022/10/Salem-County-2014.pdf#page=5 | https://monarchhousing.org/wp-content/uploads/2022/09/2015-PIT-Report-Salem.pdf#page=5 (pp. 5–7)",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -786,8 +786,8 @@
       "last_year": 2017,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: Required members: NJ-512; endpoint reports searched for 2015 and 2017. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
-      "evidence": "Research review 2026-12-05. Publisher: New Jersey Counts / Monarch Housing Associates archive https://monarchhousing.org/nj-counts/ and Salem County Inter Agency Council PIT pages https://www.salemcountyiac.org/initiatives/ were searched for NJ-512 endpoint local count reports. Wayback CDX PDF listings were downloaded for monarchhousing.org and salemcountyiac.org; these did not surface the required 2011/2013/2015/2017 Salem County method reports. HUD Exchange/e-snaps CoC application/attachment searches were run for NJ-512 and FY2011, FY2013, FY2015, and FY2017; no dated local endpoint method reports were obtained.",
+      "reason": "Salem County (NJ-512) describes paper surveys, interviews and agency records in both years. The 2017 local report counts four unsheltered people versus three in HUD. The 2016 local report also records six despite missing HUD PIT and HIC values. Reconcile the endpoint discrepancy and intervening count status before treating the span as biennial.",
+      "evidence": "https://monarchhousing.org/wp-content/uploads/2022/09/2015-PIT-Report-Salem.pdf#page=5 | https://monarchhousing.org/wp-content/uploads/2022/09/2016-PIT-Report-Salem.pdf#page=7 | https://monarchhousing.org/wp-content/uploads/2022/09/2017-PIT-report-Salem.pdf#page=5 (pp. 5, 7, 14) | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NJ-512-2017_NJ_2017.pdf#page=1",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -866,8 +866,8 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Hold with local_method_evidence_incomplete. San Bernardino's 2013 and 2015 local reports were obtained and read; both describe countywide volunteer canvassing of green count zones using geographic planning areas and count zones. Riverside's publisher report index and HUD CoC resources were checked; the linked 2015 report URL on the former DPSS domain was tried over HTTPS (certificate hostname mismatch) and HTTP (503), and the publisher's current replacement site does not expose the dated 2015 report. A Wayback CDX listing for the publisher domain did not yield an obtainable PDF. Without Riverside's 2015 dated endpoint report, the required member comparison cannot be completed.",
-      "evidence": "https://riversideca.gov/endhomelessness/Reports.asp | https://dpss.co.riverside.ca.us/files/pdf/homeless/hp-2015-riverside-county-pit-count-report-updated-6-29-15-final.pdf | https://www.sbcounty.gov/Uploads/DBH/SBCHP/Projects/Point%20In%20Time/SBC-Homeless-Count-Final-Report.pdf#page=17 | https://sbchp.sbcounty.gov/wp-content/uploads/sites/96/community-projects/pitc/SBC2015HomelessCountandSubpopulationFinalReport.pdf#page=15",
+      "reason": "San Bernardino used geographic count zones both years. In Riverside the 2013 count deployed teams in designated green zones. A 2016 county report describes street, service-site and unincorporated-area outreach in its comparison with 2015. The extent of the 2015 canvass relative to the 2013 zones remains unresolved.",
+      "evidence": "https://riversideca.gov/endhomelessness/pdf/2013/Riverside%20County%202013%20HomelessCount%20and%20Subpopulation%20Survey.pdf#page=17 | https://rivcohws.org/sites/g/files/aldnop131/files/cocdocumnets/2016-homeless-pit-report-final-5-9-15.pdf#page=10 (pp. 10–15) | https://www.sbcounty.gov/Uploads/DBH/SBCHP/Projects/Point%20In%20Time/SBC-Homeless-Count-Final-Report.pdf#page=17 | https://sbchp.sbcounty.gov/wp-content/uploads/sites/96/community-projects/pitc/SBC2015HomelessCountandSubpopulationFinalReport.pdf#page=15",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -876,8 +876,8 @@
       "last_year": 2013,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: Required members: NY-500; endpoint reports searched for 2011 and 2013. Publisher: Partners Ending Homelessness PIT reports archive https://letsendhomelessness.org/data/pit-reports/ was checked. A Wayback CDX listing for letsendhomelessness.org was queried for PIT PDFs; currently listed historical report material centers on 2017 onward and no 2011/2013 endpoint method reports surfaced. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for NY-500; no dated local method reports for both endpoints were obtained. No method-break claim is made; local publisher evidence did not establish both endpoint methods and count geographies for all required members. HUD PopSub/HIC tables and count totals were not treated as method evidence.",
-      "evidence": "Research review 2026-12-05. Publisher: Partners Ending Homelessness PIT reports archive https://letsendhomelessness.org/data/pit-reports/ was checked. A Wayback CDX listing for letsendhomelessness.org was queried for PIT PDFs; currently listed historical report material centers on 2017 onward and no 2011/2013 endpoint method reports surfaced. HUD Exchange/e-snaps FY2011 and FY2013 CoC application/attachment searches were run for NY-500; no dated local method reports for both endpoints were obtained.",
+      "reason": "Monroe County dates the expansion from a Rochester focus to all of NY-500 to 2015. That later change does not establish the field methods and actual geographic coverage of the 2011 and 2013 counts.",
+      "evidence": "https://letsendhomelessness.org/data/pit-reports/ | https://www.monroecounty.gov/files/planning/Comm%20Dev/Final%20version%202015-2019%20Consolidated%20Plan%20for%20Housing%20and%20Community%20Development%20in%20Suburban%20Monroe%20County%20.pdf#page=183 (coverage of the January 2015 data)",
       "flags": "local_method_evidence_incomplete"
     },
     {
@@ -1166,9 +1166,9 @@
       "last_year": 2015,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held with local_method_evidence_incomplete: the 2015 San Joaquin local report was retrieved and describes Homeless Connection events in Stockton, Tracy, Lodi, and Manteca (p. 1), but the required 2013 local count-method report was not found. The SJCoC publisher resources page and its Wayback PDF listing were checked; HUD Exchange searches for CA-511 2013 applications and attachments did not locate the missing endpoint report.",
-      "evidence": "2015 report: https://bloximages.chicago2.vip.townnews.com/goldenstatenewspapers.com/content/tncms/assets/v3/editorial/a/ef/aefb1d7a-4dcf-11e5-8a1a-8f04a1dc047a/55e0d99a7b93e.pdf.pdf#page=1 | publisher resources: https://www.sanjoaquincoc.org/resources/ | publisher Wayback CDX PDF listing (queried 2026-12-05; no 2013 PIT report): https://web.archive.org/cdx/search/cdx?url=sanjoaquincoc.org/*&output=json&filter=mimetype:application/pdf&collapse=urlkey | HUD Exchange searches for CA-511 2013 CoC application/attachments; no local method report located",
-      "flags": "local_method_evidence_incomplete"
+      "reason": "CA-511 retained Homeless Connection events in Stockton, Tracy, Lodi and Manteca. The 2015 report describes field teams reaching nonattendees, agency interviews and uneven participation outside events. It attributes the increase from 263 to 541 primarily to stronger outreach and participation, undermining comparability.",
+      "evidence": "https://bloximages.chicago2.vip.townnews.com/goldenstatenewspapers.com/content/tncms/assets/v3/editorial/a/ef/aefb1d7a-4dcf-11e5-8a1a-8f04a1dc047a/55e0d99a7b93e.pdf.pdf#page=1 (San Joaquin County 2015 report, pp. 1–2, including the comparison with 2013)",
+      "flags": "pit_method_break"
     },
     {
       "area_id": "augmented-44700",

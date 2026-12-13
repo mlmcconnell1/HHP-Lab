@@ -483,6 +483,24 @@ rate for the same 11 months used in 2025. Keep the three new comparisons
 out of controlled fits until matched 2023–25 controls are available
 (`coclab-basiu`).
 
+### Follow-up on the remaining biennial holds
+
+Two 2013–15 comparisons now have documented changes in field coverage.
+The [LAHSA street count table](https://www.sbceh.org/uploads/4/5/0/7/45075441/3-18-15_sbech_general_mtg_minutes_%40_first_christian_ch.pdf#page=6)
+shows 332 additional tracts canvassed within a fixed set of 1,887.
+[San Joaquin County](https://bloximages.chicago2.vip.townnews.com/goldenstatenewspapers.com/content/tncms/assets/v3/editorial/a/ef/aefb1d7a-4dcf-11e5-8a1a-8f04a1dc047a/55e0d99a7b93e.pdf.pdf#page=1)
+attributes much of the change to more extensive outreach. Both remain
+held. Of 112 holds, 67 still carry an incomplete local evidence flag.
+
+For Philadelphia, HUD's gaps in the Salem County series do not establish
+that local teams skipped the count. NJCounts reported
+[zero unsheltered people in 2014](https://monarchhousing.org/wp-content/uploads/2022/10/Salem-County-2014.pdf#page=7)
+and [six in 2016](https://monarchhousing.org/wp-content/uploads/2022/09/2016-PIT-Report-Salem.pdf#page=7).
+In 2017 the [local report](https://monarchhousing.org/wp-content/uploads/2022/09/2017-PIT-report-Salem.pdf#page=14)
+reported four and [HUD](https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_NJ-512-2017_NJ_2017.pdf#page=1)
+reported three. The ledger keeps the HUD values pending reconciliation
+(`coclab-e8xhy`).
+
 ### Florida coastal gaps and county controls
 
 The [HUD jurisdiction crosswalk](https://files.hudexchange.info/resources/documents/CoC-Con-Plan-Jurisdiction-and-ESG-HOME-Recipient-Crosswalk.pdf)
