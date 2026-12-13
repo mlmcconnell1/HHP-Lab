@@ -15,6 +15,7 @@ import pandas as pd
 
 from hhplab.geographies.msa.augmented import AUGMENTED_ROSTER_VERSION
 from hhplab.sources.augmented_msa_controls import (
+    LAUS_MATCHED_MONTHS,
     aggregate_documented_laus,
     aggregate_documented_population,
     aggregate_laus_county,
@@ -162,9 +163,14 @@ def build_controls(
     use_ers = ~(
         historical["year"].eq(2023) & historical["county_fips"].isin(api_2023["county_fips"])
     )
+    monthly_2023 = recent.loc[
+        recent["year"].eq(2023) & recent["period"].isin(LAUS_MATCHED_MONTHS)
+    ]
     unemployment = aggregate_laus_county(
-        pd.concat([historical.loc[use_ers], api_2023, recent.loc[recent["year"].ge(2024)]],
-                  ignore_index=True),
+        pd.concat([
+            historical.loc[use_ers], api_2023, monthly_2023,
+            recent.loc[recent["year"].ge(2024)],
+        ], ignore_index=True),
         support,
     )
     control_support = audit.copy()
@@ -195,7 +201,10 @@ def build_controls(
         # Replace only the 31700 county aggregates and retain its ordinary
         # annual M13 2024 row alongside the matched 2024–25 municipal pair.
         matched_31700 = documented_laus.loc[
-            documented_laus["period_treatment"].str.startswith("matched_")
+            documented_laus["period_treatment"].eq(
+                "matched_months_january_september_november_december"
+            )
+            & documented_laus["year"].isin([2024, 2025])
         ].copy()
         matched_31700["period"] = "matched_2024_25"
         matched_31700["matched_month_count"] = matched_31700["month_count"]

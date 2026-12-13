@@ -45,7 +45,11 @@ CENSUS_INTERCENSAL_2009_SOURCE_REF = (
 DEFAULT_LAUS_CACHE = Path.home() / "HHP-Output" / "augmented_msa_controls" / "bls_laus_cache"
 LAUS_MEASURES = {"unemployed": "04", "labor_force": "06"}
 LAUS_API_MAX_SERIES = 25
-LAUS_MONTHS_2024_2025 = tuple(f"M{month:02d}" for month in (*range(1, 10), 11, 12))
+LAUS_MATCHED_MONTHS = tuple(f"M{month:02d}" for month in (*range(1, 10), 11, 12))
+LAUS_MATCHED_YEAR_PAIRS = {
+    "matched_2023_25": (2023, 2025),
+    "matched_2024_25": (2024, 2025),
+}
 DOCUMENTED_FOOTPRINT_COLUMNS = (
     "area_id", "coc_id", "municipality_geoid", "municipality_name",
     "laus_area_code", "evidence", "decided_on",
@@ -284,7 +288,7 @@ def load_bls_laus_municipal_counts(
                         "municipality_name": row.municipality_name,
                         "unemployed": row.unemployed, "labor_force": row.labor_force,
                         "period_treatment": "published_annual_average", "month_count": pd.NA})
-    required_months = set(LAUS_MONTHS_2024_2025)
+    required_months = set(LAUS_MATCHED_MONTHS)
     matched = pivot.loc[pivot["year"].isin([2024, 2025]) & pivot["period"].isin(required_months)]
     for year in (2024, 2025):
         year_rows = matched.loc[matched["year"].eq(year)]
@@ -604,18 +608,23 @@ def aggregate_pep_population(
     return pd.DataFrame(outputs).sort_values([AREA_ID, "year"]).reset_index(drop=True)
 
 
+def _join_distinct(values: pd.Series) -> str:
+    """Retain all monthly source identifiers contributing to the county rate."""
+    return ",".join(sorted(set(values.dropna().astype(str))))
+
+
 def aggregate_laus_county(
     laus_county: pd.DataFrame,
     crosswalk: pd.DataFrame,
     *,
     min_coverage: float = 1.0,
 ) -> pd.DataFrame:
-    """Aggregate 2024 annual LAUS and a paired 2024–25 matched-month estimate.
+    """Aggregate annual LAUS and independent 2023–25 and 2024–25 pairs.
 
-    Annual output uses the official 2024 M13 row. Matched-month rows use only
-    Jan–Sep and Nov–Dec, and only counties with numeric unemployed and labor
-    force counts for all eleven periods in both years contribute to either
-    endpoint. Other monthly and short 2025 annual rows are excluded.
+    Annual output uses the published M13 rows through 2024. Matched-month rows
+    use only Jan–Sep and Nov–Dec, and only counties with numeric unemployed
+    and labor-force counts for all eleven periods in both years contribute to
+    either endpoint. Other monthly and short 2025 annual rows are excluded.
     """
     required = {COUNTY_FIPS, "year", "period", "unemployed", "labor_force"}
     missing = sorted(required - set(laus_county.columns))
@@ -660,37 +669,42 @@ def aggregate_laus_county(
     annual["rollup_period"] = "annual_M13"
     annual["month_count"] = pd.NA
 
-    required_months = set(LAUS_MONTHS_2024_2025)
-    monthly = laus.loc[
-        laus["year"].isin([2024, 2025]) & laus["period"].isin(required_months)
-    ].copy()
-    county_month_counts = (
-        monthly.loc[monthly["unemployed"].notna() & monthly["labor_force"].notna()]
-        .groupby([COUNTY_FIPS, "year"])["period"].nunique()
-    )
-    complete_by_county_year = {
-        (str(county), int(year))
-        for (county, year), count in county_month_counts.items()
-        if int(count) == len(required_months)
-    }
-    paired_counties = {
-        county for county in xwalk[COUNTY_FIPS].astype(str).unique()
-        if (county, 2024) in complete_by_county_year and (county, 2025) in complete_by_county_year
-    }
-    monthly = monthly.loc[monthly[COUNTY_FIPS].isin(paired_counties)].copy()
-    matched_summary = (
-        monthly.groupby([COUNTY_FIPS, "year"], as_index=False)
-        .agg(unemployed=("unemployed", "mean"), labor_force=("labor_force", "mean"),
-             month_count=("period", "nunique"),
-             source_ref=("source_ref", "first"),
-             source_vintage=("source_vintage", "first"),
-             raw_sha256=(
-                 "raw_sha256",
-                 lambda values: ",".join(sorted(set(values.dropna().astype(str)))),
-             ),
-             data_source=("data_source", "first"))
-    )
-    matched_summary["rollup_period"] = "matched_2024_25"
+    required_months = set(LAUS_MATCHED_MONTHS)
+    matched_summaries = []
+    support_counties = set(xwalk[COUNTY_FIPS].astype(str))
+    for rollup_period, (first_year, second_year) in LAUS_MATCHED_YEAR_PAIRS.items():
+        monthly = laus.loc[
+            laus["year"].isin([first_year, second_year])
+            & laus["period"].isin(required_months)
+            & laus[COUNTY_FIPS].isin(support_counties)
+        ].copy()
+        county_month_counts = (
+            monthly.loc[monthly["unemployed"].notna() & monthly["labor_force"].notna()]
+            .groupby([COUNTY_FIPS, "year"])["period"].nunique()
+        )
+        complete_by_county_year = {
+            (str(county), int(year))
+            for (county, year), count in county_month_counts.items()
+            if int(count) == len(required_months)
+        }
+        paired_counties = {
+            county for county in support_counties
+            if (county, first_year) in complete_by_county_year
+            and (county, second_year) in complete_by_county_year
+        }
+        monthly = monthly.loc[monthly[COUNTY_FIPS].isin(paired_counties)].copy()
+        matched_summary = (
+            monthly.groupby([COUNTY_FIPS, "year"], as_index=False)
+            .agg(unemployed=("unemployed", "mean"), labor_force=("labor_force", "mean"),
+                 month_count=("period", "nunique"),
+                 source_ref=("source_ref", _join_distinct),
+                 source_vintage=("source_vintage", _join_distinct),
+                 raw_sha256=("raw_sha256", _join_distinct),
+                 data_source=("data_source", _join_distinct))
+        )
+        matched_summary["rollup_period"] = rollup_period
+        matched_summaries.append(matched_summary)
+    matched_summary = pd.concat(matched_summaries, ignore_index=True)
     if "data_source" not in annual:
         annual["data_source"] = "bls_laus"
     measure_columns = [
@@ -717,7 +731,8 @@ def aggregate_laus_county(
             coverage = covered_mass / expected_mass if expected_mass > 0 else pd.NA
             unemployed = group.loc[valid, "allocated_unemployed"].sum(min_count=1)
             labor_force = group.loc[valid, "allocated_labor_force"].sum(min_count=1)
-            if (min_coverage == 1 and not valid.all()) or (
+            require_all = min_coverage == 1 or rollup_period == "matched_2023_25"
+            if (require_all and not valid.all()) or (
                 pd.notna(coverage) and coverage < min_coverage
             ):
                 unemployed = labor_force = pd.NA
@@ -748,7 +763,7 @@ def aggregate_laus_county(
                 **_allocation_metadata(group),
                 period_treatment=(
                     "matched_months_january_september_november_december"
-                    if rollup_period == "matched_2024_25" else "published_annual_average"
+                    if rollup_period in LAUS_MATCHED_YEAR_PAIRS else "published_annual_average"
                 ),
                 matched_month_count=(
                     int(group["month_count"].dropna().max())

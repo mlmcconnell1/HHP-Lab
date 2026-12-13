@@ -41,6 +41,11 @@ POST_FIX_SIDEFILE_COLUMNS = ("area_id", "year", "d_unsheltered")
         pytest.param("source_ref_zori", ("zillow/zori",), id="zori-suffix-is-restricted"),
         pytest.param("zori_coverage_ratio", ("zillow/zori",), id="zori-measure"),
         pytest.param(
+            "last_unemployment_rate_matched_2023_25",
+            ("bls/laus", "fred/bls_laus_supplement"),
+            id="biennial-matched-months",
+        ),
+        pytest.param(
             "first_unemployment_rate_annual_m13",
             ("bls/laus", "fred/bls_laus_supplement", "usda/ers_county_laus"),
             id="prefix-and-annual-suffix",

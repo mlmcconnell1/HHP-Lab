@@ -152,14 +152,14 @@ def _validate_augmented_msa_panel(spec: DatasetSpec) -> list[ValidationDiagnosti
                 "hhplab/augmented_msa_panel requires geo_column 'area_id' for identity resampling.",
             )
         )
-    allowed_periods = {"annual_M13", "matched_2024_25"}
+    allowed_periods = {"annual_M13", "matched_2023_25", "matched_2024_25"}
     selected_period = spec.params.get("unemployment_period", "annual_M13")
     if not isinstance(selected_period, str) or selected_period not in allowed_periods:
         diags.append(
             ValidationDiagnostic(
                 "error",
-                "hhplab/augmented_msa_panel unemployment_period must be 'annual_M13' "
-                "or 'matched_2024_25'.",
+                "hhplab/augmented_msa_panel unemployment_period must be one of "
+                f"{sorted(allowed_periods)}.",
             )
         )
     required_measures = spec.params.get("required_measures", [])
@@ -176,7 +176,8 @@ def _validate_augmented_msa_panel(spec: DatasetSpec) -> list[ValidationDiagnosti
         )
     supported_measures = {
         "pit_total", "pit_sheltered", "pit_unsheltered", "shelter_beds", "population",
-        "unemployment_rate_annual_m13", "unemployment_rate_matched_2024_25", "zori",
+        "zori",
+        *(f"unemployment_rate_{period.lower()}" for period in allowed_periods),
     }
     unsupported = (
         set(required_measures) - supported_measures

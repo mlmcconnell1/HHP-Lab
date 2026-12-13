@@ -62,6 +62,7 @@ CONTROL_FILES = {
     "zori": "augmented_msa_zori_v1.parquet",
     "control_support": "augmented_msa_control_support_v1.parquet",
 }
+PANEL_UNEMPLOYMENT_PERIODS = ("annual_M13", "matched_2023_25", "matched_2024_25")
 GEOMETRY_HASH_EQUIVALENCE_FILENAME = "augmented_msa_geometry_hash_equivalence_v1.parquet"
 HASH_WITNESS_EVIDENCE_PATH = (
     "recipes/site-inputs/augmented-msa/geometry-hash-equivalence-2024-2025.csv"
@@ -575,24 +576,6 @@ def build_augmented_msa_recipe_inputs(
                 f"Control {name} has area IDs outside the pinned roster: {sorted(unexpected)}."
             )
 
-    annual_unemployment = unemployment.loc[unemployment["period"].eq("annual_M13")].copy()
-    matched_unemployment = unemployment.loc[unemployment["period"].eq("matched_2024_25")].copy()
-    annual_unemployment = annual_unemployment.rename(
-        columns={
-            column: f"{column}_annual_m13"
-            for column in annual_unemployment.columns
-            if column not in {"area_id", "year", "roster_version"}
-        }
-    )
-    matched_unemployment = matched_unemployment.rename(
-        columns={
-            column: f"{column}_matched_2024_25"
-            for column in matched_unemployment.columns
-            if column not in {"area_id", "year", "roster_version"}
-        }
-    )
-    _assert_unique(annual_unemployment, ["area_id", "year"], "annual unemployment controls")
-    _assert_unique(matched_unemployment, ["area_id", "year"], "matched unemployment controls")
     year_grid = pd.DataFrame({"year": COUNT_YEARS, "_grid_key": 1})
     panel = roster.assign(_grid_key=1).merge(year_grid, on="_grid_key").drop(columns="_grid_key")
     panel = panel.merge(
@@ -621,18 +604,18 @@ def build_augmented_msa_recipe_inputs(
         suffixes=("", "_population"),
         validate="one_to_one",
     )
-    panel = panel.merge(
-        annual_unemployment,
-        on=["area_id", "year", "roster_version"],
-        how="left",
-        validate="one_to_one",
-    )
-    panel = panel.merge(
-        matched_unemployment,
-        on=["area_id", "year", "roster_version"],
-        how="left",
-        validate="one_to_one",
-    )
+    # Each matched period has its own county support, including at the shared 2025 endpoint.
+    control_keys = ["area_id", "year", "roster_version"]
+    for period in PANEL_UNEMPLOYMENT_PERIODS:
+        period_rows = unemployment.loc[unemployment["period"].eq(period)]
+        period_rows = period_rows.rename(
+            columns={
+                column: f"{column}_{period.lower()}"
+                for column in period_rows.columns
+                if column not in control_keys
+            }
+        )
+        panel = panel.merge(period_rows, on=control_keys, how="left", validate="one_to_one")
     panel = panel.merge(
         zori,
         on=["area_id", "year", "roster_version"],

@@ -1,6 +1,7 @@
 """Native recipe consumption for the pinned augmented-MSA panel input."""
 
 import hashlib
+from copy import deepcopy
 from pathlib import Path
 
 import pandas as pd
@@ -79,6 +80,7 @@ FIXTURE_ROWS = pd.DataFrame(
         "population": [500_000, 505_000],
         "unemployment_rate_annual_m13": [3.5, 3.7],
         "unemployment_rate_matched_2024_25": [3.4, 3.7],
+        "unemployment_rate_matched_2023_25": [None, 3.9],
         "pit_status": ["observed", "observed"],
         "hic_status": ["observed", "observed"],
         "coverage_ratio": [1.0, 1.0],
@@ -152,11 +154,19 @@ def _write_panel(
     )
 
 
+@pytest.mark.parametrize("period", ["matched_2024_25", "matched_2023_25"])
 def test_augmented_msa_native_recipe_preflight_and_build_preserve_audit_fields(
-    tmp_path: Path,
+    tmp_path: Path, period: str,
 ) -> None:
     _write_panel(tmp_path / "data/augmented_msa_panel.parquet")
-    recipe = load_recipe(RECIPE, source_base_dir=tmp_path)
+    spec = deepcopy(RECIPE)
+    params = spec["datasets"]["augmented"]["params"]
+    params["unemployment_period"] = period
+    selected_rate = f"unemployment_rate_{period}"
+    # A required measure must exist in every recipe year. The biennial rate skips 2024.
+    if period == "matched_2024_25":
+        params["required_measures"].append(selected_rate)
+    recipe = load_recipe(spec, source_base_dir=tmp_path)
 
     report = run_preflight(recipe, project_root=tmp_path)
     assert not [finding for finding in report.findings if finding.severity.value == "error"]
@@ -175,7 +185,9 @@ def test_augmented_msa_native_recipe_preflight_and_build_preserve_audit_fields(
     assert panel["anchor_cbsa"].iloc[0] == "12345"
     assert panel["coverage_ratio"].tolist() == [1.0, 1.0]
     assert panel["flags"].tolist() == ["", "scope_reviewed"]
-    assert panel["unemployment_rate"].tolist() == [3.4, 3.7]
+    pd.testing.assert_series_equal(
+        panel["unemployment_rate"], FIXTURE_ROWS[selected_rate], check_names=False
+    )
 
 
 def test_augmented_msa_native_recipe_rejects_roster_version_mismatch(tmp_path: Path) -> None:
@@ -518,11 +530,13 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
         ),
         "unemployment": pd.DataFrame(
             {
-                "area_id": [area_id] * (len(years) + 2),
-                "year": years + [2024, 2025],
-                "roster_version": [roster_version] * (len(years) + 2),
-                "period": ["annual_M13"] * len(years) + ["matched_2024_25"] * 2,
-                "unemployment_rate": [4.0] * (len(years) + 2),
+                "area_id": area_id,
+                "year": years + [2024, 2025, 2023, 2025],
+                "roster_version": roster_version,
+                "period": ["annual_M13"] * len(years)
+                + ["matched_2024_25"] * 2 + ["matched_2023_25"] * 2,
+                "unemployment_rate": [4.0] * len(years) + [3.4, 3.7, 3.1, 3.9],
+                "source_ref": ["annual"] * len(years) + ["adjacent"] * 2 + ["biennial"] * 2,
             }
         ),
         "zori": pd.DataFrame(
@@ -643,6 +657,12 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
 
     assert len(forwarded_archives) == 1
     assert forwarded_archives[0]["review_witness"].tolist() == ["merged-by-panel"]
+    panel = pd.read_parquet(outputs["panel"]).set_index("year")
+    assert panel.loc[2025, "unemployment_rate_matched_2024_25"] == 3.7
+    assert panel.loc[2025, "source_ref_matched_2024_25"] == "adjacent"
+    assert panel.loc[2025, "source_ref_matched_2023_25"] == "biennial"
+    assert panel.loc[[2023, 2025], "unemployment_rate_matched_2023_25"].tolist() == [3.1, 3.9]
+    assert pd.isna(panel.loc[2024, "unemployment_rate_matched_2023_25"])
     assert outputs["biennial_pair_ledger"].is_file()
     biennial_frame = pd.read_parquet(outputs["biennial_pair_ledger"])
     annual_keys = set(

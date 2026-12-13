@@ -22,6 +22,7 @@ from hhplab.results.lineage import SOURCE_TERMS_WITHHELD_CODE
 from hhplab.results.package_audit import audit_package
 from hhplab.results.runner import run_results
 from hhplab.results.verify import verify_bundle
+from hhplab.sources.augmented_msa_controls import LAUS_MATCHED_YEAR_PAIRS
 from hhplab.sources.augmented_msa_counts import FIRST_YEAR_COUNT_EXCLUSIONS
 from hhplab.sources.augmented_msa_flags import FLAG_LEVEL_ORDER, max_flag_level
 from hhplab.storage.provenance import ProvenanceBlock, write_parquet_with_provenance
@@ -139,6 +140,13 @@ PUBLIC_SIDEFILE_COLUMNS = (
     "last_source_digests_annual_m13",
     "first_source_digests_matched_2024_25",
     "last_source_digests_matched_2024_25",
+    "first_source_ref_matched_2023_25",
+    "last_source_ref_matched_2023_25",
+    "first_source_vintage_matched_2023_25",
+    "last_source_vintage_matched_2023_25",
+    "first_source_digests_matched_2023_25",
+    "last_source_digests_matched_2023_25",
+    "unemployment_period",
     "disposition",
     "pit_disposition",
     "eligible",
@@ -192,6 +200,10 @@ PUBLIC_SOURCE_PANEL_COLUMNS = (
     "source_digests_matched_2024_25",
     "source_vintage_matched_2024_25",
     "unemployment_rate_matched_2024_25",
+    "source_ref_matched_2023_25",
+    "source_digests_matched_2023_25",
+    "source_vintage_matched_2023_25",
+    "unemployment_rate_matched_2023_25",
     "geo_id",
     "definition_version_used",
 )
@@ -663,21 +675,24 @@ def build_augmented_pairs(
             pairs["sensitivity_last_shelter_beds"] - pairs["sensitivity_first_shelter_beds"]
         )
     pairs["d_population"] = pairs["last_population"] - pairs["first_population"]
-    matched_pair = pairs["last_year"].eq(2025)
-    pairs["first_unemployment_rate"] = np.where(
-        matched_pair,
-        pairs["first_unemployment_rate_matched_2024_25"],
-        pairs["first_unemployment_rate_annual_m13"],
-    )
-    pairs["last_unemployment_rate"] = np.where(
-        matched_pair,
-        pairs["last_unemployment_rate_matched_2024_25"],
-        pairs["last_unemployment_rate_annual_m13"],
-    )
-    pairs["unemployment_period"] = np.where(matched_pair, "matched_2024_25", "annual_M13")
+    # No comparable M13 value exists for 2025. Only a supported pair can supply its rates.
+    annual = pairs["last_year"].lt(2025)
+    for endpoint in ("first", "last"):
+        rates = pairs[f"{endpoint}_unemployment_rate_annual_m13"]
+        pairs[f"{endpoint}_unemployment_rate"] = rates.astype(float).where(annual)
+    pairs["unemployment_period"] = np.where(annual, "annual_M13", "unavailable")
+    for period, (first_year, last_year) in LAUS_MATCHED_YEAR_PAIRS.items():
+        selected = pairs["first_year"].eq(first_year) & pairs["last_year"].eq(last_year)
+        for endpoint in ("first", "last"):
+            column = f"{endpoint}_unemployment_rate_{period}"
+            if column in pairs:
+                pairs.loc[selected, f"{endpoint}_unemployment_rate"] = pairs.loc[selected, column]
+        pairs.loc[selected, "unemployment_period"] = period
     pairs["d_unemployment"] = pairs["last_unemployment_rate"] - pairs["first_unemployment_rate"]
     pairs["complete_counts"] = pairs[["d_unsheltered", "d_beds"]].notna().all(axis=1)
-    pairs["complete_controls"] = pairs[CONTROLS].notna().all(axis=1)
+    pairs["complete_controls"] = np.isfinite(
+        pairs[CONTROLS].to_numpy(dtype=float, na_value=np.nan)
+    ).all(axis=1)
     pairs["exclusion_reason"] = pairs["msa_id"].map(exclusions).fillna("")
     pairs["eligible"] = (
         pairs.disposition.eq(ACCEPTED)

@@ -375,9 +375,9 @@ estimated population is below half a resident per area.
   before summing and dividing. Use the published BLS annual average through
   2024. The pinned USDA ERS republication provides the long history, and the
   county BLS API snapshot supplies 2024 and a newer 2023 release where
-  available. For the 2024–25 pair, use January–September and
-  November–December in both years. Every contributing county must have both
-  counts in all 11 months of both years. [BLS LAUS
+  available. For 2023–25 and 2024–25, use January–September and
+  November–December in both endpoint years. Every contributing county must
+  have both counts in all 11 months of both years. [BLS LAUS
   data](https://www.bls.gov/lau/tables.htm) · [USDA county-level
   data](https://www.ers.usda.gov/data-products/county-level-data-sets/county-level-data-sets-download-data)
 - **Rent.** Use the existing county Zillow Observed Rent Index series and
@@ -477,11 +477,19 @@ expanded to 12 districts in [2017](https://files.santaclaracounty.gov/migrated/2
 and declined to seven in [2019](https://siliconvalleyathome.org/wp-content/uploads/2021/02/2019-SCC-Homeless-Census-and-Survey-Report.pdf#page=56).
 
 The rebuilt ledger contains 19 accepted comparisons across 10 areas,
-112 held and 95 unavailable. The current controlled sample still has
-16 comparisons across eight areas. The 2023 rows lack an unemployment
-rate for the same 11 months used in 2025. Keep the three new comparisons
-out of controlled fits until matched 2023–25 controls are available
-(`coclab-basiu`).
+112 held and 95 unavailable. With the matched unemployment controls,
+all 19 accepted comparisons enter the controlled biennial sample.
+
+Use `matched_2023_25` for both endpoints of a 2023–25 comparison and
+`matched_2024_25` for both endpoints of a 2024–25 comparison. The panel
+keeps the rates and their sources separate even in 2025. Eligibility for
+the biennial comparison depends on the 2023 and 2025 months alone.
+Compute each rate as 100 times the sum of allocated unemployed counts
+divided by the sum of allocated labor-force counts. Missing months on
+the fixed county support withhold the comparison. Earlier comparisons
+retain published annual averages. Rebuild controls and then recipe inputs
+before using the new period. An older panel without the biennial rate
+leaves the three 2023–25 comparisons out of the controlled fit.
 
 ### Follow-up on the remaining biennial holds
 
@@ -596,7 +604,7 @@ When a frozen member is a HUD merger successor, compare the annual map against b
 
 For HIC inventory, review named projects moving between year-round and seasonal or overflow/voucher categories, or leaving shelter inventory for permanent supportive housing (PSH) or rapid rehousing (RRH). Sum the moved project beds and compare that sum with the area’s year-round ES+TH+SH beds at each endpoint, using that endpoint’s own inventory as the denominator. If the moved beds reach 10% or more at either endpoint, hold the pair because the exposure is materially affected by a reporting-category change. If the share is below 10% at both endpoints, accept the HIC comparison with `hic_column_move_below_threshold` and report a sensitivity that counts the named projects in the same category at both endpoints. Evaluate increases and decreases by the same calculation. For example, Denver 2024–25 has 825 moved beds / 8,479 year-round beds = 9.7% in 2024, but 1,784 / 7,493 = 23.8% in 2025, so hold the bed comparison and retain accepted PIT. Its curation record names the Denver Rescue Mission overflow shelter and HOST Family cold-weather activation; it cites the 2024 and 2025 HUD HIC PDFs (pages 1–3) and stores sensitivity endpoints 7,654 and 7,493. The repository’s local source files are `data/raw/hic/2024/2007-2024-HIC-Counts-by-CoC.xlsx` and `data/curated/hic/hic__H2024.parquet`; use the HIC project/category tables to verify the named project entries against the cited report pages. A PIT comparability failure still holds the overall pair even when HIC inventory is clean; where the ledger supports separate dispositions, preserve `pit_disposition=accepted` if only the bed comparison is held. Excess sheltered occupancy is irrelevant.
 
-Both population and unemployment controls must be finite at both endpoints. Population comes from the frozen county support and applicable PEP/Census series. For unemployment, earlier endpoints use the annual BLS LAUS M13 value. For the 2024–25 pair, use a matched-month estimate: January–September and November–December in each year, omitting October in both years. A county contributes to either endpoint only when unemployed and labor-force counts are numeric for all eleven selected months in both 2024 and 2025; aggregate county counts through the fixed area crosswalk and calculate the area rate from the aggregated unemployed and labor-force totals. If either endpoint’s population or unemployment control is missing or nonfinite, that pair is unavailable for the controlled primary fit.
+Both population and unemployment controls must be finite at both endpoints. Population comes from the frozen county support and applicable PEP/Census series. Comparisons ending through 2024 use the annual BLS LAUS M13 value. For 2024–25 annual and 2023–25 biennial comparisons, omit October in both endpoint years. Require complete unemployed and labor-force counts for all eleven selected months of both years on the fixed county support. Apply the area crosswalk before calculating the rate from the aggregated counts. Missing or nonfinite controls exclude a comparison from the controlled fit.
 
 The 2021 mask is a design exclusion: do not use 2020–21 or 2021–22 in the primary sample, even if source counts exist. Two-year spans and lagged fits are outside the primary sample; they may be reported only as separately labeled sensitivities and do not replace missing adjacent-year observations.
 

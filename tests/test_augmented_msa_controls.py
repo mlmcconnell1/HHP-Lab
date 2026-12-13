@@ -113,6 +113,75 @@ def test_laus_matched_2024_2025_requires_all_11_months_and_excludes_october():
     assert not ((result["year"] == 2025) & (result["period"] == "annual_M13")).any()
 
 
+def test_laus_matched_2023_2025_is_an_independent_eleven_month_pair():
+    months = [f"M{month:02d}" for month in (*range(1, 10), 11, 12)]
+    laus = pd.DataFrame({
+        "county_fips": [county for county in ("01001", "01003") for _ in range(2 * len(months))],
+        "year": [year for _county in ("01001", "01003") for year in (2023, 2025)
+                 for _month in months],
+        "period": months * 4,
+        "unemployed": [10] * 11 + [20] * 11 + [30] * 11 + [40] * 11,
+        "labor_force": [100] * 11 + [200] * 11 + [300] * 11 + [400] * 11,
+        "source_ref": ["BLS monthly snapshot"] * 44,
+        "source_vintage": ["API-v2"] * 44,
+        "raw_sha256": ["abc123"] * 44,
+    })
+
+    result = aggregate_laus_county(laus, AREA_COUNTY)
+    a1 = result.loc[result["area_id"].eq("A1") & result["period"].eq("matched_2023_25")]
+
+    assert a1["year"].tolist() == [2023, 2025]
+    assert a1["unemployed"].tolist() == pytest.approx([32.5, 45.0])
+    assert a1["labor_force"].tolist() == pytest.approx([325, 450])
+    assert a1["unemployment_rate"].tolist() == pytest.approx([10.0, 10.0])
+    assert a1["matched_month_count"].tolist() == [11, 11]
+    assert a1["period_treatment"].eq(
+        "matched_months_january_september_november_december"
+    ).all()
+    assert a1["source_ref"].eq("BLS monthly snapshot").all()
+    assert a1["source_vintage"].eq("API-v2").all()
+    assert a1["source_digests"].eq("abc123").all()
+
+
+def test_laus_matched_2023_2025_withholds_rate_when_supported_county_is_incomplete():
+    months = [f"M{month:02d}" for month in (*range(1, 10), 11, 12)]
+    rows = []
+    for county, multiplier in (("01001", 1), ("01003", 2)):
+        for year in (2023, 2024, 2025):
+            for month in months:
+                if county == "01003" and year == 2023 and month == "M02":
+                    unemployed, labor_force = pd.NA, pd.NA
+                else:
+                    unemployed, labor_force = 10 * multiplier, 100 * multiplier
+                rows.append({
+                    "county_fips": county, "year": year, "period": month,
+                    "unemployed": unemployed, "labor_force": labor_force,
+                })
+
+    result = aggregate_laus_county(pd.DataFrame(rows), AREA_COUNTY, min_coverage=0.1)
+    a1_2023 = result.loc[
+        result["area_id"].eq("A1")
+        & result["year"].eq(2023)
+        & result["period"].eq("matched_2023_25")
+    ].iloc[0]
+    a1_2025 = result.loc[
+        result["area_id"].eq("A1")
+        & result["year"].eq(2025)
+        & result["period"].eq("matched_2023_25")
+    ].iloc[0]
+    a2_2023 = result.loc[
+        result["area_id"].eq("A2")
+        & result["year"].eq(2023)
+        & result["period"].eq("matched_2023_25")
+    ].iloc[0]
+
+    assert pd.isna(a1_2023["unemployment_rate"])
+    assert pd.isna(a1_2025["unemployment_rate"])
+    assert a1_2023["missing_counties"] == "01003"
+    assert a1_2023["coverage_ratio"] == pytest.approx(250 / 2250)
+    assert a2_2023["unemployment_rate"] == pytest.approx(10.0)
+
+
 def test_laus_duplicate_county_year_period_is_rejected():
     duplicate = pd.DataFrame({
         "county_fips": ["01001", "01001"], "year": [2024, 2024],

@@ -370,7 +370,135 @@ def test_public_source_panel_allowlist_retains_model_support_columns():
         "hic_sensitivity_shelter_beds",
         "unemployment_rate_annual_m13",
         "unemployment_rate_matched_2024_25",
+        "unemployment_rate_matched_2023_25",
+        "source_ref_matched_2023_25",
+        "source_digests_matched_2023_25",
+        "source_vintage_matched_2023_25",
     } <= set(PILOT.PUBLIC_SOURCE_PANEL_COLUMNS)
+    assert {
+        "unemployment_period",
+        "first_source_ref_matched_2023_25",
+        "last_source_ref_matched_2023_25",
+        "first_source_digests_matched_2023_25",
+        "last_source_digests_matched_2023_25",
+        "first_source_vintage_matched_2023_25",
+        "last_source_vintage_matched_2023_25",
+    } <= set(PILOT.PUBLIC_SIDEFILE_COLUMNS)
+
+
+def _period_selection_fixture(tmp_path, *, include_2023_25):
+    years = (2019, 2020, 2023, 2024, 2025)
+    panel_rows = []
+    for year in years:
+        row = {
+            "area_id": "area-1",
+            "anchor_cbsa": "10000",
+            "year": year,
+            "pit_unsheltered": year - 2000,
+            "shelter_beds": year - 1900,
+            "population": year * 10,
+            "pit_status": "observed",
+            "hic_status": "observed",
+            "unemployment_rate_annual_m13": float(year - 2010),
+            "unemployment_rate_matched_2024_25": float(year - 2015),
+            "source_ref_annual_m13": f"annual-{year}",
+            "source_digests_annual_m13": f"annual-digest-{year}",
+            "source_vintage_annual_m13": "annual-vintage",
+            "source_ref_matched_2024_25": f"matched24-{year}",
+            "source_digests_matched_2024_25": f"matched24-digest-{year}",
+            "source_vintage_matched_2024_25": "matched24-vintage",
+        }
+        if include_2023_25:
+            row.update(
+                {
+                    "unemployment_rate_matched_2023_25": float(year - 2017),
+                    "source_ref_matched_2023_25": f"matched23-{year}",
+                    "source_digests_matched_2023_25": f"matched23-digest-{year}",
+                    "source_vintage_matched_2023_25": "matched23-vintage",
+                }
+            )
+        panel_rows.append(row)
+    ledger_rows = [
+        {
+            "area_id": "area-1",
+            "anchor_cbsa": "10000",
+            "first_year": first_year,
+            "last_year": last_year,
+            "disposition": "accepted",
+            "reason": "",
+            "flags": "",
+        }
+        for first_year, last_year in (
+            (2019, 2020),
+            (2019, 2025),
+            (2023, 2025),
+            (2024, 2025),
+        )
+    ]
+    panel_path = tmp_path / "period-panel.parquet"
+    ledger_path = tmp_path / "period-ledger.parquet"
+    pd.DataFrame(panel_rows).to_parquet(panel_path)
+    pd.DataFrame(ledger_rows).to_parquet(ledger_path)
+    return panel_path, ledger_path
+
+
+def test_unemployment_period_controls_and_provenance_are_selected_by_pair_years(tmp_path):
+    panel_path, ledger_path = _period_selection_fixture(
+        tmp_path, include_2023_25=True
+    )
+
+    pairs = PILOT.build_augmented_pairs(panel_path, ledger_path, exclusions={})
+    annual, matched_2023, matched_2024 = [
+        pairs.loc[pairs.first_year.eq(first_year)].iloc[0]
+        for first_year in (2019, 2023, 2024)
+    ]
+    unsupported = pairs.loc[pairs.last_year.eq(2025) & pairs.first_year.eq(2019)].iloc[0]
+
+    assert annual.unemployment_period == "annual_M13"
+    assert (annual.first_unemployment_rate, annual.last_unemployment_rate) == (9, 10)
+    assert unsupported.unemployment_period == "unavailable"
+    assert not unsupported.eligible
+    assert matched_2023.unemployment_period == "matched_2023_25"
+    assert (matched_2023.first_unemployment_rate, matched_2023.last_unemployment_rate) == (6, 8)
+    assert matched_2023.first_source_ref_matched_2023_25 == "matched23-2023"
+    assert matched_2023.last_source_ref_matched_2023_25 == "matched23-2025"
+    assert matched_2023.first_source_digests_matched_2023_25 == "matched23-digest-2023"
+    assert matched_2023.last_source_vintage_matched_2023_25 == "matched23-vintage"
+    assert matched_2024.unemployment_period == "matched_2024_25"
+    assert (matched_2024.first_unemployment_rate, matched_2024.last_unemployment_rate) == (9, 10)
+
+
+def test_old_panel_keeps_annual_controls_and_marks_2023_25_unavailable(tmp_path):
+    panel_path, ledger_path = _period_selection_fixture(
+        tmp_path, include_2023_25=False
+    )
+
+    pairs = PILOT.build_augmented_pairs(panel_path, ledger_path, exclusions={})
+    annual = pairs.loc[pairs.first_year.eq(2019)].iloc[0]
+    matched_2023 = pairs.loc[pairs.first_year.eq(2023)].iloc[0]
+
+    assert annual.eligible
+    assert annual.unemployment_period == "annual_M13"
+    assert matched_2023.unemployment_period == "matched_2023_25"
+    assert pd.isna(matched_2023.first_unemployment_rate)
+    assert pd.isna(matched_2023.last_unemployment_rate)
+    assert not matched_2023.eligible
+    assert matched_2023.hold_or_missing_reason == "Missing controls"
+
+
+def test_nonfinite_control_rates_are_ineligible(tmp_path):
+    panel_path, ledger_path = _period_selection_fixture(
+        tmp_path, include_2023_25=False
+    )
+    panel = pd.read_parquet(panel_path)
+    panel.loc[panel.year.eq(2020), "unemployment_rate_annual_m13"] = float("inf")
+    panel.to_parquet(panel_path)
+
+    pair = PILOT.build_augmented_pairs(panel_path, ledger_path, exclusions={}).iloc[0]
+
+    assert not pair.complete_controls
+    assert not pair.eligible
+    assert pair.hold_or_missing_reason == "Missing controls"
 
 
 def test_study_exclusions_reader_reports_missing_curation_file(tmp_path):

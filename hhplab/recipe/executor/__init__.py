@@ -453,10 +453,7 @@ def _execute_resample(
         if selected_area_ids is not None:
             df = df.loc[df["area_id"].astype(str).isin(selected_area_ids)].copy()
         period = dataset_spec.params.get("unemployment_period", "annual_M13")
-        selected_rate = {
-            "annual_M13": "unemployment_rate_annual_m13",
-            "matched_2024_25": "unemployment_rate_matched_2024_25",
-        }[period]
+        selected_rate = f"unemployment_rate_{period.lower()}"
         if selected_rate not in df:
             return StepResult(
                 step_kind="resample",
