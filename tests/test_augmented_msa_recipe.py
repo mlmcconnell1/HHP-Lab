@@ -409,14 +409,19 @@ def test_augmented_msa_adapter_rejects_unsupported_required_measure() -> None:
     assert any("does not support required measures" in message for message in errors)
 
 
+@pytest.mark.parametrize(
+    "use_external_study_root", [False, True], ids=["project-root-default", "external-shared-root"]
+)
 def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_external_study_root: bool
 ) -> None:
     roster_dir = tmp_path / "roster"
     controls_dir = tmp_path / "controls"
     roster_dir.mkdir()
     controls_dir.mkdir()
     root = tmp_path / "project"
+    study_root = tmp_path / "shared"
+    source_input_root = study_root if use_external_study_root else root
     for relative, content in (
         ("recipes/site-inputs/augmented-msa/count-curation.json", '{"pairs": [], "endpoints": []}'),
         ("recipes/site-inputs/augmented-msa/biennial-count-curation.json", '{"pairs": []}'),
@@ -439,9 +444,15 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
         ),
         (panel_module.HASH_WITNESS_EVIDENCE_PATH, "coc_id\nCO-500\n"),
     ):
-        path = root / relative
+        path = source_input_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
+    merger_registry_path = (
+        source_input_root / "recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv"
+    )
+    merger_registry_path.write_text(
+        "predecessor_coc_id,successor_coc_id,merger_year,final_successor_coc_id\n"
+    )
 
     crosswalk_path = roster_dir / "augmented_msa_county_crosswalk_v1.parquet"
     crosswalk_path.write_text("fixture")
@@ -609,8 +620,16 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
     )
     forwarded_archives = []
 
-    def fake_build_biennial(endpoints, audit, curation, *, archive_comparisons):
+    def fake_build_biennial(
+        endpoints, audit, curation, *, archive_comparisons, gaps_path
+    ):
         forwarded_archives.append(archive_comparisons)
+        expected_gaps_root = (
+            study_root
+            if use_external_study_root
+            else Path(panel_module.__file__).resolve().parents[2]
+        )
+        assert Path(gaps_path).is_relative_to(expected_gaps_root)
         return biennial.copy()
 
     monkeypatch.setattr(
@@ -653,6 +672,7 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
         controls_dir=controls_dir,
         output_dir=tmp_path / "built",
         archive_comparisons=archive_path,
+        study_root=study_root if use_external_study_root else None,
     )
 
     assert len(forwarded_archives) == 1
@@ -697,3 +717,65 @@ def test_panel_build_writes_biennial_ledger_separate_from_annual_pairs(
     }
     assert any(path.endswith("biennial-count-curation.json") for path in consumed_paths)
     assert any(path.endswith("unsheltered-count-gaps.csv") for path in consumed_paths)
+    expected_root = study_root if use_external_study_root else root
+    source_controlled_paths = {
+        path
+        for path in consumed_paths
+        if "site-inputs" in path
+        and not path.endswith(("unsheltered-count-gaps.csv", "coc-merger-predecessors.csv"))
+    }
+    assert all(str(expected_root) in path for path in source_controlled_paths)
+    merger_provenance_path = (
+        expected_root / "recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv"
+        if use_external_study_root
+        else Path(panel_module.__file__).resolve().parents[2]
+        / "recipes/site-inputs/augmented-msa/coc-merger-predecessors.csv"
+    )
+    assert str(merger_provenance_path) in consumed_paths
+    assert next(
+        entry["sha256"]
+        for entry in read_provenance(outputs["biennial_pair_ledger"]).extra["consumed_inputs"]
+        if entry["path"] == str(merger_provenance_path)
+    ) == hashlib.sha256(merger_provenance_path.read_bytes()).hexdigest()
+
+
+def test_public_augmented_msa_study_inputs_resolve_external_shared_root(tmp_path: Path) -> None:
+    study_root = tmp_path / "shared"
+    exclusions_path = (
+        study_root / "recipes/site-inputs/augmented-msa/study-exclusions.csv"
+    )
+    exclusions_path.parent.mkdir(parents=True)
+    exclusions_path.write_text(
+        "area_id,anchor_cbsa,decision,reason,scope\n"
+        "augmented-12345,12345,exclude,Fixture exclusion,all\n"
+    )
+
+    paths = panel_module.augmented_msa_study_input_paths(study_root)
+    exclusions = panel_module.load_augmented_msa_study_exclusions(study_root)
+
+    assert paths["annual_count_curation"].is_relative_to(study_root)
+    assert paths["biennial_count_curation"].is_relative_to(study_root)
+    assert exclusions.loc[0, "area_id"] == "augmented-12345"
+
+
+def test_scope_stable_with_missing_middle_pit_is_public() -> None:
+    from hhplab.sources.augmented_msa_biennial import (
+        scope_stable_with_missing_middle_pit,
+    )
+
+    audit = pd.DataFrame(
+        {
+            "area_id": ["augmented-12345"] * 3,
+            "coc_id": ["CO-500"] * 3,
+            "year": [2022, 2023, 2024],
+            "pit_unsheltered": [10, pd.NA, 12],
+            "pit_source_coc_ids": ["CO-500", "", "CO-500"],
+            "pit_count_operation": ["single", "", "single"],
+            "hic_source_coc_ids": ["CO-500"] * 3,
+            "hic_count_operation": ["single"] * 3,
+        }
+    )
+
+    assert scope_stable_with_missing_middle_pit(
+        audit, "augmented-12345", ["CO-500"], (2022, 2023, 2024)
+    )

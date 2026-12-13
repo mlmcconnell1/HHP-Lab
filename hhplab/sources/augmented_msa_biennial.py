@@ -19,10 +19,8 @@ from hhplab.sources.augmented_msa_counts import (
 )
 
 BIENNIAL_PAIR_LEDGER_FILENAME = "augmented_msa_biennial_pair_ledger_v1.parquet"
-BIENNIAL_GAPS_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv"
-)
+BIENNIAL_GAPS_RELATIVE_PATH = "recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv"
+BIENNIAL_GAPS_PATH = Path(__file__).resolve().parents[2] / BIENNIAL_GAPS_RELATIVE_PATH
 BIENNIAL_PAIR_COLUMNS = (
     "area_id", "anchor_cbsa", "first_year", "last_year", "roster_version",
     "disposition", "pit_disposition", "reason", "evidence", "flags",
@@ -62,8 +60,8 @@ def normalize_count_pattern(value: object) -> str:
     return "irregular"
 
 
-def _read_gap_list() -> pd.DataFrame:
-    gaps = pd.read_csv(BIENNIAL_GAPS_PATH, dtype={"area_id": str, "coc_id": str})
+def _read_gap_list(path: Path | str = BIENNIAL_GAPS_PATH) -> pd.DataFrame:
+    gaps = pd.read_csv(path, dtype={"area_id": str, "coc_id": str})
     required = {"area_id", "coc_id", "pattern"}
     absent = required - set(gaps.columns)
     if absent:
@@ -141,7 +139,7 @@ def _middle_missing_members(
     return set(members) - observed
 
 
-def _scope_stable_with_missing_middle_pit(
+def scope_stable_with_missing_middle_pit(
     endpoint_audit: pd.DataFrame,
     area_id: str,
     members: list[str],
@@ -196,6 +194,7 @@ def build_augmented_msa_biennial_pair_ledger(
     curation: pd.DataFrame | None = None,
     *,
     archive_comparisons: pd.DataFrame | None = None,
+    gaps_path: Path | str = BIENNIAL_GAPS_PATH,
 ) -> pd.DataFrame:
     """Build a separate biennial ledger with the annual ledger's decision fields.
 
@@ -212,7 +211,7 @@ def build_augmented_msa_biennial_pair_ledger(
         raise ValueError(f"endpoints is missing required columns: {sorted(absent)}.")
     if endpoints.duplicated(["area_id", "year"]).any():
         raise ValueError("endpoints must contain one row per area_id and year.")
-    gaps = _read_gap_list()
+    gaps = _read_gap_list(gaps_path)
     archive = (
         archive_comparisons.copy()
         if archive_comparisons is not None
@@ -292,7 +291,7 @@ def build_augmented_msa_biennial_pair_ledger(
             # general scope_reviewed marker is always false for this historical
             # extract and does not distinguish count-method evidence, which is
             # handled by local_method_evidence_pending below.
-            stable_signature = _scope_stable_with_missing_middle_pit(
+            stable_signature = scope_stable_with_missing_middle_pit(
                 endpoint_audit,
                 area_id,
                 members,

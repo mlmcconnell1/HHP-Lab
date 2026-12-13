@@ -151,8 +151,9 @@ def _sheltered_screen(
     ), ""
 
 
-def _load_merger_predecessors(repo_root: Path) -> pd.DataFrame:
-    path = repo_root / MERGER_PREDECESSORS_SOURCE
+def load_augmented_msa_merger_predecessors(study_root: Path | str) -> pd.DataFrame:
+    """Load the curated CoC merger registry from an augmented-MSA study root."""
+    path = Path(study_root) / MERGER_PREDECESSORS_SOURCE
     if not path.exists():
         raise FileNotFoundError(
             f"Missing CoC merger predecessor registry {path}; "
@@ -287,7 +288,9 @@ def build_augmented_msa_endpoints(
     pit = pit_observations.copy()
     hic = hic_observations.copy()
     if merger_predecessors is None:
-        merger_predecessors = _load_merger_predecessors(Path(__file__).resolve().parents[2])
+        merger_predecessors = load_augmented_msa_merger_predecessors(
+            Path(__file__).resolve().parents[2]
+        )
     predecessor_columns = {
         "predecessor_coc_id", "final_successor_coc_id", "merger_year"
     }

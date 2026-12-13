@@ -2,6 +2,14 @@
 
 HHP-Lab is a Python toolkit and CLI for building analysis-ready homelessness panels from HUD Continuum of Care data, Census geography and population products, ACS measures, Zillow rent data, and a growing catalog of labor-market, housing, policy, climate, and health covariate sources.
 
+Develop new studies in **HF-Analysis**. Keep reusable estimators, source
+adapters, panel construction, package verification, examples and regression
+fixtures here. For augmented MSA research, supply the study's shared directory
+as `study_root` to `build_augmented_msa_recipe_inputs` and use `project_root`
+for the data tree. The existing pilot scripts and curation records remain for
+historical replay. HF-Publish stores approved releases and HF-Site renders
+their verified findings.
+
 The repository was renamed from CoC-Lab to HHP-Lab to better reflect the
 current scope. Historical references to CoC-Lab are still preserved where they
 describe legacy artifacts or documents, including the beads database/JSONL

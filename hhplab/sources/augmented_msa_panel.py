@@ -18,6 +18,8 @@ from hhplab.sources.augmented_msa_audit import (
     load_hud_hic_supplement,
 )
 from hhplab.sources.augmented_msa_biennial import (
+    BIENNIAL_GAPS_PATH,
+    BIENNIAL_GAPS_RELATIVE_PATH,
     BIENNIAL_PAIR_LEDGER_FILENAME,
     build_augmented_msa_biennial_pair_ledger,
     read_augmented_msa_biennial_curation,
@@ -26,12 +28,14 @@ from hhplab.sources.augmented_msa_counts import (
     COUNT_YEARS,
     DEFAULT_ARCHIVE_COMPARISONS,
     HIC_SOURCE_PATTERN,
+    MERGER_PREDECESSORS_SOURCE,
     PIT_2024_SOURCE,
     PIT_2025_SOURCE,
     build_augmented_msa_endpoints,
     build_augmented_msa_pair_ledger,
     inherit_matching_legacy_endpoint_overrides,
     load_augmented_msa_count_sources,
+    load_augmented_msa_merger_predecessors,
 )
 from hhplab.sources.augmented_msa_flags import max_flag_level
 from hhplab.sources.augmented_msa_sheltered import (
@@ -50,7 +54,6 @@ PAIR_LEDGER_FILENAME = "augmented_msa_pair_ledger_v1.parquet"
 PIT_PAIR_LEDGER_FILENAME = "augmented_msa_pit_pair_ledger_v1.parquet"
 ENDPOINT_AUDIT_FILENAME = "augmented_msa_endpoint_audit_v1.parquet"
 BIENNIAL_CURATION_PATH = "recipes/site-inputs/augmented-msa/biennial-count-curation.json"
-BIENNIAL_GAPS_RELATIVE_PATH = "recipes/site-inputs/augmented-msa/unsheltered-count-gaps.csv"
 ROSTER_FILES = {
     "roster": "augmented_msa_roster_v1.parquet",
     "coverage": "augmented_msa_coverage_v1.parquet",
@@ -67,6 +70,40 @@ GEOMETRY_HASH_EQUIVALENCE_FILENAME = "augmented_msa_geometry_hash_equivalence_v1
 HASH_WITNESS_EVIDENCE_PATH = (
     "recipes/site-inputs/augmented-msa/geometry-hash-equivalence-2024-2025.csv"
 )
+STUDY_INPUT_PATHS = {
+    "annual_count_curation": "recipes/site-inputs/augmented-msa/count-curation.json",
+    "biennial_count_curation": BIENNIAL_CURATION_PATH,
+    "sheltered_count_curation": SHELTERED_CURATION_PATH,
+    "biennial_count_gaps": BIENNIAL_GAPS_RELATIVE_PATH,
+    "study_exclusions": "recipes/site-inputs/augmented-msa/study-exclusions.csv",
+    "documented_reporting_footprints": (
+        "recipes/site-inputs/augmented-msa/documented-reporting-footprints.csv"
+    ),
+    "coc_merger_predecessors": MERGER_PREDECESSORS_SOURCE,
+    "geometry_hash_equivalence_witness": HASH_WITNESS_EVIDENCE_PATH,
+    "coc_year_scopes": "recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv",
+    "legacy_pair_decisions": "recipes/site-inputs/shelter-capacity-curation/pair-decisions.csv",
+    "targeted_reviews": "recipes/site-inputs/shelter-capacity-curation/targeted-reviews.json",
+}
+
+
+def augmented_msa_study_input_paths(study_root: Path | str) -> dict[str, Path]:
+    """Resolve the public augmented-MSA study input paths under a shared input root."""
+    root = Path(study_root)
+    return {name: root / relative for name, relative in STUDY_INPUT_PATHS.items()}
+
+
+def load_augmented_msa_study_exclusions(study_root: Path | str) -> pd.DataFrame:
+    """Load study-level exclusions from an HHP-Lab or HF-Analysis shared input tree."""
+    path = augmented_msa_study_input_paths(study_root)["study_exclusions"]
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing augmented MSA study exclusions {path}.")
+    required = {"area_id", "anchor_cbsa", "decision", "reason", "scope"}
+    frame = pd.read_csv(path, dtype={"area_id": "string", "anchor_cbsa": "string"})
+    absent = required - set(frame.columns)
+    if absent:
+        raise ValueError(f"{path} is missing required columns: {sorted(absent)}.")
+    return frame
 
 
 def _read_parquet_inputs(directory: Path, filenames: dict[str, str]) -> dict[str, pd.DataFrame]:
@@ -347,6 +384,7 @@ def build_augmented_msa_recipe_inputs(
     controls_dir: Path | str,
     output_dir: Path | str,
     archive_comparisons: Path | str = DEFAULT_ARCHIVE_COMPARISONS,
+    study_root: Path | str | None = None,
 ) -> dict[str, Path]:
     """Build the area/year panel and shelter/PIT pair ledgers from pinned inputs.
 
@@ -354,8 +392,26 @@ def build_augmented_msa_recipe_inputs(
     outputs. All emitted parquet files carry provenance and the roster version.
     Missing control values remain null; incomplete PIT/HIC observations are
     preserved as status and coverage fields instead of being converted to 0.
+
+    ``project_root`` locates the curated PIT/HIC/workbook data. ``study_root``
+    locates the study's ``recipes/site-inputs`` directory. When omitted, those
+    inputs use ``project_root`` except the historically package-local merger
+    registry and biennial gap list.
     """
     root = Path(project_root)
+    study_input_root = Path(study_root) if study_root is not None else root
+    study_inputs = augmented_msa_study_input_paths(study_input_root)
+    merger_input_root = (
+        study_input_root
+        if study_root is not None
+        else Path(__file__).resolve().parents[2]
+    )
+    merger_registry_path = merger_input_root / MERGER_PREDECESSORS_SOURCE
+    biennial_gaps_path = (
+        study_inputs["biennial_count_gaps"]
+        if study_root is not None
+        else BIENNIAL_GAPS_PATH
+    )
     roster_path = Path(roster_dir)
     controls_path = Path(controls_dir)
     destination = Path(output_dir)
@@ -396,12 +452,10 @@ def build_augmented_msa_recipe_inputs(
     if not area_keys["area_id"].str.startswith("augmented-").all():
         raise ValueError("Frozen augmented area IDs must use the 'augmented-<CBSA>' format.")
 
-    count_curation_path = root / "recipes/site-inputs/augmented-msa/count-curation.json"
-    scope_path = root / "recipes/site-inputs/shelter-capacity-curation/coc-year-scopes.csv"
-    legacy_path = root / "recipes/site-inputs/shelter-capacity-curation/pair-decisions.csv"
-    targeted_reviews_path = (
-        root / "recipes/site-inputs/shelter-capacity-curation/targeted-reviews.json"
-    )
+    count_curation_path = study_inputs["annual_count_curation"]
+    scope_path = study_inputs["coc_year_scopes"]
+    legacy_path = study_inputs["legacy_pair_decisions"]
+    targeted_reviews_path = study_inputs["targeted_reviews"]
     for path in (count_curation_path, scope_path, legacy_path, targeted_reviews_path):
         if not path.is_file():
             raise FileNotFoundError(
@@ -437,7 +491,7 @@ def build_augmented_msa_recipe_inputs(
             f"Missing pinned B2024/B2025 geometry hash artifact {geometry_hash_path}. "
             "Rebuild the roster bundle before screening 2024–25 pairs."
         )
-    hash_witness_path = root / HASH_WITNESS_EVIDENCE_PATH
+    hash_witness_path = study_inputs["geometry_hash_equivalence_witness"]
     if not hash_witness_path.is_file():
         raise FileNotFoundError(
             f"Missing source-controlled 2024–25 geometry hash witness {hash_witness_path}."
@@ -456,6 +510,7 @@ def build_augmented_msa_recipe_inputs(
         hic,
         coc_year_scopes=coc_year_scopes,
         endpoint_curation=endpoint_curation,
+        merger_predecessors=load_augmented_msa_merger_predecessors(merger_input_root),
     )
     pair_ledger = build_augmented_msa_pair_ledger(
         endpoints,
@@ -501,13 +556,14 @@ def build_augmented_msa_recipe_inputs(
     endpoint_audit = build_augmented_msa_endpoint_audit(
         endpoint_audit, hic_supplement, hic_workbook_sha256
     )
-    biennial_curation_path = root / BIENNIAL_CURATION_PATH
+    biennial_curation_path = study_inputs["biennial_count_curation"]
     biennial_curation = read_augmented_msa_biennial_curation(biennial_curation_path)
     biennial_pair_ledger = build_augmented_msa_biennial_pair_ledger(
         endpoints,
         endpoint_audit,
         biennial_curation,
         archive_comparisons=archive,
+        gaps_path=biennial_gaps_path,
     )
     biennial_pair_ledger["max_flag_level"] = biennial_pair_ledger["flags"].map(max_flag_level)
     area_audit = build_augmented_msa_area_audit(endpoint_audit)
@@ -526,7 +582,7 @@ def build_augmented_msa_recipe_inputs(
     pair_ledger.loc[pandemic_pairs, "sheltered_flags"] = pair_ledger.loc[
         pandemic_pairs, "sheltered_flags"
     ].map(lambda value: _append_flag(value, "pandemic_2022_endpoint"))
-    sheltered_curation_path = root / SHELTERED_CURATION_PATH
+    sheltered_curation_path = study_inputs["sheltered_count_curation"]
     pair_ledger = apply_sheltered_screen(
         pair_ledger, endpoints, read_sheltered_curation(sheltered_curation_path)
     )
@@ -694,10 +750,11 @@ def build_augmented_msa_recipe_inputs(
         count_curation_path,
         biennial_curation_path,
         sheltered_curation_path,
-        root / BIENNIAL_GAPS_RELATIVE_PATH,
+        biennial_gaps_path,
         scope_path,
         legacy_path,
         targeted_reviews_path,
+        merger_registry_path,
         archive_path,
         geometry_hash_path,
         hash_witness_path,
