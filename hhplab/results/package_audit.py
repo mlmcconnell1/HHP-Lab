@@ -314,6 +314,21 @@ def _structural_name(column: str) -> str:
     )
 
 
+def _publication_metadata(path: Path, columns: list[str]) -> set[str]:
+    """Recognize administrative fields only in the corresponding export schemas."""
+    if path.name == "study-exclusions.csv" and {"anchor_cbsa", "reason", "scope"} <= set(columns):
+        return {"decision", "decided_on"}
+    if not {"analysis", "variant", "result_key", "row_address"} <= set(columns):
+        return set()
+    if path.name == "research-fit.csv":
+        return {"result_key", "row_address"}
+    if path.name == "research-coefficients.csv":
+        return {"result_key", "row_address", "units"}
+    if path.name.endswith("-estimates.csv") and {"term", "estimate"} <= set(columns):
+        return {"result_key", "row_address", "units", "finding_id"}
+    return set()
+
+
 def _scope_for(path: Path, columns: list[str]) -> ArtifactScope:
     row_keys = {"geo_id", "area_id", "anchor_cbsa", "msa_id", "county_fips", "pair_key"}
     if path.name in _RESULT_AGGREGATE_FILES and row_keys.isdisjoint(columns):
@@ -379,6 +394,7 @@ def _audit_file(root: Path, path: Path) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
     columns = _table_columns(path)
     scope = _scope_for(path, columns)
+    metadata = _publication_metadata(path, columns)
     columns_by_source: dict[str, list[dict[str, Any]]] = defaultdict(list)
     unmapped: list[str] = []
     structural: list[str] = []
@@ -387,7 +403,7 @@ def _audit_file(root: Path, path: Path) -> dict[str, Any]:
     for column in columns:
         mapping = _measure_mapping(column)
         if mapping is None:
-            if _structural_name(column) not in NON_MEASURE_COLUMNS:
+            if column not in metadata and _structural_name(column) not in NON_MEASURE_COLUMNS:
                 unmapped.append(column)
                 decisions.append(False)
             else:

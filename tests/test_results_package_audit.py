@@ -22,6 +22,27 @@ PRE_FIX_SIDEFILE_COLUMNS = (
     "last_zori",
 )
 POST_FIX_SIDEFILE_COLUMNS = ("area_id", "year", "d_unsheltered")
+PUBLISH_KEYS = ("analysis", "variant", "result_key", "row_address")
+PLOT_COLUMNS = (*PUBLISH_KEYS, "term", "estimate", "units", "finding_id")
+
+
+@pytest.mark.parametrize(
+    ("filename", "columns", "expected"),
+    [
+        ("research-fit.csv", (*PUBLISH_KEYS, "n"), "pass"),
+        ("research-coefficients.csv", (*PUBLISH_KEYS, "units", "estimate"), "pass"),
+        ("beds-estimates.csv", PLOT_COLUMNS, "pass"),
+        ("study-exclusions.csv",
+         ("anchor_cbsa", "scope", "reason", "decision", "decided_on"), "pass"),
+        ("other.csv", PLOT_COLUMNS, "fail"),
+        ("beds-estimates.csv", ("units", "estimate"), "fail"),
+        ("beds-estimates.csv", (*PLOT_COLUMNS, "zori"), "fail"),
+        ("beds-estimates.csv", (*PLOT_COLUMNS, "unreviewed_value"), "fail"),
+    ],
+)
+def test_publication_metadata_scope(tmp_path, filename, columns, expected):
+    pd.DataFrame(columns=columns).to_csv(tmp_path / filename, index=False)
+    assert audit_package(tmp_path).to_dict()["status"] == expected
 
 
 @pytest.mark.parametrize(
