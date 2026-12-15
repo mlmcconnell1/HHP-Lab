@@ -405,6 +405,7 @@ use `Housing-Inventory-Count` in place of `HIC-Counts` in their URLs.
 - `HHP-Lab-manual/`: the full project manual
 - `data/`: default local asset store when built-in storage-root defaults are used
 - [Results specification archive](docs/archive/results-specs/README.md) lists earlier drafts and links to the current specifications.
+- [Architecture snapshot from October 20, 2026](docs/archive/codebase-structure-2026-10-20.md) describes revision `900a29f`. Its relative links assume the original location at `docs/codebase-structure.md`.
 
 ## Development
 
