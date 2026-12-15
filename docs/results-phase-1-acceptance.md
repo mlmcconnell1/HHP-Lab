@@ -56,10 +56,10 @@ all 464 cases.
 
 ## Decisions before publication
 
-HF-Analysis `hfa-4h2` asks whether to pursue the frozen design. If so,
-`coclab-82m6w` tracks the conditional panel work. Agree on the eligible
-years and pairs, controls, criteria and finding before a lock. Preserve
-the original research decisions if the example stays illustrative.
+On December 15, 2026, Matt chose augmented MSAs for publication because
+of the source gaps above. The frozen 99% recipe remains a historical
+example for testing. This resolves HF-Analysis `hfa-4h2` and ends the
+conditional panel work in `coclab-82m6w`.
 
 For [publication case 11](results-publication-spec.md), the augmented
 same-year and lag studies have a separately approved zero-reference rule.

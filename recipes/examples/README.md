@@ -127,14 +127,16 @@ CoC boundary comparability remains a separate check before using outcomes.
 The [shelter-capacity curation ledger](../site-inputs/shelter-capacity-curation/README.md)
 records the working sample's CoC-year decisions, pair membership, and data caveats.
 
-`shelter-capacity-results.yaml` records the shelter-capacity results workflow
+`shelter-capacity-results.yaml` preserves the historical 99% overlap design
+for testing. Source coverage gaps led us to choose augmented MSAs for
+publication. The example records the shelter-capacity results workflow
 from §10 of `docs/results-recipe-spec_2.md`, using HUD's canonical combined
 `hic_shelter_year_round_beds` measure for ES + TH + SH capacity. This aggregate
 is required for 2010–2013, when the curated HIC inputs contain the combined
 total but zero-filled component columns. For 2013, the HIC parser removes RRH
 from HUD's combined ES/TH/RRH/SH source field before writing this shelter
 aggregate. The recipe retains 2010 baselines, the 2021 mask, annual and
-biennial changes, and the planned variants. The default metro design is the frozen
+biennial changes, and the planned variants. This example uses the frozen
 Census MSA/CoC population-overlap site structure: select whole CoCs from saved
 memberships and sum their PIT/HIC counts, rather than fractionally allocate
 those outcomes into MSAs. Supporting pipelines build Census-MSA covariates
@@ -155,7 +157,7 @@ declared metro covariates. The CoC pipeline supplies PIT, HIC and RTS. It
 omits population, unemployment rate and median gross rent needed by
 `coc_geography`. Filling the five parameters alone cannot fix these gaps.
 The example declares no findings. See the [Phase 1 review](../../docs/results-phase-1-acceptance.md)
-for the decisions needed before a real run.
+for the source audit and study decision.
 
 Prebuilt RTS tables now have a native `hhplab/right_to_shelter` dataset
 adapter. Declare an exact source path/file set, year coverage, canonical

@@ -794,9 +794,9 @@ measure and annotation records publication needs.
 Synthetic fixtures can validate the publishing mechanics. Public Phase A
 acceptance depends on Phase-1 results acceptance (`coclab-ff6fp.25`) and one
 real bundle with nonempty `findings`, resolved parameters and portable
-permission evidence. The shelter worked example currently has
-`findings: []`. The source audit is recorded in `coclab-ff6fp.24`. HF-Analysis
-tracks the study decision in `hfa-4h2`. Case 11 stays open under
+permission evidence. Use an augmented-MSA shelter study for case 11.
+The frozen 99% example remains a test fixture because of the source gaps
+recorded in `coclab-ff6fp.24` and HF-Analysis `hfa-4h2`. Case 11 stays open under
 `coclab-results-publication-qwqse.9` until an approved finding and verdict
 mapping, a locked recipe and a verified public bundle support a scratch
 render. Software acceptance grants no permission to publish.

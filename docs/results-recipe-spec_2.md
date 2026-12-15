@@ -971,14 +971,14 @@ gives β_total = β_sheltered + θ exactly. That identity is a declared diagnost
 
 ### 10.2 Recipe
 
-Default metro geography (Matt, 2026-10-26) is the frozen Census MSA/CoC
+The historical example uses the frozen Census MSA/CoC
 population-overlap site structure, with whole-CoC PIT/HIC sums. Glynn/Fox
 geography/subsetting is reserved for analyses directly examining Glynn/Fox.
 MSA-native covariates and RTS classifications must use the declared Census
 delineation and be joined by MSA ID/year. This does not make the selected CoC
 union identical to the MSA; retain the overlap/mismatch caveat and historical
 boundary evidence. Fractional CoC outcome allocation is a distinct optional
-method, not this default. The executable example assembles whole-CoC outcomes
+method. The example assembles whole-CoC outcomes
 and joins explicit MSA/year covariate and RTS panels. It reuses the existing
 0.99 cohort; only 2024 boundary compatibility is reviewed for this cohort, so
 earlier outcome cells remain explicitly unknown. This
@@ -992,13 +992,12 @@ title: Shelter capacity and the PIT count
 authors: [Matt McConnell]
 universe: {range: "2010-2024"}
 
-# Default metro design: frozen Census MSA/CoC population-overlap sites with
-# whole-CoC PIT/HIC sums. Glynn/Fox is reserved for direct Glynn/Fox analyses.
-# The pipelines build CoC outcomes, Census-MSA covariates and RTS references;
-# the site-year binding joins them without allocating CoC outcomes.
-# Only 2024 boundary compatibility is reviewed for this frozen cohort;
-# earlier outcome cells remain explicitly unknown pending historical evidence.
-# LAUS/PEP/ACS5 currently cover 2015–2023; no CoC-native LAUS is supplied.
+# Historical example only (2026-12-15). We did not pursue the frozen 99%
+# MSA/CoC overlap design for publication because of gaps in source coverage.
+# The boundary evidence used here covers only 2024, while the metro
+# covariates cover 2015–2023. The CoC panel also lacks population, rent
+# and unemployment data. We chose augmented MSAs for publication.
+# Keep the unresolved inputs for preflight and lock-refusal tests.
 targets:
   - id: cbsa
     geometry: {type: metro, source: census_msa_2023}
@@ -1160,6 +1159,8 @@ pipelines:
           dataset: hic
           to_geometry: {type: coc, vintage: 2024, source: hud_exchange}
           method: identity
+          # HUD's combined shelter measure preserves 2010-2013 totals; the
+          # parser removes RRH from the 2013 combined ES/TH/RRH/SH field.
           measures:
             - hic_shelter_year_round_beds
       - resample:
