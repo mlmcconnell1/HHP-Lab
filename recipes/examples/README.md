@@ -138,26 +138,24 @@ biennial changes, and the planned variants. The default metro design is the froz
 Census MSA/CoC population-overlap site structure: select whole CoCs from saved
 memberships and sum their PIT/HIC counts, rather than fractionally allocate
 those outcomes into MSAs. Supporting pipelines build Census-MSA covariates
-and CoC PIT/HIC outcomes separately. The main `cbsa` analysis panel remains
-explicitly unresolved until the overlap-site outcomes, compatible historical
-boundaries, MSA covariates and RTS flags are joined on MSA ID/year. Its four numerical research parameters, the
-right-to-shelter source, and the CoC unemployment source remain explicit
-unresolved recipe values; no research margins or source decisions have been
-invented. Those source markers continue to block lock and run even if the
-numerical parameters are supplied. The previous fractional PIT/HIC metro
-pipeline and implicit Glynn/Fox subset have been removed from this example.
+and CoC PIT/HIC outcomes separately. The recipe binds annual right-to-shelter
+(RTS) inputs at both geographies. It leaves five parameters unresolved,
+`delta_theta`, `delta_slope`, `fit_threshold`, `fit_floor` and
+`coc_unemployment_source`. Run `hhplab results check --recipe
+recipes/examples/shelter-capacity-results.yaml --readiness --json` from the
+repository root to see them. These errors block locking and execution.
 
 The CBSA LAUS, PEP, and ACS5 inputs currently cover panel years 2015–2023,
 while the study range is 2010–2024. ACS tract vintages follow the ACS data
 year (panel year minus one): panel year 2020 uses ACS 2019 on 2010 tracts, and
 panel year 2021 uses ACS 2020 on 2020 tracts.
-The CoC build supplies PIT and HIC but no CoC-native unemployment measure, and
-the real `right_to_shelter` classification is also unresolved. Consequently,
-the available pipelines make the source graph concrete but do not make every
-analysis variant executable. In particular, `coc_geography` and
-`no_right_to_shelter` remain blocked on source/research work. Do not treat
-synthetic CoC frames in the offline acceptance fixture as evidence that real
-CoC LAUS or right-to-shelter inputs exist.
+The bound [boundary evidence](../site-inputs/coc-boundary-compatibility-shelter-capacity.json)
+covers only 2024. No year therefore has both reviewed site outcomes and the
+declared metro covariates. The CoC pipeline supplies PIT, HIC and RTS. It
+omits population, unemployment rate and median gross rent needed by
+`coc_geography`. Filling the five parameters alone cannot fix these gaps.
+The example declares no findings. See the [Phase 1 review](../../docs/results-phase-1-acceptance.md)
+for the decisions needed before a real run.
 
 Prebuilt RTS tables now have a native `hhplab/right_to_shelter` dataset
 adapter. Declare an exact source path/file set, year coverage, canonical
@@ -165,8 +163,8 @@ adapter. Declare an exact source path/file set, year coverage, canonical
 identity resampling and a geography/year join. Their source caveats survive
 the supported v1 preparation path into v2 output notes without redeclaration.
 Annotated aggregation, interpolation and source-year reassignment remain
-explicitly unsupported. The real national RTS artifact is still pending the
-remaining coding/weight choices and listed-jurisdiction source gaps.
+explicitly unsupported. Retain the provisional baseline and geographic
+coverage caveats when interpreting the annual flags.
 
 Run the offline RecipeV2 integration acceptance suite with:
 

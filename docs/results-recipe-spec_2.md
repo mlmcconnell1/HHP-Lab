@@ -14,10 +14,11 @@ Applies to: `hhplab/recipe`, `hhplab/analysis`, `hhplab/results`, `hhplab/storag
   variants, diagnostics, and the claims the analyses test. Running it yields a
   self-contained **results bundle** that a reviewer can read without HHP-Lab
   and re-run at the analysis stage without reacquiring upstream data.
-- **The working example is the acceptance test.** If the implementation can't
-  express, validate, run, and package §10 exactly as written, it is incomplete.
-  If the example is wrong or unworkable, change the spec and give the reason in
-  the PR. Don't diverge from it silently.
+- **The working example tests two contracts.** The checked-in §10 recipe
+  must surface every unresolved input and refuse a lock. A resolved synthetic
+  fixture exercises planning, execution, packaging and replay. The
+  [Phase 1 review](results-phase-1-acceptance.md) records why the historical
+  geography and source coverage require a separate research decision.
 - **Column names are illustrative.** Map them to the canonical names in
   `schema/columns.py` and the measure registries. Don't rename existing columns.
 - **Existing build sections stay as they are.** This spec adds sections; it
@@ -1713,8 +1714,10 @@ on other analyses; migrating suitable `results/workflows/`.
 ## 16. Acceptance criteria
 
 1. Every version-1 recipe and test passes unchanged.
-2. Spec preflight on §10.2 lists each unresolved value and fails. With every
-   value resolved, it passes. Adding §10.3 makes it fail with
+2. Spec preflight on §10.2 lists each unresolved value and fails. Locking
+   creates no ledger event or export. Static preflight passes for the resolved
+   test fixture with supported inputs. A real study must also establish
+   source coverage and panel readiness (§10.4). Adding §10.3 fails with
    `capability_unavailable`.
 3. Readiness on the built panels reports sample sizes, exclusions by reason,
    clusters, and baseline losses for every analysis@variant.

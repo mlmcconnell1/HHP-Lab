@@ -13,7 +13,7 @@ BASE = {
     "statuses": {
         "execution_status": "complete",
         "diagnostics_status": "pass",
-        "findings_status": "evaluated",
+        "findings_status": "all_evaluated",
         "distribution_status": "full",
     },
     "analyses": {"fit@base": {"status": "complete"}},
@@ -125,7 +125,7 @@ def test_evaluated_estimate_with_no_p_reason_keeps_reason_cell_empty():
 def test_readme_snapshot():
     assert render_readme(BASE) == (
         "Synthetic result\n\nexecution_status: complete\ndiagnostics_status: pass\n"
-        "findings_status: evaluated\ndistribution_status: full\n\nLock: unlocked\n"
+        "findings_status: all_evaluated\ndistribution_status: full\n\nLock: unlocked\n"
         "A ledger lock establishes event order, not absence of prior data inspection.\n"
         "Publish the exported lock independently for an external timestamp.\n\n"
         "Open report/index.html offline. Keep the complete directory together when moving it.\n"

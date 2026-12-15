@@ -1,0 +1,393 @@
+{
+  "date": "2026-12-15",
+  "request": ".elements/plans/results-recipe-v2.reconcile.json",
+  "pin_id": "intent-pin:59349e435db5bd0ca78ac36b17679507bb8403e557f4830516186bd678a92737",
+  "view_witness": "sha256:3a6b24ce522ca7e31bdfbb2689c39b858cb66ff33a2b3fd2276eec97e7833263",
+  "source_witness": "sha256:f820af3f95950f9a0c042ca0aff3624ff64befaf54774e7823de201d9ff6c7b3",
+  "root_binding": "exact",
+  "view_conflicts": 0,
+  "has_more": false,
+  "matched_exact": 75,
+  "columns": [
+    "repo_relative_path",
+    "bead",
+    "observed_element_id"
+  ],
+  "matches": {
+    "intent:augmented-msa:audit": [
+      "hhplab/sources/augmented_msa_audit.py",
+      "coclab-oiovz",
+      "el:file-augmented-msa-audit-py-rjy4d6ph38de"
+    ],
+    "intent:augmented-msa:biennial": [
+      "hhplab/sources/augmented_msa_biennial.py",
+      "coclab-fuu2q",
+      "el:file-augmented-msa-biennial-py-86jkaczvxc75"
+    ],
+    "intent:augmented-msa:controls": [
+      "hhplab/sources/augmented_msa_controls.py",
+      "coclab-oiovz",
+      "el:file-augmented-msa-controls-py-vmx3s2tqpj0w"
+    ],
+    "intent:augmented-msa:counts": [
+      "hhplab/sources/augmented_msa_counts.py",
+      "coclab-fuu2q",
+      "el:file-augmented-msa-counts-py-vybj57n3t2rp"
+    ],
+    "intent:augmented-msa:flags": [
+      "hhplab/sources/augmented_msa_flags.py",
+      "coclab-oiovz",
+      "el:file-augmented-msa-flags-py-qjxdpwcbv7c1"
+    ],
+    "intent:augmented-msa:geography": [
+      "hhplab/geographies/msa/augmented.py",
+      "coclab-oiovz",
+      "el:file-augmented-py-v84a3f6mv2qd"
+    ],
+    "intent:augmented-msa:panel": [
+      "hhplab/sources/augmented_msa_panel.py",
+      "coclab-fuu2q",
+      "el:file-augmented-msa-panel-py-8nd8j970fv6d"
+    ],
+    "intent:augmented-msa:sheltered": [
+      "hhplab/sources/augmented_msa_sheltered.py",
+      "coclab-oiovz",
+      "el:file-augmented-msa-sheltered-py-85775hc9grca"
+    ],
+    "intent:metro:laus_ingest": [
+      "hhplab/sources/bls/laus/ingest.py",
+      "coclab-j30ik",
+      "el:file-ingest-py-95abrrhpdqgt"
+    ],
+    "intent:preparation:annotations": [
+      "hhplab/recipe/executor/annotations.py",
+      "coclab-fjyum",
+      "el:file-annotations-py-5kehef6qbzww"
+    ],
+    "intent:preparation:boundary_annotations": [
+      "hhplab/geographies/xwalks/boundary_annotations.py",
+      "coclab-n3e28",
+      "el:file-boundary-annotations-py-jmz8efcqthqq"
+    ],
+    "intent:preparation:reference_adapters": [
+      "hhplab/recipe/default_dataset_adapters.py",
+      "coclab-gl6pz",
+      "el:file-default-dataset-adapters-py-bvdder5qtp58"
+    ],
+    "intent:release:cli_sources": [
+      "hhplab/cli/results_sources.py",
+      "coclab-release-data-tiers-irlvy.3",
+      "el:file-results-sources-py-x4re7efxcxqy"
+    ],
+    "intent:release:package_audit": [
+      "hhplab/results/package_audit.py",
+      "coclab-release-data-tiers-irlvy.2",
+      "el:file-package-audit-py-3s4kqxjs516n"
+    ],
+    "intent:release:source_records": [
+      "hhplab/results/source_records.py",
+      "coclab-release-data-tiers-irlvy.3",
+      "el:file-source-records-py-rhjnzpzjdwzq"
+    ],
+    "intent:results-publication:figures": [
+      "hhplab/results/figures.py",
+      "coclab-results-publication-qwqse.6",
+      "el:file-figures-py-2es0qa1jctnh"
+    ],
+    "intent:results-publication:placeholders": [
+      "hhplab/results/placeholders.py",
+      "coclab-results-publication-qwqse.5",
+      "el:file-placeholders-py-0y60c9jjw1hs"
+    ],
+    "intent:results-publication:publication_schema": [
+      "hhplab/schema/publication.py",
+      "coclab-results-publication-qwqse.3",
+      "el:file-publication-py-5shmy25gxejg"
+    ],
+    "intent:results-publication:publish": [
+      "hhplab/results/publish.py",
+      "coclab-results-publication-qwqse.4",
+      "el:file-publish-py-a8mj2tk8j9a0"
+    ],
+    "intent:results-publication:verdicts": [
+      "hhplab/results/verdicts.py",
+      "coclab-results-publication-qwqse.3",
+      "el:file-verdicts-py-56fvk0fmpt4j"
+    ],
+    "intent:results-v2:analysis": [
+      "hhplab/analysis",
+      "coclab-ff6fp.25",
+      "el:directory-analysis-m6617ypk3erb"
+    ],
+    "intent:results-v2:analysis_contracts": [
+      "hhplab/analysis/contracts.py",
+      "coclab-ff6fp.3",
+      "el:file-contracts-py-etf7h19v5zk9"
+    ],
+    "intent:results-v2:analysis_dispatch": [
+      "hhplab/recipe/executor/analyses.py",
+      "coclab-ff6fp.13",
+      "el:file-analyses-py-csg72y4qps8j"
+    ],
+    "intent:results-v2:bands": [
+      "hhplab/results/bands.py",
+      "coclab-ff6fp.5",
+      "el:file-bands-py-yjfp6gk4k2as"
+    ],
+    "intent:results-v2:build_cmds": [
+      "hhplab/cli/build_cmds",
+      "coclab-ff6fp.22",
+      "el:directory-build-cmds-g9rm9e7gxam7"
+    ],
+    "intent:results-v2:bundle": [
+      "hhplab/results/bundle.py",
+      "coclab-ff6fp.19",
+      "el:file-bundle-py-xt1st65n9048"
+    ],
+    "intent:results-v2:cli": [
+      "hhplab/cli",
+      "coclab-ff6fp.25",
+      "el:directory-cli-ksx1j7awvw4g"
+    ],
+    "intent:results-v2:cli_commands": [
+      "hhplab/cli/commands.py",
+      "coclab-ff6fp.22",
+      "el:file-commands-py-b63te2xe3761"
+    ],
+    "intent:results-v2:cli_recipe": [
+      "hhplab/cli/build_cmds/recipe.py",
+      "coclab-ff6fp.22",
+      "el:file-recipe-py-2h27p7hjycs9"
+    ],
+    "intent:results-v2:cli_results": [
+      "hhplab/cli/results.py",
+      "coclab-ff6fp.22",
+      "el:file-results-py-kzgz64kyr8qw"
+    ],
+    "intent:results-v2:correlation": [
+      "hhplab/analysis/correlation.py",
+      "coclab-ff6fp.12",
+      "el:file-correlation-py-weez42tdxyfm"
+    ],
+    "intent:results-v2:covariate_catalog": [
+      "hhplab/covariates/catalog.py",
+      "coclab-ff6fp.16",
+      "el:file-catalog-py-7wtv94ctfs4k"
+    ],
+    "intent:results-v2:covariates": [
+      "hhplab/covariates",
+      "coclab-ff6fp.16",
+      "el:directory-covariates-rztqrjffagaf"
+    ],
+    "intent:results-v2:derive": [
+      "hhplab/recipe/derive.py",
+      "coclab-ff6fp.7",
+      "el:file-derive-py-c3gf6bp1dbn4"
+    ],
+    "intent:results-v2:diagnostics": [
+      "hhplab/results/diagnostics.py",
+      "coclab-ff6fp.14",
+      "el:file-diagnostics-py-dhqhrd5yjftw"
+    ],
+    "intent:results-v2:estimation": [
+      "hhplab/analysis/estimation.py",
+      "coclab-ff6fp.10",
+      "el:file-estimation-py-e2vqszw9bbq9"
+    ],
+    "intent:results-v2:executor": [
+      "hhplab/recipe/executor",
+      "coclab-ff6fp.13",
+      "el:directory-executor-1r0ma3d7meqy"
+    ],
+    "intent:results-v2:hhplab": [
+      "hhplab",
+      "coclab-ff6fp.25",
+      "el:directory-hhplab-j7z92fqbqmck"
+    ],
+    "intent:results-v2:inspection": [
+      "hhplab/analysis/inspection.py",
+      "coclab-ff6fp.12",
+      "el:file-inspection-py-8he46sabps4b"
+    ],
+    "intent:results-v2:ledger": [
+      "hhplab/storage/run_ledger.py",
+      "coclab-ff6fp.17",
+      "el:file-run-ledger-py-3fdw8ky1ycb9"
+    ],
+    "intent:results-v2:lineage": [
+      "hhplab/results/lineage.py",
+      "coclab-ff6fp.16",
+      "el:file-lineage-py-vc0e0n4tkbgy"
+    ],
+    "intent:results-v2:loader": [
+      "hhplab/recipe/loader.py",
+      "coclab-ff6fp.4",
+      "el:file-loader-py-5x7rcw8emy7p"
+    ],
+    "intent:results-v2:measure_registry": [
+      "hhplab/schema/measures.py",
+      "coclab-vzash",
+      "el:file-measures-py-2c5jw0g28168"
+    ],
+    "intent:results-v2:model": [
+      "hhplab/analysis/model.py",
+      "coclab-ff6fp.9",
+      "el:file-model-py-7vmrbs8fctvv"
+    ],
+    "intent:results-v2:readiness": [
+      "hhplab/analysis/readiness.py",
+      "coclab-ff6fp.9",
+      "el:file-readiness-py-9fx1xvf02s6z"
+    ],
+    "intent:results-v2:recipe": [
+      "hhplab/recipe",
+      "coclab-ff6fp.25",
+      "el:directory-recipe-1s3jmahnd66r"
+    ],
+    "intent:results-v2:recipe_findings": [
+      "hhplab/results/recipe_findings.py",
+      "coclab-ff6fp.15",
+      "el:file-recipe-findings-py-1brcfh7dynxg"
+    ],
+    "intent:results-v2:redistribution_contracts": [
+      "hhplab/schema/redistribution.py",
+      "coclab-ff6fp.3",
+      "el:file-redistribution-py-dyxevfzfmwve"
+    ],
+    "intent:results-v2:registry": [
+      "hhplab/registry",
+      "coclab-ff6fp.16",
+      "el:directory-registry-4sapdcnxs5dw"
+    ],
+    "intent:results-v2:regression": [
+      "hhplab/analysis/regression.py",
+      "coclab-ff6fp.11",
+      "el:file-regression-py-pqk1hg9xzg4z"
+    ],
+    "intent:results-v2:report": [
+      "hhplab/results/report.py",
+      "coclab-ff6fp.18",
+      "el:file-report-py-c1jrdec8a9cx"
+    ],
+    "intent:results-v2:result_contracts": [
+      "hhplab/schema/results.py",
+      "coclab-ff6fp.3",
+      "el:file-results-py-qjx4c65s0wcg"
+    ],
+    "intent:results-v2:result_planner": [
+      "hhplab/recipe/results_plan.py",
+      "coclab-ff6fp.6",
+      "el:file-results-plan-py-vx6ecfb39xt3"
+    ],
+    "intent:results-v2:results": [
+      "hhplab/results",
+      "coclab-ff6fp.25",
+      "el:directory-results-5kzve4yq18f1"
+    ],
+    "intent:results-v2:results_runner": [
+      "hhplab/results/runner.py",
+      "coclab-ff6fp.20",
+      "el:file-runner-py-xv1dksr1eva7"
+    ],
+    "intent:results-v2:samples": [
+      "hhplab/analysis/sample.py",
+      "coclab-ff6fp.8",
+      "el:file-sample-py-21depd8nya7a"
+    ],
+    "intent:results-v2:schema": [
+      "hhplab/schema",
+      "coclab-ff6fp.25",
+      "el:directory-schema-jrrba3vne7jx"
+    ],
+    "intent:results-v2:source_coverage": [
+      "hhplab/sources/coverage.py",
+      "coclab-ff6fp.16",
+      "el:file-coverage-py-j3szb4xc3t62"
+    ],
+    "intent:results-v2:source_registry": [
+      "hhplab/registry/source_registry.py",
+      "coclab-ff6fp.16",
+      "el:file-source-registry-py-hndqcxctm5tt"
+    ],
+    "intent:results-v2:sources": [
+      "hhplab/sources",
+      "coclab-ff6fp.16",
+      "el:directory-sources-5y7kdndybwtr"
+    ],
+    "intent:results-v2:stats": [
+      "hhplab/analysis/stats.py",
+      "coclab-ff6fp.10",
+      "el:file-stats-py-ka72zg6h8twb"
+    ],
+    "intent:results-v2:storage": [
+      "hhplab/storage",
+      "coclab-ff6fp.25",
+      "el:directory-storage-vnb8eas9r4ce"
+    ],
+    "intent:results-v2:v2_schema": [
+      "hhplab/recipe/schema_results.py",
+      "coclab-ff6fp.4",
+      "el:file-schema-results-py-6p4bwnx9f4ww"
+    ],
+    "intent:results-v2:verify": [
+      "hhplab/results/verify.py",
+      "coclab-ff6fp.21",
+      "el:file-verify-py-h9zebk4fgn7h"
+    ],
+    "intent:rts:cli": [
+      "hhplab/cli/build_cmds/right_to_shelter.py",
+      "coclab-8rlun",
+      "el:file-right-to-shelter-py-d2yxpneg85qs"
+    ],
+    "intent:rts:source": [
+      "hhplab/sources/right_to_shelter.py",
+      "coclab-8rlun",
+      "el:file-right-to-shelter-py-x50jh62dm4r9"
+    ],
+    "intent:site-universe:coc_boundary_compatibility": [
+      "hhplab/geographies/coc/coc_validate.py",
+      "coclab-ccwlh.3",
+      "el:file-coc-validate-py-jexzej4r9w0x"
+    ],
+    "intent:site-universe:input_resolver": [
+      "hhplab/recipe/executor/inputs.py",
+      "coclab-ccwlh.2",
+      "el:file-inputs-py-5tm5zwa946zj"
+    ],
+    "intent:site-universe:pit_observation": [
+      "hhplab/sources/hud/pit/observation.py",
+      "coclab-93aqk",
+      "el:file-observation-py-rwz6w2yyaykf"
+    ],
+    "intent:site-universe:recipe_output_root_schema": [
+      "hhplab/recipe/recipe_schema.py",
+      "coclab-ccwlh.6",
+      "el:file-recipe-schema-py-rxep9z0fjape"
+    ],
+    "intent:site-universe:site_year_aggregation": [
+      "hhplab/recipe/executor/msa_coc_panel.py",
+      "coclab-ccwlh.4",
+      "el:file-msa-coc-panel-py-a96ah4kkt80j"
+    ],
+    "intent:site-universe:storage_config": [
+      "hhplab/storage/config.py",
+      "coclab-ccwlh.6",
+      "el:file-config-py-0swr11cb1x3h"
+    ],
+    "intent:sources:cde_hse": [
+      "hhplab/sources/cde/homeless_enrollment.py",
+      "coclab-fas7g",
+      "el:file-homeless-enrollment-py-bd530ep4yves"
+    ],
+    "intent:sources:cde_hse_contract": [
+      "hhplab/sources/cde/homeless_enrollment_contract.py",
+      "coclab-fas7g",
+      "el:file-homeless-enrollment-contract-py-qmfdn0fjrbz3"
+    ],
+    "intent:sources:hud_retrieval": [
+      "hhplab/sources/hud/retrieval.py",
+      "coclab-dfaw0",
+      "el:file-retrieval-py-3741shj60fxx"
+    ]
+  }
+}

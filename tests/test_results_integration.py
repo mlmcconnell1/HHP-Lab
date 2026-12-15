@@ -36,6 +36,13 @@ SYNTHETIC_PARAMETERS = {
     "fit_threshold": 0.01,
     "fit_floor": 0.0,
 }
+REAL_EXAMPLE_UNRESOLVED_PATHS = {
+    "recipe.parameters.delta_theta",
+    "recipe.parameters.delta_slope",
+    "recipe.parameters.fit_threshold",
+    "recipe.parameters.fit_floor",
+    "recipe.parameters.coc_unemployment_source",
+}
 
 # Complete truth tables for each current-year membership decision.  The 2010
 # row is excluded from annual changes but supplies their baseline. The mask
@@ -487,13 +494,7 @@ def test_real_example_has_supported_build_refs_and_keeps_research_inputs_unresol
     example = load_recipe(example_path)
 
     unresolved = {path for path, _description in example.unresolved_values()}
-    assert unresolved == {
-        "recipe.parameters.delta_theta",
-        "recipe.parameters.delta_slope",
-        "recipe.parameters.fit_threshold",
-        "recipe.parameters.fit_floor",
-        "recipe.parameters.coc_unemployment_source",
-    }
+    assert unresolved == REAL_EXAMPLE_UNRESOLVED_PATHS
     assert {pipeline.id for pipeline in example.pipelines} == {
         "build_msa_covariates",
         "build_coc_panel",
@@ -533,6 +534,64 @@ def test_real_example_has_supported_build_refs_and_keeps_research_inputs_unresol
     bed_inputs = next(item.of for item in example.derive if item.id == "beds_shelter")
     assert bed_inputs == ["hic_shelter_year_round_beds"]
     assert "coc_geography" in {variant.id for variant in example.variants}
+
+
+def test_real_example_readiness_and_lock_report_all_five_unresolved_inputs(tmp_path):
+    example_path = Path(__file__).parents[1] / "recipes/examples/shelter-capacity-results.yaml"
+    outputs_root = tmp_path / "outputs"
+
+    readiness = RUNNER.invoke(
+        app,
+        [
+            "results",
+            "check",
+            "--recipe",
+            str(example_path),
+            "--outputs-root",
+            str(outputs_root),
+            "--readiness",
+            "--json",
+            "--non-interactive",
+        ],
+    )
+    assert readiness.exit_code == 1, readiness.output
+    readiness_payload = json.loads(readiness.output)
+    assert readiness_payload["status"] == "failed"
+    assert readiness_payload["plan"] is None
+    assert len(readiness_payload["issues"]) == len(REAL_EXAMPLE_UNRESOLVED_PATHS)
+    assert all(
+        any(
+            issue["message"].startswith(f"unresolved_value at {path}:")
+            for issue in readiness_payload["issues"]
+        )
+        for path in REAL_EXAMPLE_UNRESOLVED_PATHS
+    )
+
+    lock_export = tmp_path / "must-not-exist.lock.json"
+    lock = RUNNER.invoke(
+        app,
+        [
+            "results",
+            "lock",
+            "--recipe",
+            str(example_path),
+            "--outputs-root",
+            str(outputs_root),
+            "--export",
+            str(lock_export),
+            "--json",
+            "--non-interactive",
+        ],
+    )
+    assert lock.exit_code == 2, lock.output
+    lock_payload = json.loads(lock.output)
+    lock_messages = [lock_payload["error"], *(item["message"] for item in lock_payload["findings"])]
+    assert all(
+        any(path in message for message in lock_messages)
+        for path in REAL_EXAMPLE_UNRESOLVED_PATHS
+    )
+    assert RunLedger(outputs_root).read()["events"] == []
+    assert not lock_export.exists()
 
 
 @pytest.mark.parametrize("panel_year", [2020, 2021], ids=["acs-2019", "acs-2020"])
@@ -743,7 +802,12 @@ def test_cli_lock_run_and_moved_bundle_verification_use_real_replay(tmp_path, mo
             "--private",
         ]
     )
-    assert run["statuses"]["execution_status"] == "complete"
+    assert run["statuses"] == {
+        "execution_status": "complete",
+        "diagnostics_status": "pass",
+        "findings_status": "all_evaluated",
+        "distribution_status": "private",
+    }
     bundle = Path(run["bundle_path"])
     assert (bundle / "manifest.json").is_file()
     assert [event["event"] for event in RunLedger(tmp_path).read()["events"]] == [
