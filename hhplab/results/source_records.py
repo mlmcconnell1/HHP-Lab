@@ -482,7 +482,14 @@ def _record_for_entry(
             f"source registry entry {source_id!r} has an invalid SHA-256"
         )
     release_label = _release_label(entry)
-    access_date = _date_text(entry.ingested_at)
+    # A retained download can be registered days after acquisition.
+    recorded = _optional_text(metadata.get("download_date")) or _optional_text(
+        metadata.get("downloaded_at")
+    )
+    try:
+        access_date = _date_text(recorded.strip() if recorded else entry.ingested_at)
+    except ValueError as exc:
+        raise ExternalSourceRecordError(f"Invalid access date for {source_id!r}") from exc
     record_id = f"{source_id}:{sha256}"
     return {
         "record_id": record_id,

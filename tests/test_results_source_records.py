@@ -111,6 +111,41 @@ def test_source_record_binds_exact_hash_and_inventories_both_manifest_sections(t
     assert "external-sources.json" not in record["release"]
 
 
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"download_date": "2019-01-02"},
+        {"downloaded_at": "2019-01-02T23:15:00Z"},
+    ],
+)
+def test_access_date_is_independent_of_release_and_registration(tmp_path, metadata):
+    registry_path = tmp_path / "registry.parquet"
+    register_source(
+        "zori", SOURCE_URL, SHA256,
+        metadata={"year": 2018, **metadata},
+        registry_path=registry_path,
+    )
+    record = build_external_source_record(
+        _manifest(tmp_path / "release_manifest.json"), registry_path=registry_path
+    )
+    (source,) = record["source_records"]
+    assert source["release_label"] == "year=2018"
+    assert source["access_date"] == "2019-01-02"
+
+
+def test_invalid_download_date_cannot_be_replaced_by_registration_time(tmp_path):
+    registry_path = tmp_path / "registry.parquet"
+    register_source(
+        "zori", SOURCE_URL, SHA256,
+        metadata={"download_date": "2019-02-30"},
+        registry_path=registry_path,
+    )
+    with pytest.raises(ExternalSourceRecordError, match="Invalid access date"):
+        build_external_source_record(
+            _manifest(tmp_path / "release_manifest.json"), registry_path=registry_path
+        )
+
+
 def test_path_match_cannot_bind_a_different_registry_hash(tmp_path):
     manifest_path = tmp_path / "release_manifest.json"
     manifest_path.write_text(
