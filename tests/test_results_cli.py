@@ -1,6 +1,9 @@
 """Machine-readable results CLI and RecipeV2 build-command routing."""
 
+import hashlib
+import io
 import json
+import shlex
 from copy import deepcopy
 
 import pytest
@@ -8,10 +11,13 @@ import yaml
 from typer.testing import CliRunner
 
 from hhplab.cli.main import app
+from hhplab.registry.source_registry import register_source
 from hhplab.results.verify import VerificationReport
 from hhplab.storage.run_ledger import RunLedger
 
 RUNNER = CliRunner()
+PUBLIC_DOWNLOAD = b"synthetic HUD workbook"
+READER_DOWNLOAD = b"synthetic restricted monthly rents"
 RECIPE = {
     "version": 2,
     "id": "cli-test",
@@ -314,6 +320,72 @@ def test_explicit_results_paths_outside_checkout_skip_confirmation(
     assert result.exit_code == 0, result.output
     assert isinstance(json.loads(result.output), dict)
     assert "may not be the HHP-Lab project root" not in result.stderr
+
+
+def test_release_source_commands_work_outside_checkout(tmp_path, monkeypatch):
+    """One permitted download and one reader-owned file feed the same release."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "hhplab.cli.main._check_working_directory",
+        lambda **_: pytest.fail("release replay must not prompt about a checkout"),
+    )
+    registry = tmp_path / "registry.parquet"
+    package = tmp_path / "release"
+    inputs = {}
+    for source, content in (("pit", PUBLIC_DOWNLOAD), ("zori", READER_DOWNLOAD)):
+        digest = hashlib.sha256(content).hexdigest()
+        filename = f"{source} source.csv"
+        register_source(
+            source, f"https://example.org/{source}.csv", digest,
+            source_name=f"Test publisher for {source}", local_path=tmp_path / filename,
+            metadata={"year": 2024, "download_date": "2025-02-01"},
+            registry_path=registry,
+        )
+        inputs[source] = {"path": filename, "sha256": digest}
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "inputs": {"source_manifests": {"study": {"source_files": inputs}}}
+    }))
+    result = RUNNER.invoke(app, [
+        "results", "sources", "record", "--manifest", str(manifest),
+        "--registry", str(registry), "--output-dir", str(package), "--json",
+    ])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["status"] == "complete"
+    inventory = json.loads((package / "external-sources.json").read_text())
+    records = {row["source_id"]: row for row in inventory["source_records"]}
+    assert records["pit"]["redistribution_status"] == "allowed"
+    assert records["zori"]["redistribution_status"] == "restricted"
+    assert inputs["zori"]["sha256"] in (package / "external-sources.md").read_text()
+    assert str(tmp_path) not in json.dumps(inventory)
+
+    (package / "counts.csv").write_text("area_id,year,shelter_beds\na,2024,10\n")
+    audit = RUNNER.invoke(app, ["results", "audit-package", str(package), "--json"])
+    assert audit.exit_code == 0, audit.output
+    assert json.loads(audit.output)["status"] == "pass"
+
+    def download(request, **kwargs):
+        assert request.full_url == records["pit"]["url"]
+        return io.BytesIO(PUBLIC_DOWNLOAD)
+
+    monkeypatch.setattr("urllib.request.urlopen", download)
+    monkeypatch.chdir(package)
+    executable, *args = shlex.split(records["pit"]["acquisition_command"])
+    assert executable == "hhplab"
+    fetched = RUNNER.invoke(app, [*args, "--json"])
+    assert fetched.exit_code == 0, fetched.output
+    assert (package / json.loads(fetched.output)["output"]).read_bytes() == PUBLIC_DOWNLOAD
+    reader_copy = tmp_path / "reader.csv"
+    reader_copy.write_bytes(READER_DOWNLOAD)
+    verified = RUNNER.invoke(app, [
+        "results", "sources", "verify-local", "--record", "external-sources.json",
+        "--record-id", records["zori"]["record_id"], "--file", str(reader_copy),
+        "--finding", "rent-study", "--json",
+    ])
+    assert verified.exit_code == 0, verified.output
+    dependency = json.loads(verified.output)
+    assert dependency["dependent_on_restricted_source"] is True
+    assert dependency["affected_findings"] == ["rent-study"]
 
 
 def test_other_results_commands_keep_checkout_check(monkeypatch, tmp_path):

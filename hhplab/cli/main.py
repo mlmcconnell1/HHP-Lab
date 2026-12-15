@@ -156,7 +156,9 @@ def main_callback(
 @results_app.callback()
 def results_callback(ctx: typer.Context) -> None:
     """Check the checkout only for Results commands that need project context."""
-    if ctx.invoked_subcommand not in {"verify", "publish", "publish-index"}:
+    if ctx.invoked_subcommand not in {
+        "verify", "publish", "publish-index", "audit-package", "sources",
+    }:
         _check_working_directory(non_interactive=_is_non_interactive(ctx))
 
 

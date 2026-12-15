@@ -142,10 +142,40 @@ def test_invalid_download_date_cannot_be_replaced_by_registration_time(tmp_path)
         metadata={"download_date": "2019-02-30"},
         registry_path=registry_path,
     )
-    with pytest.raises(ExternalSourceRecordError, match="Invalid access date"):
-        build_external_source_record(
-            _manifest(tmp_path / "release_manifest.json"), registry_path=registry_path
-        )
+    record = build_external_source_record(
+        _manifest(tmp_path / "release_manifest.json"), registry_path=registry_path
+    )
+    (source,) = record["source_records"]
+    assert record["status"] == "incomplete"
+    assert source["access_date"] == ""
+    assert any(
+        "acquisition date is missing or invalid" in reason
+        for reason in record["incomplete_reasons"]
+    )
+
+
+def test_registry_registration_time_is_not_reported_as_acquisition_date(tmp_path):
+    registry_path = tmp_path / "registry.parquet"
+    register_source(
+        "zori",
+        SOURCE_URL,
+        SHA256,
+        source_name="Zillow ZORI county monthly file",
+        local_path="data/raw/zori.csv",
+        registry_path=registry_path,
+    )
+
+    record = build_external_source_record(
+        _manifest(tmp_path / "release_manifest.json"), registry_path=registry_path
+    )
+
+    (source,) = record["source_records"]
+    assert record["status"] == "incomplete"
+    assert source["access_date"] == ""
+    assert any(
+        "registration time is not acquisition evidence" in reason
+        for reason in record["incomplete_reasons"]
+    )
 
 
 def test_path_match_cannot_bind_a_different_registry_hash(tmp_path):
@@ -348,6 +378,53 @@ def test_unreviewed_terms_make_record_incomplete(tmp_path):
     assert any("terms are unknown" in reason for reason in record["incomplete_reasons"])
 
 
+@pytest.mark.parametrize(
+    "policy,expected",
+    [
+        pytest.param(None, "complete", id="different-local-path"),
+        pytest.param(SourceRedistribution("unknown", "unknown"), "incomplete",
+                     id="explicit-unknown-vs-catalog"),
+    ],
+)
+def test_same_download_requires_consistent_permissions(tmp_path, policy, expected):
+    manifest = _manifest(tmp_path / "release_manifest.json")
+    registry = tmp_path / "registry.parquet"
+    for folder, declaration in (("a", policy), ("b", None)):
+        register_source(
+            "zori", SOURCE_URL, SHA256, source_name="Zillow",
+            metadata={"download_date": "2026-12-12", "curated_path": f"{folder}/zori.parquet"},
+            registry_path=registry, redistribution=declaration,
+        )
+    record = build_external_source_record(manifest, registry_path=registry)
+    assert record["status"] == expected
+    if expected == "incomplete":
+        assert not record["source_records"]
+        assert len(record["unresolved_inputs"]) == 2
+
+
+def test_same_hash_with_conflicting_registry_evidence_stays_unresolved(tmp_path):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    register_source(
+        "zori",
+        SOURCE_URL,
+        SHA256,
+        source_name="A different publisher label",
+        local_path="data/raw/zori.csv",
+        metadata={"download_date": "2026-12-12"},
+        registry_path=registry_path,
+        redistribution=SourceRedistribution("restricted", "restricted"),
+        redistribution_evidence=(TERMS_EVIDENCE,),
+    )
+
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+
+    assert record["status"] == "incomplete"
+    assert record["source_records"] == []
+    assert "multiple distinct source-registry" in record["unresolved_inputs"][0]["reason"]
+
+
 def test_writer_refuses_to_overwrite_existing_source_record(tmp_path):
     manifest_path = _manifest(tmp_path / "release_manifest.json")
     registry_path = tmp_path / "registry.parquet"
@@ -358,6 +435,20 @@ def test_writer_refuses_to_overwrite_existing_source_record(tmp_path):
 
     with pytest.raises(ExternalSourceRecordError, match="refusing to overwrite"):
         write_external_source_record(manifest_path, output_dir, registry_path=registry_path)
+
+
+def test_writer_surfaces_incomplete_reasons_in_json_result_and_markdown(tmp_path):
+    manifest_path = tmp_path / "release_manifest.json"
+    manifest_path.write_text(json.dumps({"inputs": {"source_manifests": {}}}))
+    output_dir = tmp_path / "output"
+
+    result = write_external_source_record(manifest_path, output_dir)
+
+    assert result["status"] == "incomplete"
+    assert result["incomplete_reasons"]
+    markdown = (output_dir / "external-sources.md").read_text(encoding="utf-8")
+    assert "## Incomplete record" in markdown
+    assert result["incomplete_reasons"][0] in markdown
 
 
 def test_reader_owned_source_check_reports_dependency_and_affected_findings(tmp_path):
@@ -386,6 +477,22 @@ def test_reader_owned_source_check_reports_dependency_and_affected_findings(tmp_
     )
     assert mismatch["status"] == "hash_mismatch"
     assert mismatch["dependency_label"] is None
+
+
+def test_reader_owned_source_check_refuses_missing_source_and_unreadable_file(tmp_path):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+    record_path = tmp_path / "external-sources.json"
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+
+    with pytest.raises(ExternalSourceRecordError, match="missing or ambiguous"):
+        verify_local_source(record_path, "missing-record", tmp_path / "source.csv")
+    with pytest.raises(ExternalSourceRecordError, match="cannot read local source file"):
+        verify_local_source(
+            record_path, record["source_records"][0]["record_id"], tmp_path / "missing.csv"
+        )
 
 
 def test_fetch_reports_hash_mismatch_without_writing(tmp_path, monkeypatch):
@@ -418,6 +525,23 @@ def test_fetch_reports_hash_mismatch_without_writing(tmp_path, monkeypatch):
     assert output_path.read_bytes() == b"zillow source bytes"
     with pytest.raises(ExternalSourceRecordError, match="already exists"):
         fetch_recorded_source(record_path, record_id, output_path)
+
+
+def test_fetch_refuses_missing_or_ambiguous_record_before_network_access(tmp_path, monkeypatch):
+    manifest_path = _manifest(tmp_path / "release_manifest.json")
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    record = build_external_source_record(manifest_path, registry_path=registry_path)
+    record_path = tmp_path / "external-sources.json"
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+
+    import urllib.request
+
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda *a, **k: pytest.fail("network must not be used")
+    )
+    with pytest.raises(ExternalSourceRecordError, match="missing or ambiguous"):
+        fetch_recorded_source(record_path, "missing-record", tmp_path / "download.csv")
 
 
 def test_record_cli_returns_nonzero_and_writes_explicit_incomplete_report(tmp_path):

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
+from hhplab.cli.main import app as cli_app
 from hhplab.cli.results import results_app
 from hhplab.results.package_audit import _measure_mapping, _measure_sources, audit_package
 from hhplab.schema.redistribution import RedistributionStatus
@@ -152,6 +153,61 @@ def test_audit_package_cli_emits_json_and_failure_exit_code(tmp_path):
     assert payload["files"][0]["path"] == "pairs.csv"
 
 
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+@pytest.mark.parametrize(
+    "location", ["bundle", "side-file"], ids=["inside-bundle", "outside-bundle"]
+)
+@pytest.mark.parametrize("column", ["zori", "first_zori", "last_zori"])
+def test_audit_package_cli_rejects_restricted_values_in_every_package_table(
+    tmp_path, table_format, location, column
+):
+    package = tmp_path / "public-package"
+    bundle_tables = package / "results-bundle" / "tables"
+    bundle_tables.mkdir(parents=True)
+    side_files = package / "comparison-tables"
+    side_files.mkdir()
+    destination = bundle_tables if location == "bundle" else side_files
+    table_path = destination / f"{column}.{table_format}"
+    clean_data = pd.DataFrame(
+        {"area_id": ["augmented-10000"], "year": [2024], "pit_unsheltered": [12]}
+    )
+    if table_format == "csv":
+        clean_data.to_csv(table_path, index=False)
+    else:
+        clean_data.to_parquet(table_path, index=False)
+
+    clean_result = RUNNER.invoke(
+        cli_app, ["results", "audit-package", str(package), "--json"]
+    )
+
+    assert clean_result.exit_code == 0
+    assert json.loads(clean_result.stdout)["status"] == "pass"
+
+    restricted_data = clean_data.assign(**{column: [2000.0]})
+    if table_format == "csv":
+        restricted_data.to_csv(table_path, index=False)
+    else:
+        restricted_data.to_parquet(table_path, index=False)
+
+    restricted_result = RUNNER.invoke(
+        cli_app, ["results", "audit-package", str(package), "--json"]
+    )
+
+    assert restricted_result.exit_code == 1
+    payload = json.loads(restricted_result.stdout)
+    assert payload["status"] == "fail"
+    relative_path = table_path.relative_to(package).as_posix()
+    report = next(item for item in payload["files"] if item["path"] == relative_path)
+    assert report["status"] == "fail"
+    zori = report["columns_by_source"]["zillow/zori"]
+    assert any(item["column"] == column for item in zori)
+    assert all(item["scope_allowed"] is False for item in zori)
+    assert all(
+        item["terms"]["row_level"] == RedistributionStatus.RESTRICTED.value
+        for item in zori
+    )
+
+
 @pytest.mark.parametrize(
     ("csv_text", "message"),
     [
@@ -180,6 +236,28 @@ def test_symlinked_table_is_rejected(tmp_path):
 
     assert report["status"] == "fail"
     assert any("linked package paths" in error for error in report["errors"])
+
+
+def test_symlinked_table_directory_is_rejected(tmp_path):
+    package = tmp_path / "package"
+    package.mkdir()
+    pd.DataFrame({"area_id": ["a"]}).to_csv(package / "clean.csv", index=False)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    pd.DataFrame({"area_id": ["a"], "zori": [2000.0]}).to_csv(
+        outside / "restricted.csv", index=False
+    )
+    (package / "linked-tables").symlink_to(outside, target_is_directory=True)
+
+    result = RUNNER.invoke(results_app, ["audit-package", str(package), "--json"])
+
+    assert result.exit_code == 1
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "fail"
+    assert any(
+        "linked-tables" in error and "linked package paths" in error
+        for error in payload["errors"]
+    )
 
 
 def test_digest_covers_tables_and_excludes_json_verification_receipt(tmp_path):

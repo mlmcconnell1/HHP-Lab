@@ -128,11 +128,7 @@ def build_external_source_record(
                 }
             )
             continue
-        distinct = {
-            (candidate.source_type, candidate.source_url, candidate.raw_sha256)
-            for candidate in candidates
-        }
-        if len(distinct) != 1:
+        if len(candidates) > 1 and len({_entry_evidence_signature(c) for c in candidates}) != 1:
             unresolved_inputs.append(
                 {
                     **input_file.to_dict(),
@@ -168,6 +164,11 @@ def build_external_source_record(
             incomplete_reasons.append(f"{record['record_id']}: publisher is not recorded.")
         if not record["release_label"]:
             incomplete_reasons.append(f"{record['record_id']}: release or vintage is not recorded.")
+        if not record["access_date"]:
+            incomplete_reasons.append(
+                f"{record['record_id']}: acquisition date is missing or invalid; "
+                "registry registration time is not acquisition evidence."
+            )
         try:
             _validate_http_url(record["url"])
         except ExternalSourceRecordError:
@@ -225,6 +226,7 @@ def write_external_source_record(
         "external_sources_markdown": str(markdown_path),
         "source_record_count": len(record["source_records"]),
         "unresolved_input_count": len(record["unresolved_inputs"]),
+        "incomplete_reasons": record["incomplete_reasons"],
         "warnings": record["warnings"],
     }
 
@@ -253,12 +255,16 @@ def render_external_sources_markdown(record: Mapping[str, Any]) -> str:
                 source=_markdown_cell(source["source_id"]),
                 publisher=_markdown_cell(source["publisher"]),
                 release=_markdown_cell(source["release_label"]),
-                access=_markdown_cell(source["access_date"]),
+                access=_markdown_cell(source["access_date"] or "not recorded"),
                 sha=source["sha256"],
                 terms=terms,
                 status=source["redistribution_status"],
             )
         )
+    incomplete_reasons = record.get("incomplete_reasons", [])
+    if incomplete_reasons:
+        rows.extend(["", "## Incomplete record", ""])
+        rows.extend(f"- {_markdown_cell(reason)}" for reason in incomplete_reasons)
     rows.extend(["", "## Exact release inputs", ""])
     for source in record.get("source_records", []):
         for input_file in source.get("manifest_inputs", []):
@@ -464,14 +470,10 @@ def _matching_registry_entries(
             ]
             downloaded = _optional_text(embedded.get("downloaded_at"))
             if downloaded:
-                try:
-                    date = _date_text(downloaded)
-                except ValueError as exc:
-                    raise ExternalSourceRecordError(
-                        f"Invalid download date for {source_file.reference}"
-                    ) from exc
+                # Apply the same date validation as for a raw registry match.
+                # An invalid embedded date must not fall back to registration.
                 matches = [
-                    replace(entry, metadata={**entry.metadata, "download_date": date})
+                    replace(entry, metadata={**entry.metadata, "download_date": downloaded})
                     for entry in matches
                 ]
             return matches, "embedded_raw_sha256"
@@ -537,13 +539,7 @@ def _record_for_entry(
         )
     release_label = _release_label(entry)
     # A retained download can be registered days after acquisition.
-    recorded = _optional_text(metadata.get("download_date")) or _optional_text(
-        metadata.get("downloaded_at")
-    )
-    try:
-        access_date = _date_text(recorded.strip() if recorded else entry.ingested_at)
-    except ValueError as exc:
-        raise ExternalSourceRecordError(f"Invalid access date for {source_id!r}") from exc
+    access_date = _acquisition_date(entry)
     record_id = f"{source_id}:{sha256}"
     return {
         "record_id": record_id,
@@ -633,6 +629,47 @@ def _source_id(entry: SourceRegistryEntry) -> str:
     if mapped:
         return mapped
     return source_type or "unknown-source"
+
+
+def _entry_evidence_signature(entry: SourceRegistryEntry) -> str:
+    """Compare captured facts while ignoring registry-ingestion timestamps."""
+    source_id = _source_id(entry)
+    permission = resolve_permission_sources((source_id,), {source_id: entry})[source_id]
+    return json.dumps(
+        {
+            "source_type": entry.source_type,
+            "source_url": entry.source_url,
+            "source_name": entry.source_name,
+            "raw_sha256": entry.raw_sha256,
+            "source_id": source_id,
+            "release_label": _release_label(entry),
+            "access_date": _acquisition_date(entry),
+            "wayback_url": _wayback_url(entry.metadata),
+            "redistribution": permission.terms.to_dict(),
+            "terms_origin": permission.terms_origin.value,
+            "redistribution_evidence": sorted(
+                (item.to_dict() for item in permission.evidence),
+                key=lambda value: json.dumps(value, sort_keys=True),
+            ),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+
+
+def _acquisition_date(entry: SourceRegistryEntry) -> str:
+    """Return a date only when registry metadata explicitly records acquisition."""
+    metadata = entry.metadata
+    recorded = _optional_text(metadata.get("download_date")) or _optional_text(
+        metadata.get("downloaded_at")
+    )
+    if not recorded:
+        return ""
+    try:
+        return _date_text(recorded.strip())
+    except (TypeError, ValueError):
+        return ""
 
 
 def _release_label(entry: SourceRegistryEntry) -> str:

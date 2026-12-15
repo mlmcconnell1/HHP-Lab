@@ -893,6 +893,13 @@ receipt itself. A matching digest alone cannot certify publication rights.
 
 ## Package data tiers
 
+HHP-Lab builds inventories from supplied evidence and checks the tables in
+an expanded package. HF-Analysis identifies the exact inputs used by each
+study and supplies evidence for their acquisition. HF-Publish checks that
+every source cited in the release README appears in the inventory, links
+the readable table, and retains the audit receipt for the exact candidate.
+Passing the toolkit checks alone does not approve a release.
+
 Every release package separates its files into three data tiers. Unknown
 redistribution terms count as restricted until the study owner records a dated
 decision with evidence.
@@ -916,19 +923,28 @@ redistribution status. Generate the inventory from the release manifest's
 ```sh
 hhplab results sources record \
   --manifest /path/to/release_manifest.json \
+  --registry /path/to/source_registry.parquet \
   --output-dir /path/to/package \
   --json
 ```
 
-The command writes `external-sources.json` and `external-sources.md`. A raw
-input binds to a registry source by exact SHA-256. A derived input is linked to
+The command writes `external-sources.json` and `external-sources.md`. Each
+entry under `inputs.source_manifests` can supply `source_files` or `inputs`
+keyed by file ID, with a `path` and lowercase `sha256` for each file.
+An access date requires recorded acquisition evidence from `download_date`
+or `downloaded_at`. A registry timestamp only dates registration. Conflicting
+publisher, vintage, access or rights evidence requires review even when the
+file hashes agree.
+
+A raw input binds to a registry source by exact SHA-256. A derived input is linked to
 an upstream registry record only after the local derived file matches its
 manifest SHA-256. For Parquet files with a single recorded raw download, the
 embedded raw SHA-256 and any recorded download URL must match the registry.
 The embedded download time identifies the acquisition used for that file.
 Without a recorded raw digest, registry history for the curated path must
 identify one upstream source. A path alone never selects among revisions.
-The JSON record includes a shell-safe acquisition command. Running that command fetches
+Copy `external-sources.json` to a private replay directory before running
+its acquisition commands there. Each command fetches
 the source and compares its bytes with the recorded digest. A mismatch reports
 the expected and actual hashes, explains that the source may have been revised
 or moved, and does not write the mismatched bytes to the requested output path.
@@ -957,7 +973,9 @@ release choice; it does not change the source record or its hash.
 
 The inventory exits nonzero and reports `incomplete` when no source files are
 listed, a registry match is missing or ambiguous, required source metadata is
-absent, or terms remain unknown. Keep the unresolved input paths and hashes in
+absent, or terms remain unknown. Read `incomplete_reasons` even when
+`unresolved_input_count` is zero. A matched source can still lack required
+evidence. Keep the unresolved input paths and hashes in
 the review record and resolve them before describing the package as complete.
 Public records use relative paths or basenames only; machine-local absolute
 paths must not be published.
