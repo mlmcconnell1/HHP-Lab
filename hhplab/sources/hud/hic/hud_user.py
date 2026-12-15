@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,7 +11,10 @@ from pathlib import Path
 import httpx
 
 from hhplab.registry.source_registry import check_source_changed, register_source
-from hhplab.sources.hud.urls import HUD_USER_HIC_COUNTS_BY_STATE_TEMPLATE
+from hhplab.sources.hud.urls import (
+    HUD_USER_HIC_BASE,
+    HUD_USER_HIC_COUNTS_BY_STATE_TEMPLATE,
+)
 from hhplab.storage.paths import raw_root
 
 DOWNLOAD_TIMEOUT = 120.0
@@ -27,20 +31,62 @@ class HICDownloadResult:
     """Raw HIC download or discovery result."""
 
     path: Path
-    source_url: str
-    downloaded_at: datetime
+    source_url: str | None
+    downloaded_at: datetime | None
     file_size: int
     raw_sha256: str
 
 
-def get_hic_source_url(year: int) -> str:
-    """Return the expected HUD User HIC by-state CSV URL for a year."""
+_STATE_FILE_RE = re.compile(r"(?P<year>20\d{2})-HIC-Counts-by-State\.csv", re.IGNORECASE)
+_COC_FILE_RE = re.compile(
+    r"(?P<start>20\d{2})(?:-(?P<end>20\d{2}))?-HIC-Counts-by-CoC\.(?:csv|xls|xlsx|xlsb)",
+    re.IGNORECASE,
+)
+_HOUSING_INVENTORY_FILE_RE = re.compile(
+    r"(?P<start>20\d{2})-(?P<end>20\d{2})-Housing-Inventory-Count-by-CoC\.xlsx",
+    re.IGNORECASE,
+)
+
+
+def get_hic_source_url(year: int, raw_file: Path | str | None = None) -> str | None:
+    """Return the known HUD URL for a year or recognizable raw HIC filename.
+
+    With ``raw_file``, only known HUD filename conventions are inferred. Symlinks
+    are resolved first because the target workbook carries the source vintage.
+    """
     if year < MIN_HIC_YEAR or year > MAX_HIC_YEAR:
         raise ValueError(
             f"Year {year} is outside valid HIC data range "
             f"({MIN_HIC_YEAR}-{MAX_HIC_YEAR})."
         )
-    return HUD_USER_HIC_COUNTS_BY_STATE_TEMPLATE.format(year=year)
+    if raw_file is None:
+        return HUD_USER_HIC_COUNTS_BY_STATE_TEMPLATE.format(year=year)
+
+    basename = Path(raw_file).resolve().name
+    state_match = _STATE_FILE_RE.fullmatch(basename)
+    if state_match and int(state_match.group("year")) == year:
+        return f"{HUD_USER_HIC_BASE}{basename}"
+
+    coc_match = _COC_FILE_RE.fullmatch(basename)
+    if coc_match:
+        start = int(coc_match.group("start"))
+        end = int(coc_match.group("end") or coc_match.group("start"))
+        if start <= year <= end:
+            if basename.lower().endswith(".xlsx") and (start, end) in {
+                (2007, 2018),
+                (2007, 2019),
+            }:
+                canonical = f"2007-{end}-Housing-Inventory-Count-by-CoC.xlsx"
+                return f"{HUD_USER_HIC_BASE}{canonical}"
+            return f"{HUD_USER_HIC_BASE}{basename}"
+
+    inventory_match = _HOUSING_INVENTORY_FILE_RE.fullmatch(basename)
+    if inventory_match:
+        start = int(inventory_match.group("start"))
+        end = int(inventory_match.group("end"))
+        if (start, end) in {(2007, 2018), (2007, 2019)} and start <= year <= end:
+            return f"{HUD_USER_HIC_BASE}{basename}"
+    return None
 
 
 def discover_local_hic_file(year: int, raw_dir: Path | str | None = None) -> Path | None:
@@ -60,6 +106,7 @@ def discover_local_hic_file(year: int, raw_dir: Path | str | None = None) -> Pat
         "*-HIC-Counts-by-CoC.xlsx",
         "*-HIC-Counts-by-CoC.xls",
         "*-HIC-Counts-by-CoC.xlsb",
+        "*-Housing-Inventory-Count-by-CoC.xlsx",
         "*-HIC-Counts-by-State.csv",
         "*-HIC-Counts-by-State.xlsx",
         "*-HIC-Counts-by-State.xls",
@@ -92,8 +139,8 @@ def download_hic_data(
         content = output_path.read_bytes()
         return HICDownloadResult(
             path=output_path,
-            source_url=url,
-            downloaded_at=datetime.now(UTC),
+            source_url=get_hic_source_url(year, output_path),
+            downloaded_at=None,
             file_size=len(content),
             raw_sha256=hashlib.sha256(content).hexdigest(),
         )
@@ -121,10 +168,11 @@ def download_hic_data(
     raw_sha256 = hashlib.sha256(content).hexdigest()
     output_path.write_bytes(content)
     downloaded_at = datetime.now(UTC)
+    final_url = str(response.url)
 
     changed, details = check_source_changed(
         source_type="hic",
-        source_url=url,
+        source_url=final_url,
         current_sha256=raw_sha256,
     )
     if changed:
@@ -141,17 +189,22 @@ def download_hic_data(
 
     register_source(
         source_type="hic",
-        source_url=url,
+        source_url=final_url,
         source_name=f"HUD HIC Counts {year}",
         raw_sha256=raw_sha256,
         file_size=len(content),
         local_path=str(output_path),
-        metadata={"hic_year": year, "format": output_path.suffix.lower().lstrip(".")},
+        metadata={
+            "hic_year": year,
+            "format": output_path.suffix.lower().lstrip("."),
+            "downloaded_at": downloaded_at.isoformat(),
+            "requested_url": url,
+        },
     )
 
     return HICDownloadResult(
         path=output_path,
-        source_url=url,
+        source_url=final_url,
         downloaded_at=downloaded_at,
         file_size=len(content),
         raw_sha256=raw_sha256,

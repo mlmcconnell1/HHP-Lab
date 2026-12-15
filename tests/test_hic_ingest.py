@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -164,6 +166,25 @@ DUPLICATE_EXPANDED_HIC_EXPECTED["total_units"] = DUPLICATE_EXPANDED_HIC_EXPECTED
 def _write_hic_csv(path: Path, rows: list[dict] | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(HIC_ROWS if rows is None else rows).to_csv(path, index=False)
+    return path
+
+
+def _write_hic_receipt(path: Path, raw_path: Path, *, raw_sha256: str | None = None) -> Path:
+    content = raw_path.read_bytes()
+    path.write_text(
+        json.dumps(
+            {
+                "source_type": "hic",
+                "source_url": get_hic_source_url(2020),
+                "verified_at": "2026-12-14T12:00:00Z",
+                "downloaded_at": None,
+                "raw_sha256": raw_sha256 or hashlib.sha256(content).hexdigest(),
+                "file_size": len(content),
+                "retrieval_method": "manual",
+            }
+        ),
+        encoding="utf-8",
+    )
     return path
 
 
@@ -521,6 +542,9 @@ def test_write_hic_parquet_embeds_provenance(tmp_path: Path) -> None:
         raw_path=raw_path,
         raw_sha256=result.raw_sha256,
         source_ref="https://example.com/hic.csv",
+        source_ref_kind="inferred",
+        downloaded_at=None,
+        verified_at=None,
         rows_read=result.rows_read,
         rows_skipped=result.rows_skipped,
     )
@@ -532,6 +556,18 @@ def test_write_hic_parquet_embeds_provenance(tmp_path: Path) -> None:
     assert provenance.extra["dataset"] == "hic"
     assert provenance.extra["raw_sha256"] == result.raw_sha256
     assert provenance.extra["rows_read"] == len(HIC_ROWS)
+    assert provenance.extra["source_ref_kind"] == "inferred"
+    assert provenance.extra["downloaded_at"] is None
+    assert provenance.extra["verified_at"] is None
+
+
+def test_parse_hic_file_attaches_source_ref_to_rows(tmp_path: Path) -> None:
+    raw_path = _write_hic_csv(tmp_path / "2020-HIC-Counts-by-State.csv")
+    source_ref = "https://example.com/hic.csv"
+
+    result = parse_hic_file(raw_path, year=2020, source_ref=source_ref)
+
+    assert result.df["source_ref"].tolist() == [source_ref, source_ref]
 
 
 def test_discover_local_hic_file_finds_manual_download(tmp_path: Path) -> None:
@@ -547,11 +583,66 @@ def test_discover_local_hic_file_finds_aggregate_hic_workbook(tmp_path: Path) ->
     assert discover_local_hic_file(2020, tmp_path) == raw_path
 
 
+@pytest.mark.parametrize("vintage_year", [2018, 2019])
+@pytest.mark.parametrize(
+    "filename_template",
+    [
+        "2007-{year}-HIC-Counts-by-CoC.xlsx",
+        "2007-{year}-Housing-Inventory-Count-by-CoC.xlsx",
+    ],
+)
+def test_discover_and_infer_hic_historical_workbook_names(
+    tmp_path: Path,
+    vintage_year: int,
+    filename_template: str,
+) -> None:
+    raw_dir = tmp_path / str(vintage_year)
+    raw_dir.mkdir()
+    raw_path = raw_dir / filename_template.format(year=vintage_year)
+    raw_path.write_bytes(b"workbook")
+    expected_url = (
+        "https://www.huduser.gov/portal/sites/default/files/xls/"
+        f"2007-{vintage_year}-Housing-Inventory-Count-by-CoC.xlsx"
+    )
+
+    assert discover_local_hic_file(vintage_year, raw_dir) == raw_path
+    assert get_hic_source_url(vintage_year, raw_file=raw_path) == expected_url
+
+
 def test_discover_local_hic_file_accepts_year_named_file(tmp_path: Path) -> None:
     raw_path = tmp_path / "2025"
     raw_path.write_bytes(b"placeholder")
 
     assert discover_local_hic_file(2025, raw_path) == raw_path
+
+
+def test_get_hic_source_url_rejects_year_outside_supported_range() -> None:
+    with pytest.raises(ValueError, match="outside valid HIC data range"):
+        get_hic_source_url(2040)
+
+
+def test_get_hic_source_url_infers_cumulative_workbook_vintage_from_resolved_symlink(
+    tmp_path: Path,
+) -> None:
+    workbook = tmp_path / "archive" / "2007-2013-HIC-Counts-by-CoC.xlsx"
+    workbook.parent.mkdir()
+    workbook.write_bytes(b"workbook")
+    year_alias = tmp_path / "2010" / "manually-downloaded.xlsx"
+    year_alias.parent.mkdir()
+    year_alias.symlink_to(workbook)
+
+    assert get_hic_source_url(2010, raw_file=year_alias) == (
+        "https://www.huduser.gov/portal/sites/default/files/xls/"
+        "2007-2013-HIC-Counts-by-CoC.xlsx"
+    )
+    assert get_hic_source_url(2014, raw_file=year_alias) is None
+
+
+def test_get_hic_source_url_does_not_infer_unknown_filename(tmp_path: Path) -> None:
+    unknown_file = tmp_path / "my-local-hic-export.xlsx"
+    unknown_file.write_bytes(b"workbook")
+
+    assert get_hic_source_url(2020, raw_file=unknown_file) is None
 
 
 def test_download_hic_detects_hud_waf_challenge(tmp_path: Path, httpx_mock) -> None:
@@ -591,6 +682,17 @@ def test_download_hic_writes_raw_file(tmp_path: Path, httpx_mock, monkeypatch) -
     assert result.file_size == len(content)
 
 
+def test_download_hic_cache_hit_has_no_fabricated_download_time(
+    tmp_path: Path,
+) -> None:
+    cached_file = _write_hic_csv(tmp_path / "2020-HIC-Counts-by-State.csv")
+
+    result = download_hic_data(2020, output_dir=tmp_path)
+
+    assert result.path == cached_file
+    assert result.downloaded_at is None
+
+
 def test_ingest_hic_cli_parse_only_writes_canonical_output(tmp_path: Path, monkeypatch) -> None:
     raw_path = tmp_path / "data" / "raw" / "hic" / "2020" / "2020-HIC-Counts-by-State.csv"
     _write_hic_csv(raw_path)
@@ -604,6 +706,125 @@ def test_ingest_hic_cli_parse_only_writes_canonical_output(tmp_path: Path, monke
     assert payload["status"] == "ok"
     assert Path(payload["output_path"]) == output_path
     assert output_path.exists()
+    assert payload["source_ref"] == get_hic_source_url(2020)
+    assert payload["source_ref_kind"] == "inferred"
+    assert payload["downloaded_at"] is None
+    assert payload["verified_at"] is None
+    assert set(pd.read_parquet(output_path)["source_ref"]) == {get_hic_source_url(2020)}
+
+
+def test_ingest_hic_cli_parse_only_uses_local_basename_for_unknown_source(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw_path = tmp_path / "data" / "raw" / "hic" / "2020" / "2020-HIC-Local-Export.csv"
+    _write_hic_csv(raw_path)
+    monkeypatch.setenv("HHPLAB_ASSET_STORE_ROOT", str(tmp_path / "data"))
+
+    result = runner.invoke(app, ["ingest", "hic", "--year", "2020", "--parse-only", "--json"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["source_ref"] == raw_path.name
+    assert payload["source_ref_kind"] == "local"
+    assert set(pd.read_parquet(payload["output_path"])["source_ref"]) == {raw_path.name}
+
+
+def test_ingest_hic_cli_json_serializes_download_timestamp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw_path = tmp_path / "downloaded.csv"
+    _write_hic_csv(raw_path)
+    downloaded_at = datetime(2026, 12, 14, 12, 34, 56, tzinfo=UTC)
+    monkeypatch.setenv("HHPLAB_ASSET_STORE_ROOT", str(tmp_path / "data"))
+    monkeypatch.setattr(
+        "hhplab.cli.ingest.hic.download_hic_data",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            path=raw_path,
+            source_url=get_hic_source_url(2020),
+            downloaded_at=downloaded_at,
+            raw_sha256=hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+        ),
+    )
+
+    result = runner.invoke(app, ["ingest", "hic", "--year", "2020", "--json"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert datetime.fromisoformat(payload["downloaded_at"].replace("Z", "+00:00")) == (
+        downloaded_at
+    )
+    assert payload["source_ref_kind"] == "downloaded"
+    provenance = read_provenance(Path(payload["output_path"]))
+    assert provenance is not None
+    assert provenance.extra["downloaded_at"] == payload["downloaded_at"]
+
+
+def test_ingest_hic_cli_parse_only_uses_matching_receipt(tmp_path: Path, monkeypatch) -> None:
+    raw_path = tmp_path / "data" / "raw" / "hic" / "2020" / "2020-HIC-Counts-by-State.csv"
+    _write_hic_csv(raw_path)
+    receipt_path = _write_hic_receipt(tmp_path / "hic-receipt.json", raw_path)
+    monkeypatch.setenv("HHPLAB_ASSET_STORE_ROOT", str(tmp_path / "data"))
+
+    result = runner.invoke(
+        app,
+        [
+            "ingest",
+            "hic",
+            "--year",
+            "2020",
+            "--parse-only",
+            "--receipt",
+            str(receipt_path),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["source_ref"] == get_hic_source_url(2020)
+    assert payload["source_ref_kind"] == "verified"
+    assert payload["verified_at"] == "2026-12-14T12:00:00Z"
+    assert payload["downloaded_at"] is None
+    provenance = read_provenance(Path(payload["output_path"]))
+    assert provenance is not None
+    assert provenance.extra["source_ref"] == payload["source_ref"]
+    assert provenance.extra["source_ref_kind"] == "verified"
+    assert provenance.extra["verified_at"] == payload["verified_at"]
+    assert provenance.extra["downloaded_at"] is None
+
+
+def test_ingest_hic_cli_parse_only_rejects_receipt_hash_mismatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw_path = tmp_path / "data" / "raw" / "hic" / "2020" / "2020-HIC-Counts-by-State.csv"
+    _write_hic_csv(raw_path)
+    receipt_path = _write_hic_receipt(
+        tmp_path / "hic-receipt.json", raw_path, raw_sha256="0" * 64
+    )
+    monkeypatch.setenv("HHPLAB_ASSET_STORE_ROOT", str(tmp_path / "data"))
+
+    result = runner.invoke(
+        app,
+        [
+            "ingest",
+            "hic",
+            "--year",
+            "2020",
+            "--parse-only",
+            "--receipt",
+            str(receipt_path),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 1
+    payload = json.loads(result.output)
+    assert payload["status"] == "error"
+    assert "receipt" in payload["error"].lower()
+    assert not (tmp_path / "data" / "curated" / "hic" / "hic__H2020.parquet").exists()
 
 
 def test_ingest_hic_cli_json_reports_hash_mismatch_error(
@@ -619,6 +840,7 @@ def test_ingest_hic_cli_json_reports_hash_mismatch_error(
             path=raw_path,
             source_url=get_hic_source_url(2020),
             raw_sha256="not-the-parsed-file-hash",
+            downloaded_at=None,
         ),
     )
 
@@ -660,6 +882,9 @@ def test_ingest_hic_cli_parse_only_accepts_old_aggregate_workbook(
     output_path = tmp_path / "data" / "curated" / "hic" / "hic__H2010.parquet"
     assert Path(payload["output_path"]) == output_path
     output = pd.read_parquet(output_path)
+    assert set(output["source_ref"]) == {
+        "https://www.huduser.gov/portal/sites/default/files/xls/2007-2013-HIC-Counts-by-CoC.xlsx"
+    }
     assert output[["hic_year", "coc_id", "total_beds", "total_units"]].to_dict(
         orient="records"
     ) == [

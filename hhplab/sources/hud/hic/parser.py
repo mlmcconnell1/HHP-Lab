@@ -484,7 +484,7 @@ def parse_hic_file(
         if column in grouped:
             grouped[column] = grouped[column].round().astype("Int64")
     grouped["data_source"] = source
-    grouped["source_ref"] = source_ref or str(path)
+    grouped["source_ref"] = source_ref or path.resolve().name
     grouped["ingested_at"] = datetime.now(UTC)
     grouped["notes"] = pd.NA
 
@@ -525,6 +525,9 @@ def write_hic_parquet(
     source_ref: str,
     rows_read: int,
     rows_skipped: int,
+    source_ref_kind: str = "local",
+    downloaded_at: str | None = None,
+    verified_at: str | None = None,
 ) -> Path:
     """Write canonical HIC rows with embedded provenance metadata."""
     missing = set(CANONICAL_COLUMNS) - set(df.columns)
@@ -551,6 +554,9 @@ def write_hic_parquet(
             "dataset": "hic",
             "source": HIC_DATA_SOURCE,
             "source_ref": source_ref,
+            "source_ref_kind": source_ref_kind,
+            "downloaded_at": downloaded_at,
+            "verified_at": verified_at,
             "raw_path": str(raw_path),
             "raw_sha256": raw_sha256,
             "years_included": years,

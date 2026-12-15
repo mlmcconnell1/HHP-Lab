@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from hhplab.registry.source_registry import list_sources
 from hhplab.sources.hud.pit.ingest.hud_exchange import (
     DownloadResult,
     HudUserWafChallengeError,
@@ -69,6 +70,11 @@ class TestListAvailableYears:
 class TestDownloadPitData:
     """Tests for download_pit_data function."""
 
+    @pytest.fixture(autouse=True)
+    def isolate_source_registry(self, monkeypatch, tmp_path):
+        """Keep download registry writes within this test's temporary asset store."""
+        monkeypatch.setenv("HHPLAB_ASSET_STORE_ROOT", str(tmp_path / "asset_store"))
+
     def test_download_creates_directory(self, httpx_mock):
         """Test that download creates the output directory."""
         # Mock the HTTP response with minimal Excel-like content
@@ -111,7 +117,7 @@ class TestDownloadPitData:
             assert "source_url" in metadata
             assert "downloaded_at" in metadata
 
-    def test_download_returns_result_with_metadata(self, httpx_mock):
+    def test_download_returns_result_with_metadata(self, httpx_mock, tmp_path):
         """Test that download returns DownloadResult with correct metadata."""
         content = b"test excel content"
         httpx_mock.add_response(
@@ -126,6 +132,12 @@ class TestDownloadPitData:
             assert result.file_size == len(content)
             assert result.source_url.endswith("2022-PIT-Counts-by-CoC.xlsx")
             assert result.downloaded_at is not None
+
+            registry_path = tmp_path / "asset_store" / "curated" / "source_registry.parquet"
+            assert registry_path.exists()
+            entries = list_sources(source_type="pit", registry_path=registry_path)
+            assert len(entries) == 1
+            assert entries[0].source_url == result.source_url
 
     def test_download_skips_existing_file(self, httpx_mock):
         """Test that download skips existing file when force=False."""

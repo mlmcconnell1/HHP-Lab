@@ -348,6 +348,43 @@ Run `uv run hhplab build recipe-preflight --recipe <file> --json` before
 execution to surface missing map boundary artifacts with exact remediation
 commands.
 
+## Check a HUD workbook against an archive
+
+For PIT or HIC, use a new receipt path and the workbook link from the
+[HUD AHAR data page](https://www.huduser.gov/portal/datasets/ahar.html).
+This example checks a 2024 HIC workbook and writes the curated result
+under a fresh asset store. The archived input stays in place.
+
+```bash
+file=2007-2024-HIC-Counts-by-CoC.xlsx
+archive="$(realpath "data/raw/hic/2024/$file")"
+out=$(mktemp -d)
+url="https://www.huduser.gov/portal/sites/default/files/xls/$file"
+python -m hhplab.sources.hud.retrieval --source-type hic \
+  --url "$url" --archive "$archive" --receipt "$out/receipt.json"
+mkdir -p "$out/data/raw/hic/2024"
+ln -s "$archive" "$out/data/raw/hic/2024/$file"
+HHPLAB_ASSET_STORE_ROOT="$out/data" hhplab ingest hic --year 2024 \
+  --parse-only --receipt "$out/receipt.json" --json
+```
+
+If HUD requires a browser, save a fresh copy separately. Add
+`--manual-file "$fresh" --verified-at "$utc"` to the verification command,
+using the actual time of that download in UTC (ISO 8601). Use
+`--downloaded-at` only with evidence of the original download time. A
+matching SHA-256 establishes a new verified access date. Leave an unknown
+original date empty. On a mismatch, keep both versions and investigate
+before using either as a replacement. For PIT, use `--source-type pit` and
+retain the receipt with the research evidence.
+
+HIC ingestion records the source reference on each row. JSON output and
+Parquet metadata distinguish a new download (`downloaded`), a matching
+receipt (`verified`), a URL inferred from the resolved filename (`inferred`)
+and an unidentified local file (`local`). The observation year selects the
+worksheet. The workbook vintage determines the reference, including when
+several years point to one cumulative file. HUD's 2018 and 2019 workbooks
+use `Housing-Inventory-Count` in place of `HIC-Counts` in their URLs.
+
 ## Project Layout
 
 - `hhplab/`: Python package and CLI implementation
