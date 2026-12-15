@@ -260,6 +260,64 @@ def test_verify_exit_codes(monkeypatch, tmp_path, integrity, reproducibility, re
     assert json.loads(result.output)["exit_code"] == exit_code
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        lambda path: ["results", "verify", str(path), "--json"],
+        lambda path: [
+            "results",
+            "publish",
+            "--publication",
+            str(path / "publication.yaml"),
+            "--dest",
+            str(path / "site"),
+            "--json",
+        ],
+        lambda path: ["results", "publish-index", "--dest", str(path / "site"), "--json"],
+    ],
+    ids=["verify", "publish", "publish-index"],
+)
+def test_explicit_results_paths_outside_checkout_skip_confirmation(
+    monkeypatch, tmp_path, command
+):
+    monkeypatch.chdir(tmp_path)
+    argv = command(tmp_path)
+    monkeypatch.setattr(
+        "hhplab.cli.main._check_working_directory",
+        lambda **_: pytest.fail("explicit-path results command prompted about the checkout"),
+    )
+    monkeypatch.setattr(
+        "hhplab.results.verify.verify_bundle",
+        lambda _: VerificationReport("pass", "pass"),
+    )
+    monkeypatch.setattr("hhplab.results.publish.publish", lambda *args, **kwargs: {"status": "ok"})
+    monkeypatch.setattr(
+        "hhplab.results.publish.publish_index", lambda *args, **kwargs: {"status": "ok"}
+    )
+
+    result = RUNNER.invoke(app, argv)
+
+    assert result.exit_code == 0, result.output
+    assert isinstance(json.loads(result.output), dict)
+    assert "may not be the HHP-Lab project root" not in result.stderr
+
+
+def test_other_results_commands_keep_checkout_check(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("HHPLAB_NON_INTERACTIVE", raising=False)
+    checks = []
+    monkeypatch.setattr(
+        "hhplab.cli.main._check_working_directory",
+        lambda **kwargs: checks.append(kwargs["non_interactive"]),
+    )
+
+    result = RUNNER.invoke(app, ["results", "history", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["status"] == "ok"
+    assert checks == [False]
+
+
 def test_unsupported_capability_json(tmp_path):
     data = deepcopy(RECIPE)
     data["analyses"][0]["estimator"] = "2sls"

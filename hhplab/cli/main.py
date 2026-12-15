@@ -144,12 +144,13 @@ def main_callback(
         ),
     ] = False,
 ) -> None:
-    """Check working directory before running any command."""
+    """Set shared CLI options and check the working directory when needed."""
     _ = version
     if not isinstance(ctx.obj, dict):
         ctx.obj = {}
     ctx.obj["non_interactive"] = bool(non_interactive)
-    _check_working_directory(non_interactive=_is_non_interactive(ctx))
+    if ctx.invoked_subcommand != "results":
+        _check_working_directory(non_interactive=_is_non_interactive(ctx))
 
 
 register_commands(
