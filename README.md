@@ -182,6 +182,18 @@ Built-in defaults preserve the historical layout:
 - `asset_store_root = <project_root>/data`
 - `output_root = <project_root>/outputs`
 
+This checkout sets `output_root` to `~/HHP-Output` and leaves the asset store
+to your local configuration. To use an existing store, set
+`asset_store_root: ~/Data/hhplab` in `~/.config/hhplab/config.yaml` or export
+`HHPLAB_ASSET_STORE_ROOT` with your store's path.
+
+Git ignores both a local `data/` directory and a `data` symlink. Some older
+scripts read `data/` directly. If you use those scripts with an external
+store and the checkout has no `data` entry, link the same store from the
+repository root, for example with `ln -s "$HOME/Data/hhplab" data`.
+If you used the former tracked link to `/data/hhplab`, recreate that link
+locally after updating or configure that path in your user settings.
+
 Relative paths are resolved by source:
 
 - CLI flags and environment variables are relative to the current working directory
@@ -392,6 +404,7 @@ use `Housing-Inventory-Count` in place of `HIC-Counts` in their URLs.
 - `tests/`: regression coverage for CLI, aggregation, panel assembly, recipes, and metro logic
 - `HHP-Lab-manual/`: the full project manual
 - `data/`: default local asset store when built-in storage-root defaults are used
+- [Results specification archive](docs/archive/results-specs/README.md) lists earlier drafts and links to the current specifications.
 
 ## Development
 

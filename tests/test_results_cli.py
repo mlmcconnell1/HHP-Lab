@@ -106,6 +106,20 @@ def test_build_plan_explicit_cli_root_beats_recipe_root(recipe_path, tmp_path):
     assert json.loads(response.output)["output_root"] == str(cli_root)
 
 
+def test_recipe_plan_accepts_checkout_without_local_data(recipe_path, tmp_path, monkeypatch):
+    (tmp_path / "pyproject.toml").touch()
+    (tmp_path / "hhplab").mkdir()
+    monkeypatch.chdir(tmp_path)
+
+    response = RUNNER.invoke(
+        app, ["build", "recipe-plan", "--recipe", str(recipe_path), "--json"]
+    )
+
+    assert response.exit_code == 0, response.output
+    assert "may not be the HHP-Lab project root" not in response.stderr
+    assert json.loads(response.output)["output_root"]
+
+
 def test_recipe_plan_discovers_project_output_root_from_subdirectory(
     recipe_path, tmp_path, monkeypatch
 ):

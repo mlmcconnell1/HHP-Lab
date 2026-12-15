@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pandas as pd
@@ -69,9 +70,21 @@ class TestTigerIngestCommand:
 class TestBuildXwalksCommand:
     """Tests for the generate xwalks CLI command."""
 
-    def test_build_xwalks_uses_curated_prerequisites_without_build_flag(self):
+    def test_build_xwalks_uses_curated_prerequisites_without_build_flag(self, tmp_path):
         """Should fail on missing curated inputs, not on a retired build requirement."""
-        result = runner.invoke(app, ["generate", "xwalks"])
+        boundary = tmp_path / "boundary.parquet"
+        boundary.touch()
+        entry = SimpleNamespace(boundary_vintage="2025", path=boundary)
+        with (
+            runner.isolated_filesystem(temp_dir=tmp_path),
+            patch("hhplab.cli.generate.xwalks.list_boundaries", return_value=[entry]),
+            patch("hhplab.cli.generate.xwalks.gpd.read_parquet"),
+        ):
+            result = runner.invoke(
+                app,
+                ["generate", "xwalks", "--boundary", "2025"],
+                env={"HHPLAB_ASSET_STORE_ROOT": str(tmp_path / "assets")},
+            )
         assert result.exit_code == 1
         assert "--build" not in result.output
         assert "Tract file not found" in result.output

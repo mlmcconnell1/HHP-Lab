@@ -1,2 +1,2 @@
-asset_store_root: /data/hhplab
+# Leave asset_store_root to user configuration or the checkout's data directory.
 output_root: ~/HHP-Output

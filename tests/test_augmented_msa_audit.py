@@ -12,6 +12,7 @@ from hhplab.sources.augmented_msa_audit import (
     build_augmented_msa_pair_audit,
     load_hud_hic_supplement,
 )
+from hhplab.storage.config import load_config
 
 SIMPLE_ENDPOINTS = [
     {
@@ -83,7 +84,10 @@ def test_workbook_column_map_covers_every_study_year(year):
 
 
 def test_hud_workbook_reads_each_year_and_exposes_sha256():
-    supplement, sha256 = load_hud_hic_supplement(HIC_WORKBOOK)
+    workbook = load_config().asset_store_root / HIC_WORKBOOK.relative_to("data")
+    if not workbook.exists():
+        pytest.skip(f"External HUD workbook unavailable at {workbook}")
+    supplement, sha256 = load_hud_hic_supplement(workbook)
     assert set(supplement["year"].unique()) == set(range(2010, 2026))
     assert not supplement.duplicated(["coc_id", "year"]).any()
     assert len(sha256) == 64

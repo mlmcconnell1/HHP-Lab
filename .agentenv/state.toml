@@ -2,7 +2,7 @@ schema = 1
 
 [[managed_files]]
   path = ".gitignore"
-  sha256 = "6781e3ab366dda6972e35f7cfb4734e0f556d374c51de1626cb4cb3cd360c008"
+  sha256 = "4df5e44a35acb3b51332ef6bb8f476577e2acf8ef3b22a7451a999b5861b80c5"
   target = "gitignore"
   source_kind = "gitignore"
 

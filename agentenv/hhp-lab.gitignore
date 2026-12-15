@@ -1,4 +1,6 @@
 # Data files (downloaded/generated)
+# Also cover a local symlink at the checkout root.
+/data
 data/
 exports/
 /builds/

@@ -42,7 +42,6 @@ def _check_working_directory(*, non_interactive: bool = False) -> None:
     expected_markers = [
         cwd / "pyproject.toml",
         cwd / "hhplab",
-        cwd / "data",
     ]
     missing = [p for p in expected_markers if not p.exists()]
 

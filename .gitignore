@@ -47,6 +47,8 @@ $RECYCLE.BIN/
 .beads/.bv.lock
 # Source: agentenv/hhp-lab.gitignore
 # Data files (downloaded/generated)
+# Also cover a local symlink at the checkout root.
+/data
 data/
 exports/
 /builds/
