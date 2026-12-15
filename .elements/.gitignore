@@ -1,0 +1,7 @@
+# Elements local runtime data. Keep authored architecture and history trackable.
+/elements.structural.sqlite3
+/elements.structural.sqlite3-journal
+/elements.structural.sqlite3-wal
+/elements.structural.sqlite3-shm
+/snapshots/
+/*.lock
