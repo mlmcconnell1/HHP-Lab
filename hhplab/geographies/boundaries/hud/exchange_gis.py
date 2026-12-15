@@ -130,6 +130,7 @@ class _ArchiveSource:
     url: str
     raw_sha256: str
     file_size: int
+    downloaded_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -546,6 +547,7 @@ def _download_and_extract_zip(
         with httpx.Client(follow_redirects=True, timeout=120.0) as client:
             response = client.get(url)
             response.raise_for_status()
+            downloaded_at = datetime.now(UTC).isoformat()
             raw_sha256 = hashlib.sha256(response.content).hexdigest()
             file_size = len(response.content)
             with open(zip_path, "wb") as f:
@@ -562,7 +564,9 @@ def _download_and_extract_zip(
         logger.debug("Download failed for %s: %s", url, exc)
         return None
 
-    archive_source = _ArchiveSource(url=url, raw_sha256=raw_sha256, file_size=file_size)
+    archive_source = _ArchiveSource(
+        url=url, raw_sha256=raw_sha256, file_size=file_size, downloaded_at=downloaded_at
+    )
     # Isolate extraction by the bytes just downloaded so stale files already
     # present in output_dir cannot be mistaken for members of this archive.
     extract_dir = output_dir / f"{Path(zip_name).stem}_{raw_sha256[:12]}"
@@ -947,10 +951,12 @@ def ingest_hud_exchange(
     content_sha256: str | None = None
     content_size: int | None = None
     archive_sources: list[dict[str, str | int]] | None = None
+    acquisition: dict[str, str] = {}
 
     if use_arcgis:
         # Primary path: fetch from ArcGIS FeatureServer
         gdf, raw_pages = fetch_from_arcgis(boundary_vintage, show_progress=show_progress)
+        acquisition["downloaded_at"] = datetime.now(UTC).isoformat()
         source_url = ARCGIS_FEATURE_SERVICE_URL
 
         # Persist raw API snapshot per retention policy
@@ -995,11 +1001,14 @@ def ingest_hud_exchange(
             source_url = download.source_url
             content_sha256 = download.raw_sha256
             content_size = download.file_size
+            if len(download.archive_sources) == 1 and download.archive_sources[0].downloaded_at:
+                acquisition["downloaded_at"] = download.archive_sources[0].downloaded_at
             archive_sources = [
                 {
                     "source_url": source.url,
                     "raw_sha256": source.raw_sha256,
                     "file_size": source.file_size,
+                    **({"downloaded_at": source.downloaded_at} if source.downloaded_at else {}),
                 }
                 for source in download.archive_sources
             ]
@@ -1051,6 +1060,7 @@ def ingest_hud_exchange(
     from hhplab.storage.provenance import ProvenanceBlock
 
     provenance_extra: dict[str, Any] = {
+        **acquisition,
         "source_type": "hud_exchange_archive" if archive_sources is not None else (
             "local_boundary_input" if not use_arcgis else "hud_arcgis_api"
         ),
@@ -1119,6 +1129,7 @@ def ingest_hud_exchange(
         metadata={
             "boundary_vintage": boundary_vintage,
             "feature_count": len(gdf),
+            **acquisition,
             "source": source,
             "curated_path": str(output_path),
             **({"archive_sources": archive_sources} if archive_sources is not None else {}),

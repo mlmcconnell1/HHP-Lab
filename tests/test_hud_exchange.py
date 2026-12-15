@@ -347,8 +347,13 @@ class TestIngestHudExchange:
             lambda **kwargs: None,
         )
 
-    def test_ingest_with_skip_download(self):
+    def test_ingest_with_skip_download(self, monkeypatch):
         """Test ingestion with pre-downloaded data."""
+        observed = {}
+        monkeypatch.setattr(
+            "hhplab.geographies.boundaries.hud.exchange_gis.register_source",
+            lambda **kwargs: observed.update(kwargs),
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             raw_dir = Path(tmpdir) / "raw"
             curated_dir = Path(tmpdir)
@@ -365,6 +370,7 @@ class TestIngestHudExchange:
             )
 
             # Check output exists
+            assert "downloaded_at" not in observed["metadata"]
             assert result.exists()
             assert result.suffix == ".parquet"
 
@@ -537,6 +543,8 @@ class TestIngestHudExchange:
             return map_to_canonical_schema(source, today_label, mod.ARCGIS_SOURCE_REF), [b"page"]
 
         monkeypatch.setattr(mod, "fetch_from_arcgis", fake_fetch)
+        observed = {}
+        monkeypatch.setattr(mod, "register_source", lambda **kwargs: observed.update(kwargs))
         monkeypatch.setattr(
             mod,
             "write_api_snapshot",
@@ -550,6 +558,7 @@ class TestIngestHudExchange:
         )
 
         assert result.name == f"coc__B{today_label}.parquet"
+        assert datetime.fromisoformat(observed["metadata"]["downloaded_at"]).tzinfo == UTC
         saved = gpd.read_parquet(result)
         assert saved["boundary_vintage"].tolist() == [today_label]
         assert saved["source_ref"].tolist() == [mod.ARCGIS_SOURCE_REF]

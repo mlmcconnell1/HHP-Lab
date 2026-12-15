@@ -27,11 +27,20 @@ def record_cmd(
     manifest: Annotated[Path, typer.Option("--manifest", exists=True, dir_okay=False)],
     output_dir: Annotated[Path, typer.Option("--output-dir", file_okay=False)],
     registry: Annotated[Path | None, typer.Option("--registry", dir_okay=False)] = None,
+    receipt: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--receipt", exists=True, dir_okay=False,
+            help="Verified fetch receipt. Repeat for multiple files.",
+        ),
+    ] = None,
     use_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Write external source records from a release manifest."""
     try:
-        result = write_external_source_record(manifest, output_dir, registry_path=registry)
+        result = write_external_source_record(
+            manifest, output_dir, registry_path=registry, receipts=tuple(receipt or ())
+        )
     except (OSError, ExternalSourceRecordError) as exc:
         _emit({"status": "error", "error": str(exc)}, use_json)
         raise typer.Exit(2) from exc

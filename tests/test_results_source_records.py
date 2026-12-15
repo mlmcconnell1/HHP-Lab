@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -517,14 +518,79 @@ def test_fetch_reports_hash_mismatch_without_writing(tmp_path, monkeypatch):
     assert result["output_written"] is False
     assert "revised vintage" in result["explanation"]
     assert not output_path.exists()
+    assert not (tmp_path / "download.csv.receipt.json").exists()
     monkeypatch.setattr(
         urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"zillow source bytes")
     )
     record_id = record["source_records"][0]["record_id"]
-    assert fetch_recorded_source(record_path, record_id, output_path)["status"] == "verified"
+    fetched = fetch_recorded_source(record_path, record_id, output_path)
+    assert fetched["status"] == "verified"
+    receipt = Path(fetched["receipt"])
+    assert datetime.fromisoformat(fetched["retrieved_at"]).tzinfo == UTC
+    assert json.loads(receipt.read_bytes())["sha256"] == SHA256
+    original = build_external_source_record(
+        manifest_path, registry_path=registry_path, receipts=(receipt,)
+    )["source_records"][0]
+    assert original["access_date"] == "2026-12-12"
+    assert "verified_retrieved_at" not in original
     assert output_path.read_bytes() == b"zillow source bytes"
     with pytest.raises(ExternalSourceRecordError, match="already exists"):
         fetch_recorded_source(record_path, record_id, output_path)
+
+
+@pytest.mark.parametrize("fault", [None, "url", "sha256", "timestamp", "bytes", "record_id"])
+def test_verified_fetch_receipt_recovers_only_missing_access_date(tmp_path, monkeypatch, fault):
+    import urllib.request
+
+    manifest = _manifest(tmp_path / "release.json")
+    registry = tmp_path / "registry.parquet"
+    register_source(
+        "zori", SOURCE_URL, SHA256, source_name="Zillow", metadata={"vintage": "2025"},
+        registry_path=registry, redistribution=SourceRedistribution("restricted", "restricted"),
+        redistribution_evidence=(TERMS_EVIDENCE,),
+    )
+    before = write_external_source_record(manifest, tmp_path / "before", registry_path=registry)
+    assert before["status"] == "incomplete"
+    path = Path(before["external_sources_json"])
+    record_id = json.loads(path.read_bytes())["source_records"][0]["record_id"]
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"zillow source bytes")
+    )
+    download = tmp_path / "verified.csv"
+    result = fetch_recorded_source(path, record_id, download)
+    receipt = Path(result["receipt"])
+    if fault:
+        other = tmp_path / "other.csv"
+        other.write_bytes(b"different" if fault == "bytes" else download.read_bytes())
+        data = json.loads(receipt.read_bytes())
+        if fault != "bytes":
+            data["retrieved_at" if fault == "timestamp" else fault] = "invalid"
+        invalid = tmp_path / "other.csv.receipt.json"
+        invalid.write_text(json.dumps(data))
+        with pytest.raises(ExternalSourceRecordError, match="Cannot verify"):
+            build_external_source_record(manifest, registry_path=registry, receipts=(invalid,))
+        return
+    dest = tmp_path / "after"
+    cli = CliRunner().invoke(sources_app, [
+        "record", "--manifest", str(manifest), "--registry", str(registry),
+        "--output-dir", str(dest), "--receipt", str(receipt), "--json",
+    ])
+    assert cli.exit_code == 0, cli.output
+    row = json.loads((dest / "external-sources.json").read_bytes())["source_records"][0]
+    assert row["access_date"] == result["retrieved_at"][:10]
+    assert row["access_date_basis"] == "verified_redownload"
+    assert row["redistribution_status"] == "restricted"
+    assert "verified re-download" in (dest / "external-sources.md").read_text()
+
+
+def test_tiger_file_hash_is_used_for_publisher_replay(tmp_path):
+    registry = tmp_path / "registry.parquet"
+    register_source(
+        "census_county", SOURCE_URL, OTHER_SHA256, registry_path=registry,
+        metadata={"file_sha256": SHA256, "year": 2020},
+    )
+    record = build_external_source_record(_manifest(tmp_path / "m.json"), registry_path=registry)
+    assert record["source_records"][0]["sha256"] == SHA256
 
 
 def test_fetch_refuses_missing_or_ambiguous_record_before_network_access(tmp_path, monkeypatch):

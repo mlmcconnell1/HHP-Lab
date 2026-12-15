@@ -237,8 +237,13 @@ class TestMapToCanonicalSchema:
 class TestIngestHudOpendata:
     """Tests for ingest_hud_opendata function."""
 
-    def test_ingest_creates_geoparquet(self, mock_http_client, tmp_path):
+    def test_ingest_creates_geoparquet(self, mock_http_client, tmp_path, monkeypatch):
         """Test that ingestion creates a GeoParquet file."""
+        observed = {}
+        monkeypatch.setattr(
+            "hhplab.geographies.boundaries.hud.opendata_arcgis.register_source",
+            lambda **kwargs: observed.update(kwargs),
+        )
         snapshot_tag = current_snapshot_tag()
         output_path = ingest_hud_opendata(
             snapshot_tag=snapshot_tag,
@@ -246,6 +251,7 @@ class TestIngestHudOpendata:
             http_client=mock_http_client,
         )
 
+        assert datetime.fromisoformat(observed["metadata"]["downloaded_at"]).tzinfo == UTC
         assert output_path.exists()
         assert output_path.suffix == ".parquet"
         assert snapshot_tag in str(output_path)

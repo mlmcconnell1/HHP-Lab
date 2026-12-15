@@ -934,8 +934,9 @@ hhplab results sources record \
 The command writes `external-sources.json` and `external-sources.md`. Each
 entry under `inputs.source_manifests` can supply `source_files` or `inputs`
 keyed by file ID, with a `path` and lowercase `sha256` for each file.
-An access date requires recorded acquisition evidence from `download_date`
-or `downloaded_at`. A registry timestamp only dates registration. Conflicting
+The source registry records acquisition in `download_date` or `downloaded_at`
+when supplied by the downloader. Its `ingested_at` field dates registration.
+The results run ledger records analysis events and locks. Conflicting
 publisher, vintage, access or rights evidence requires review even when the
 file hashes agree.
 
@@ -951,6 +952,31 @@ its acquisition commands there. Each command fetches
 the source and compares its bytes with the recorded digest. A mismatch reports
 the expected and actual hashes, explains that the source may have been revised
 or moved, and does not write the mismatched bytes to the requested output path.
+
+### Missing historical download dates
+
+Keep the original date when known. A successful `results sources fetch`
+writes a UTC receipt beside the verified file as `<filename>.receipt.json`.
+For a source missing its original date, the publication standard accepts
+the verified re-download date when the exact publisher URL and file SHA-256
+match. Pass the receipt to a new inventory build. Repeat `--receipt` for
+additional sources. Keep each downloaded file beside its receipt.
+
+```sh
+hhplab results sources record \
+  --manifest /path/to/release_manifest.json \
+  --registry /path/to/source_registry.parquet \
+  --receipt /path/to/sources/list1_2023.xlsx.receipt.json \
+  --output-dir /path/to/new-inventory --json
+```
+
+The inventory rechecks the bytes, source identifier, URL and recorded digest.
+It labels recovered dates with `access_date_basis: verified_redownload`
+and preserves the timestamp in `verified_retrieved_at`. Receipts are local
+evidence. Review their origin before accepting a package. Neither the original
+registry nor the results ledger is rewritten. A local checksum check alone
+cannot recover an acquisition date. Identical selected rows, a matching ZIP
+contents digest or a successful model replay cannot replace a file hash match.
 
 ### Restricted source records
 

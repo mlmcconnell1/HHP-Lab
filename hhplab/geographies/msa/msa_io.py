@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -31,6 +32,7 @@ def download_delineation_rows(
 ) -> tuple[pd.DataFrame, str, int, Path]:
     """Download or read and parse the selected Census MSA delineation source."""
     spec = get_msa_source_spec(definition_version)
+    downloaded_at = None
     if source_file is not None:
         source_path = Path(source_file)
         raw_content = source_path.read_bytes()
@@ -41,6 +43,7 @@ def download_delineation_rows(
             response = client.get(source_url, follow_redirects=True)
             response.raise_for_status()
             raw_content = response.content
+            downloaded_at = datetime.now(UTC).isoformat()
 
     raw_path, content_sha256, content_size = persist_file_snapshot(
         raw_content,
@@ -68,6 +71,8 @@ def download_delineation_rows(
         )
 
     delineation_rows = parse_delineation_source(str(raw_path), definition_version)
+    if downloaded_at:
+        delineation_rows.attrs["downloaded_at"] = downloaded_at
     return delineation_rows, content_sha256, content_size, raw_path
 
 
@@ -94,6 +99,9 @@ def write_msa_artifacts(
         raw_path = Path("")
 
     spec = get_msa_source_spec(definition_version)
+    acquisition = {}
+    if downloaded_source and source_file is None and "downloaded_at" in delineation_df.attrs:
+        acquisition["downloaded_at"] = delineation_df.attrs["downloaded_at"]
     defs_df = build_definitions_df(delineation_df, definition_version)
     county_df = build_county_membership_df(delineation_df, definition_version)
 
@@ -107,6 +115,7 @@ def write_msa_artifacts(
         definition_version=definition_version,
         extra={
             "dataset_type": "msa_definition",
+            **acquisition,
             "source": spec.source_slug,
             "source_ref": spec.source_ref,
             "source_url": spec.source_url,
@@ -141,6 +150,7 @@ def write_msa_artifacts(
             file_size=content_size,
             local_path=str(raw_path),
             metadata={
+                **acquisition,
                 "definition_version": definition_version,
                 "source_release_date": spec.source_release_date,
                 "county_boundary_vintage": spec.geometry_vintage,

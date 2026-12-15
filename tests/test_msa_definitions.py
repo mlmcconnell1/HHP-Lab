@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import csv
+from datetime import UTC, datetime
 from io import BytesIO, StringIO
+from unittest.mock import MagicMock
 
 import geopandas as gpd
 import pandas as pd
@@ -127,6 +129,34 @@ def _workbook_bytes() -> bytes:
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         data.to_excel(writer, index=False, startrow=2)
     return buffer.getvalue()
+
+
+@pytest.mark.parametrize("local", [False, True], ids=["download", "existing-workbook"])
+def test_msa_acquisition_time_requires_a_download(tmp_path, monkeypatch, local):
+    from hhplab.geographies.msa import msa_io
+    from hhplab.storage.provenance import read_provenance
+
+    workbook = _workbook_bytes()
+    path = tmp_path / "supplied.xlsx"
+    path.write_bytes(workbook)
+    client = MagicMock()
+    client.return_value.__enter__.return_value.get.return_value.content = workbook
+    monkeypatch.setattr(msa_io.httpx, "Client", client)
+    monkeypatch.setattr(msa_io, "check_source_changed", lambda **kwargs: (False, {}))
+    captured = {}
+    monkeypatch.setattr(msa_io, "register_source", lambda **kwargs: captured.update(kwargs))
+    definitions, membership = msa_io.write_msa_artifacts(
+        base_dir=tmp_path, raw_root=tmp_path / "raw", source_file=path if local else None,
+        validate=False,
+    )
+    stamp = captured["metadata"].get("downloaded_at")
+    assert read_provenance(definitions).extra.get("downloaded_at") == stamp
+    assert read_provenance(membership).extra.get("downloaded_at") == stamp
+    if local:
+        client.assert_not_called()
+        assert stamp is None
+    else:
+        assert datetime.fromisoformat(stamp).tzinfo == UTC
 
 
 def _historical_csv(status: str = "1") -> str:

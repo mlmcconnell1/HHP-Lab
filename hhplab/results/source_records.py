@@ -16,7 +16,7 @@ import shutil
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -33,6 +33,8 @@ from hhplab.schema.redistribution import RedistributionStatus
 from hhplab.schema.results import canonical_bytes
 
 SCHEMA_VERSION = "external-sources/1"
+RECEIPT_SCHEMA = "source-download/1"
+RECEIPT_SUFFIX = ".receipt.json"
 # Archived files retain the metadata key in use when the release was built.
 PARQUET_PROVENANCE_KEYS = (b"hhplab_provenance", b"coclab_provenance")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -83,6 +85,7 @@ def build_external_source_record(
     manifest_path: Path | str,
     *,
     registry_path: Path | str | None = None,
+    receipts: tuple[Path, ...] = (),
 ) -> dict[str, Any]:
     """Build the public source record from a release manifest and source registry."""
     manifest_path = Path(manifest_path)
@@ -149,6 +152,8 @@ def build_external_source_record(
     source_records = sorted(
         records_by_key.values(), key=lambda item: (item["source_id"], item["record_id"])
     )
+    for path in receipts:
+        _apply_receipt(path, source_records)
     for record in source_records:
         record["manifest_inputs"].sort(key=lambda item: (item["manifest"], item["file_id"]))
         if record["redistribution_status"] == "unknown":
@@ -204,10 +209,13 @@ def write_external_source_record(
     output_dir: Path | str,
     *,
     registry_path: Path | str | None = None,
+    receipts: tuple[Path, ...] = (),
 ) -> dict[str, Any]:
     """Write ``external-sources.json`` and a readable Markdown inventory."""
     output_dir = Path(output_dir)
-    record = build_external_source_record(manifest_path, registry_path=registry_path)
+    record = build_external_source_record(
+        manifest_path, registry_path=registry_path, receipts=receipts
+    )
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "external-sources.json"
     markdown_path = output_dir / "external-sources.md"
@@ -255,7 +263,10 @@ def render_external_sources_markdown(record: Mapping[str, Any]) -> str:
                 source=_markdown_cell(source["source_id"]),
                 publisher=_markdown_cell(source["publisher"]),
                 release=_markdown_cell(source["release_label"]),
-                access=_markdown_cell(source["access_date"] or "not recorded"),
+                access=_markdown_cell(source["access_date"] or "not recorded") + (
+                    " (verified re-download)"
+                    if source.get("access_date_basis") == "verified_redownload" else ""
+                ),
                 sha=source["sha256"],
                 terms=terms,
                 status=source["redistribution_status"],
@@ -294,6 +305,39 @@ def render_external_sources_markdown(record: Mapping[str, Any]) -> str:
     return "\n".join(rows)
 
 
+def _apply_receipt(path: Path, records: list[dict[str, Any]]) -> None:
+    """Recheck the adjacent download and bind its timestamp to one source."""
+    try:
+        receipt = json.loads(path.read_bytes())
+        if not isinstance(receipt, dict) or receipt.get("schema_version") != RECEIPT_SCHEMA:
+            raise ValueError("unsupported receipt format")
+        if not path.name.endswith(RECEIPT_SUFFIX) or path.name == RECEIPT_SUFFIX:
+            raise ValueError(f"expected a file ending in {RECEIPT_SUFFIX}")
+        download = path.with_name(path.name.removesuffix(RECEIPT_SUFFIX))
+        matches = [
+            row for row in records
+            if row["record_id"] == receipt["record_id"] and row["url"] == receipt["url"]
+            and row["sha256"] == receipt["sha256"]
+        ]
+        if len(matches) != 1 or _sha256_file(download) != receipt["sha256"]:
+            raise ValueError("source identity or downloaded bytes do not match")
+        when = datetime.fromisoformat(receipt["retrieved_at"])
+        if when.tzinfo is None or when > datetime.now(UTC):
+            raise ValueError("expected a dated retrieval with a timezone in the past")
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        raise ExternalSourceRecordError(
+            f"Cannot verify {path}: {exc}. Fetch the source again into a new path."
+        ) from exc
+
+    source = matches[0]
+    if not source["access_date"] or source.get("access_date_basis") == "verified_redownload":
+        timestamp = when.astimezone(UTC).isoformat()
+        if timestamp > source.get("verified_retrieved_at", ""):
+            source["verified_retrieved_at"] = timestamp
+            source["access_date"] = timestamp[:10]
+            source["access_date_basis"] = "verified_redownload"
+
+
 def fetch_recorded_source(
     record_path: Path | str,
     record_id: str,
@@ -309,10 +353,12 @@ def fetch_recorded_source(
     source = matches[0]
     _validate_http_url(source["url"])
     output_path = Path(output_path)
-    if output_path.exists():
-        raise ExternalSourceRecordError(
-            f"output already exists; choose a new path: {output_path}"
-        )
+    receipt_path = output_path.with_name(output_path.name + RECEIPT_SUFFIX)
+    for target in (output_path, receipt_path):
+        if target.exists() or target.is_symlink():
+            raise ExternalSourceRecordError(
+                f"output already exists; choose a new path: {target}"
+            )
 
     from urllib.request import Request, urlopen
 
@@ -326,10 +372,19 @@ def fetch_recorded_source(
                     staged.write(chunk)
             actual_sha256 = digest.hexdigest()
             if actual_sha256 == source["sha256"]:
+                retrieved_at = datetime.now(UTC).isoformat()
                 output_path.parent.mkdir(parents=True, exist_ok=True)
                 staged.seek(0)
                 with output_path.open("xb") as output:
                     shutil.copyfileobj(staged, output)
+                with receipt_path.open("xb") as stream:
+                    stream.write(canonical_bytes({
+                        "schema_version": RECEIPT_SCHEMA,
+                        "record_id": record_id,
+                        "url": source["url"],
+                        "sha256": actual_sha256,
+                        "retrieved_at": retrieved_at,
+                    }))
     except (OSError, ValueError) as exc:
         raise ExternalSourceRecordError(f"source acquisition failed: {exc}") from exc
     expected_sha256 = source["sha256"]
@@ -351,6 +406,8 @@ def fetch_recorded_source(
         "record_id": record_id,
         "sha256": actual_sha256,
         "output": str(output_path),
+        "retrieved_at": retrieved_at,
+        "receipt": str(receipt_path),
     }
 
 
@@ -443,7 +500,7 @@ def _matching_registry_entries(
     entries: tuple[SourceRegistryEntry, ...] | list[SourceRegistryEntry],
     manifest_path: Path,
 ) -> tuple[list[SourceRegistryEntry], str | None]:
-    matches = [entry for entry in entries if entry.raw_sha256 == source_file.sha256]
+    matches = [entry for entry in entries if _file_digest(entry) == source_file.sha256]
     if matches:
         return matches, "source_sha256"
     path_matches = [
@@ -520,6 +577,16 @@ def _verified_manifest_input(source_file: ManifestSourceFile, manifest_path: Pat
     return None
 
 
+def _file_digest(entry: SourceRegistryEntry) -> str:
+    """A TIGER ZIP's stable content identity differs from its downloadable bytes."""
+    if entry.source_type == "census_county" and "file_sha256" in entry.metadata:
+        digest = entry.metadata["file_sha256"]
+        if not isinstance(digest, str) or not SHA256_PATTERN.fullmatch(digest):
+            raise ExternalSourceRecordError("Invalid TIGER county archive file SHA-256")
+        return digest
+    return entry.raw_sha256
+
+
 def _record_for_entry(
     entry: SourceRegistryEntry,
     source_file: ManifestSourceFile,
@@ -532,7 +599,7 @@ def _record_for_entry(
     status = _combined_status(terms.row_level, terms.aggregate)
     evidence = [item.to_dict() for item in permission.evidence]
     metadata = entry.metadata
-    sha256 = entry.raw_sha256
+    sha256 = _file_digest(entry)
     if not SHA256_PATTERN.fullmatch(sha256):
         raise ExternalSourceRecordError(
             f"source registry entry {source_id!r} has an invalid SHA-256"
@@ -641,6 +708,7 @@ def _entry_evidence_signature(entry: SourceRegistryEntry) -> str:
             "source_url": entry.source_url,
             "source_name": entry.source_name,
             "raw_sha256": entry.raw_sha256,
+            "file_sha256": _file_digest(entry),
             "source_id": source_id,
             "release_label": _release_label(entry),
             "access_date": _acquisition_date(entry),

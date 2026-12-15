@@ -1,5 +1,6 @@
 """TIGER/Line county geometry ingestion."""
 
+import hashlib
 import logging
 import tempfile
 import zipfile
@@ -59,6 +60,7 @@ def download_tiger_counties(
             response = client.get(url, follow_redirects=True)
             response.raise_for_status()
             raw_content = response.content
+            downloaded_at = datetime.now(UTC).isoformat()
             zip_path.write_bytes(raw_content)
 
         # Persist raw ZIP to data/raw/tiger/<year>/counties/
@@ -103,6 +105,8 @@ def download_tiger_counties(
 
     result = normalize_county_geometry(gdf, year)
     result.attrs["source_provenance"] = {
+        "downloaded_at": downloaded_at,
+        "file_sha256": hashlib.sha256(raw_content).hexdigest(),
         "source_url": url,
         "raw_sha256": content_sha256,
         "raw_path": str(raw_path),
@@ -200,6 +204,7 @@ def ingest_tiger_counties(year: int = 2023, raw_root: Path | None = None) -> Pat
         file_size=content_size,
         local_path=str(raw_path),
         metadata={
+            **gdf.attrs.get("source_provenance", {}),
             "year": year,
             "county_count": len(gdf),
             "curated_path": str(output_path),

@@ -256,7 +256,8 @@ def ingest_hud_opendata(
             client.close()
 
     # A retrieval that crosses UTC midnight cannot be labeled with its start date.
-    _resolve_snapshot_label(boundary_vintage, datetime.now(UTC))
+    downloaded_at = datetime.now(UTC)
+    _resolve_snapshot_label(boundary_vintage, downloaded_at)
 
     if not features:
         raise ValueError("No features returned from HUD Open Data API")
@@ -334,6 +335,7 @@ def ingest_hud_opendata(
             "boundary_vintage": boundary_vintage,
             "feature_count": len(features),
             "source": "hud_opendata",
+            "downloaded_at": downloaded_at.isoformat(),
             "curated_path": str(output_path),
         },
     )
