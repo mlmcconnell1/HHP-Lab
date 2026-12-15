@@ -13,7 +13,6 @@ from hhplab.sources.augmented_msa_counts import (
     build_augmented_msa_pair_ledger,
     inherit_matching_legacy_endpoint_overrides,
 )
-from scripts.run_augmented_msa_shelter_pilot import build_augmented_pairs, build_triplets
 
 PIT_ROWS = pd.DataFrame(
     {
@@ -313,9 +312,7 @@ def test_accepted_scope_review_does_not_override_missing_hic(endpoints_and_detai
     assert pair["pit_disposition"] == "accepted"
 
 
-def test_pair_count_exclusions_preserve_adjacent_counts_and_flow_into_lags(
-    endpoints_and_detail, tmp_path
-):
+def test_pair_count_exclusions_are_sourced_and_pair_specific(endpoints_and_detail):
     endpoints, _ = endpoints_and_detail
     denver = endpoints.query("area_id == 'augmented-19740' and year >= 2024")
     baseline = denver.query("year == 2024")
@@ -340,29 +337,30 @@ def test_pair_count_exclusions_preserve_adjacent_counts_and_flow_into_lags(
     decisions.loc[1, "first_year_pit_sheltered_exclusion"] = sheltered_exclusion
     decisions.loc[1, "first_year_shelter_beds_exclusion"] = bed_exclusion
     decisions.loc[1, "flags"] = "va_domiciliary_scope_harmonized"
-    ledger = build_augmented_msa_pair_ledger(
-        panel, MEMBERSHIPS.query("area_id == 'augmented-19740'"), pair_curation=decisions
-    )
-    panel_path = tmp_path / "panel.parquet"
-    ledger_path = tmp_path / "ledger.parquet"
-    panel.to_parquet(panel_path)
-    ledger.to_parquet(ledger_path)
+    membership = MEMBERSHIPS.query("area_id == 'augmented-19740'")
+    ledger = build_augmented_msa_pair_ledger(panel, membership, pair_curation=decisions)
+    adjacent = ledger.set_index("last_year")
+    corrected = adjacent.loc[2024]
 
-    pairs = build_augmented_pairs(panel_path, ledger_path)
-    eligible = pairs.loc[pairs["eligible"]].set_index("last_year")
-    earlier, corrected = eligible.loc[2023], eligible.loc[2024]
-    assert earlier["last_shelter_beds"] == HIC_ROWS.iloc[0]["hic_shelter_year_round_beds"]
-    assert earlier["last_pit_sheltered"] == PIT_ROWS.iloc[0]["pit_sheltered"]
-    assert corrected["first_pit_total"] == earlier["last_pit_total"] - sheltered_exclusion
-    assert corrected["first_pit_sheltered"] == earlier["last_pit_sheltered"] - sheltered_exclusion
-    assert corrected["first_pit_unsheltered"] == earlier["last_pit_unsheltered"]
-    assert corrected["first_shelter_beds"] == earlier["last_shelter_beds"] - bed_exclusion
-    assert corrected["d_beds"] == (
-        corrected["last_shelter_beds"] - earlier["last_shelter_beds"] + bed_exclusion
-    )
-    triplet = build_triplets(pairs, "area_id").set_index("last_year").loc[2025]
-    assert triplet["lag_d_beds"] == corrected["d_beds"]
-    assert "va_domiciliary_scope_harmonized" in triplet["analysis_flags"].split("|")
+    for year in (2023, 2025):
+        assert "va_domiciliary_scope_harmonized" not in adjacent.loc[year, "flags"].split("|")
+        assert pd.isna(adjacent.loc[year, "first_year_pit_sheltered_exclusion"])
+        assert pd.isna(adjacent.loc[year, "first_year_shelter_beds_exclusion"])
+    assert corrected["first_year_pit_sheltered_exclusion"] == sheltered_exclusion
+    assert corrected["first_year_shelter_beds_exclusion"] == bed_exclusion
+    assert corrected["evidence"] == "https://example.org/source"
+    assert "va_domiciliary_scope_harmonized" in corrected["flags"].split("|")
+    # The annual source rows remain untouched; downstream consumers apply the
+    # pair-specific count definition to the first endpoint only.
+    source_2023 = panel.query("area_id == 'augmented-19740' and year == 2023").iloc[0]
+    source_2024 = panel.query("area_id == 'augmented-19740' and year == 2024").iloc[0]
+    for source in (source_2023, source_2024):
+        assert source["pit_sheltered"] == PIT_ROWS.iloc[0]["pit_sheltered"]
+        assert source["shelter_beds"] == HIC_ROWS.iloc[0]["hic_shelter_year_round_beds"]
+
+    decisions.loc[1, "evidence"] = ""
+    with pytest.raises(ValueError, match="Provide a source and an integer exclusion"):
+        build_augmented_msa_pair_ledger(panel, membership, pair_curation=decisions)
 
 
 @pytest.mark.parametrize(

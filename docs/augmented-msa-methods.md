@@ -296,20 +296,45 @@ estimate is closest to one-for-one where New York and Chicago drive it, and
 about 60 per 100 beds elsewhere. The lagged association is not robust: it
 disappears without the largest bed changes.
 
-To reproduce the six exploratory comparisons at both timings, run
-`scripts/run_augmented_msa_shelter_pilot.py --outcome sheltered` with
-`--input-dir` pointing to the sheltered recipe inputs and the same
-`--benchmark-panel` and `--benchmark-accepted` files as the original
-pilot. Choose an empty `--output-dir`. Add `--public` for the audited
-projection. The default outcome remains unsheltered.
+The annual shelter study now runs in HF-Analysis. The command below replays
+the later sheltered candidate. The December 8 table above used earlier
+inputs in `recipe-inputs-sheltered2/`. Activate the isolated environment in
+the HF-Analysis README and adjust the checkout and input paths as needed.
+
+```sh
+A="$HOME/Source/HF-Analysis"
+E="$HOME/HHP-Output/sheltered-publication-eSaJDfqj/release"
+O=$(mktemp -d "$HOME/HHP-Output/sheltered-replay-XXXXXXXX") || exit 1
+src="$E/source"
+out="$O/sheltered-pilot"
+export PYTHONPATH="$A"
+python -m shared.augmented_msa_shelter_pilot \
+  --study-root "$A/shared" --input-dir "$src" \
+  --benchmark-panel "$src/benchmark_pairs.parquet" \
+  --benchmark-accepted "$src/benchmark_accepted_pairs.csv" \
+  --outcome sheltered --public --output-dir "$out"
+```
+
+`--study-root` locates the study-exclusion file. Sheltered curation is already
+represented in the prepared inputs. See `studies/sheltered/README.md` for
+bundle verification and downstream analysis. The December 8 exploratory
+estimates above used normal critical values. Results V2 uses clustered CR1
+standard errors and Student's t critical values, so its intervals are
+slightly wider.
+
+For historical source retrieval, HHP-Lab commit
+`ebbe741d964be3377c5a70b74bac47cbffd91d79` contains the superseded runner
+and its direct tests. From an HHP-Lab checkout, retrieve them with
+`git show ebbe741:scripts/run_augmented_msa_shelter_pilot.py`,
+`git show ebbe741:tests/test_run_augmented_msa_shelter_pilot.py`, and
+`git show ebbe741:tests/test_augmented_msa_counts.py`. HF-Analysis keeps the
+cohort and lag tests under `verification/`. HHP-Lab still tests the source
+ledger and retains its default curation files for existing callers.
 
 The capacity screen uses the ledger flags `sheltered_exceeds_year_round_beds`
 and `sheltered_non_year_round_capacity` on either pair in a triplet.
 For the 1,000-bed screen, test only the exposure used by the fit, which is
 the prior pair's bed change for a lagged fit. Apply first-year exclusions
-only to the affected pair. The December 8 intervals above used normal
-critical values. Results V2 uses clustered CR1 standard errors and Student's
-t critical values, so its confidence intervals are slightly wider.
 
 The final rent pilot package is
 `~/HHP-Output/augmented-msa-v1-20261201/rent-pilot-final/`. Its strict sample
