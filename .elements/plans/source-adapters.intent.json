@@ -1,0 +1,92 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:sources:cde_hse_contract",
+      "revision_id": "revision:sources:cde_hse_contract:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:sources",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "homeless_enrollment_contract",
+      "repo_relative_path": "hhplab/sources/cde/homeless_enrollment_contract.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "recorded_at": "2026-12-15T18:26:01Z",
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [],
+        "layer": "domain",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Declare California enrollment source identity, school year coverage, county keys and dwelling measures.",
+        "revision_reason": "coclab-fas7g shares one source contract between the covariate catalog and ingestion.",
+        "source_spec": "README.md"
+      }
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:sources:cde_hse",
+      "revision_id": "revision:sources:cde_hse:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:sources",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "homeless_enrollment",
+      "repo_relative_path": "hhplab/sources/cde/homeless_enrollment.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "recorded_at": "2026-12-15T18:26:01Z",
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": ["hhplab.sources.cde.homeless_enrollment_contract"],
+        "layer": "domain",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Normalize CDE county enrollment by school year and reporting category, preserve suppression and validate dwelling totals.",
+        "revision_reason": "coclab-fas7g isolates provider file validation from shared covariate storage.",
+        "source_spec": "README.md"
+      }
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:sources:hud_retrieval",
+      "revision_id": "revision:sources:hud_retrieval:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:sources",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "retrieval",
+      "repo_relative_path": "hhplab/sources/hud/retrieval.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "recorded_at": "2026-12-15T18:26:01Z",
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [],
+        "layer": "domain",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Verify fresh HUD PIT and HIC downloads against archived workbooks and issue hash receipts without changing the archive.",
+        "revision_reason": "coclab-dfaw0 records the isolated workbook verifier introduced by coclab-4j1go.",
+        "source_spec": "README.md"
+      }
+    }
+  ]
+}

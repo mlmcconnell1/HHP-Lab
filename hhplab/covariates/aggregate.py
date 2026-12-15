@@ -28,6 +28,7 @@ from hhplab.sources.bls.qcew.contract import (
     QCEW_DERIVED_MEASURE_COLUMNS,
     QCEW_SOURCE_ID,
 )
+from hhplab.sources.cde.homeless_enrollment_contract import CA_CDE_HSE_SOURCE_ID
 from hhplab.sources.census.bps.census_bps_contract import (
     CENSUS_BPS_CLASS_UNIT_COLUMNS,
     CENSUS_BPS_CLASS_VALUE_COLUMNS,
@@ -105,6 +106,12 @@ def aggregate_covariate_source(
     handled by an explicit recipe crosswalk/resample step.
     """
     spec = covariate_source_spec(source_id)
+    if source_id == CA_CDE_HSE_SOURCE_ID and target_geo == "msa":
+        raise ValueError(
+            "CDE homeless enrollment rows contain overlapping reporting categories "
+            "and cannot be summed directly to MSA totals. Filter to one reporting "
+            "category, then use an explicit county-to-MSA workflow."
+        )
     if target_geo not in {"county", "coc", "state", "msa"}:
         raise ValueError(
             "Unsupported covariate target geography "
@@ -170,6 +177,11 @@ def aggregate_covariate_source(
         "year",
         *spec.measure_columns,
     ]
+    if source_id == CA_CDE_HSE_SOURCE_ID:
+        required.extend([
+            "reporting_category", "academic_year", "dwelling_counts_complete",
+            *(f"{name}_suppressed" for name in spec.measure_columns),
+        ])
     missing = [column for column in required if column not in df.columns]
     if missing:
         raise ValueError(f"Curated covariate file missing required columns: {missing}")

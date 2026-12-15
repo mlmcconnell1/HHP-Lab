@@ -923,8 +923,11 @@ hhplab results sources record \
 The command writes `external-sources.json` and `external-sources.md`. A raw
 input binds to a registry source by exact SHA-256. A derived input is linked to
 an upstream registry record only after the local derived file matches its
-manifest SHA-256 and all registry history for its curated path identifies one
-upstream SHA-256. A path match alone never selects among revised source files.
+manifest SHA-256. For Parquet files with a single recorded raw download, the
+embedded raw SHA-256 and any recorded download URL must match the registry.
+The embedded download time identifies the acquisition used for that file.
+Without a recorded raw digest, registry history for the curated path must
+identify one upstream source. A path alone never selects among revisions.
 The JSON record includes a shell-safe acquisition command. Running that command fetches
 the source and compares its bytes with the recorded digest. A mismatch reports
 the expected and actual hashes, explains that the source may have been revised

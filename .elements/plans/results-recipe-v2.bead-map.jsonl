@@ -42,3 +42,5 @@
 {"key": "augmented-msa-architecture", "id": "coclab-oiovz", "depends_on": ["coclab-fuu2q"], "intent_ids": ["intent:augmented-msa:geography", "intent:augmented-msa:audit", "intent:augmented-msa:controls", "intent:augmented-msa:flags", "intent:augmented-msa:sheltered", "intent:site-universe:input_resolver"]}
 {"key": "release-package-audit", "id": "coclab-release-data-tiers-irlvy.2", "depends_on": [], "intent_ids": ["intent:release:package_audit", "intent:results-v2:cli_results"]}
 {"key": "release-source-records", "id": "coclab-release-data-tiers-irlvy.3", "depends_on": [], "intent_ids": ["intent:release:source_records", "intent:release:cli_sources", "intent:results-v2:cli_results"]}
+{"key": "cde-homeless-enrollment", "id": "coclab-fas7g", "depends_on": [], "intent_ids": ["intent:sources:cde_hse_contract", "intent:sources:cde_hse"]}
+{"key": "hud-workbook-retrieval", "id": "coclab-dfaw0", "depends_on": [], "intent_ids": ["intent:sources:hud_retrieval"]}

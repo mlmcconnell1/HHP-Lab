@@ -20,16 +20,6 @@ results_app = typer.Typer(help="Check, run, verify and publish reproducible resu
 results_app.add_typer(sources_app, name="sources")
 
 
-@results_app.callback()
-def results_callback(ctx: typer.Context) -> None:
-    """Check the checkout for results commands that rely on project context."""
-    if ctx.invoked_subcommand in {"verify", "publish", "publish-index"}:
-        return
-    from hhplab.cli.main import _check_working_directory, _is_non_interactive
-
-    _check_working_directory(non_interactive=_is_non_interactive(ctx))
-
-
 RecipeOption = Annotated[Path, typer.Option("--recipe", "-r", help="RecipeV2 YAML file.")]
 JsonOption = Annotated[bool, typer.Option("--json", help="Emit structured JSON.")]
 RootOption = Annotated[Path | None, typer.Option("--outputs-root", help="Results and ledger root.")]

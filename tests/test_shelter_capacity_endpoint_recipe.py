@@ -74,6 +74,59 @@ def _recipe():
     return load_recipe(RECIPE_PATH)
 
 
+def test_shelter_beds_use_hud_aggregate_through_coc_and_site_binding() -> None:
+    recipe = _recipe()
+    plan = next(pipeline for pipeline in recipe.pipelines if pipeline.id == "build_coc_panel")
+    hic_resample = next(
+        step
+        for step in plan.steps
+        if step.kind == "resample" and step.dataset == "hic"
+    )
+    hic_binding = recipe.panels["cbsa"].site_year.outcomes.hic
+
+    assert list(hic_resample.measures) == ["hic_shelter_year_round_beds"]
+    assert hic_binding.measures == ["hic_shelter_year_round_beds"]
+    coc_target = next(target for target in recipe.targets if target.id == "coc")
+    assert "hic_shelter_year_round_beds" in coc_target.panel_policy.output_columns
+    shelter_spec = next(spec for spec in recipe.derive if spec.id == "beds_shelter")
+    assert shelter_spec.of == ["hic_shelter_year_round_beds"]
+
+
+def test_beds_shelter_preserves_combined_hic_total_when_components_are_zero() -> None:
+    aggregate_beds = 742
+    frame = pd.DataFrame(
+        {
+            "geo_id": ["COC1"],
+            "year": [2011],
+            "hic_shelter_year_round_beds": [aggregate_beds],
+            "hic_es_year_round_beds": [0],
+            "hic_th_year_round_beds": [0],
+            "hic_sh_year_round_beds": [0],
+        }
+    )
+    shelter_spec = next(
+        spec.model_dump(mode="json", by_alias=True, exclude_none=True)
+        for spec in _recipe().derive
+        if spec.id == "beds_shelter"
+    )
+    result = derive_panel(
+        apply_masks(frame, [], panel_name="cbsa", geo_key="geo_id", time_key="year"),
+        [shelter_spec],
+        panel_name="cbsa",
+        geo_key="geo_id",
+        time_key="year",
+        input_measures={
+            "hic_shelter_year_round_beds": {
+                "units": "beds",
+                "aggregation_semantics": "extensive",
+                "source_lineage": ["hic_shelter_year_round_beds"],
+            }
+        },
+    )["frame"]
+
+    assert result.loc[0, "beds_shelter"] == aggregate_beds
+
+
 def _derive_endpoint_state(*, with_prior_annotation: bool = False) -> dict:
     recipe = _recipe()
     frame = pd.DataFrame.from_records(

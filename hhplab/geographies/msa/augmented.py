@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -862,6 +863,32 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _augmented_msa_reproduction_command(
+    output_path: Path,
+    data_root: Path,
+    *,
+    documented_footprints_path: Path | None = None,
+    documented_pep_path: Path | None = None,
+) -> str:
+    """Build a replay command that retains every optional source input."""
+    arguments = [
+        json.dumps(str(output_path) + "-replay"),
+        f"data_dir={json.dumps(str(data_root))}",
+    ]
+    if documented_footprints_path is not None and documented_pep_path is not None:
+        arguments.extend(
+            (
+                f"documented_footprints_path={json.dumps(str(documented_footprints_path))}",
+                f"documented_pep_path={json.dumps(str(documented_pep_path))}",
+            )
+        )
+    script = (
+        "from hhplab.geographies.msa.augmented import materialize_augmented_msa_artifacts; "
+        f"materialize_augmented_msa_artifacts({', '.join(arguments)})"
+    )
+    return shlex.join(["uv", "run", "python", "-c", script])
+
+
 def materialize_augmented_msa_artifacts(
     output_dir: Path | str,
     *,
@@ -1212,11 +1239,15 @@ def materialize_augmented_msa_artifacts(
         },
         "artifacts": {name: len(frame) for name, frame in artifacts.items()},
         "area_geometry_rows": len(area_geometries),
-        "reproduction": (
-            "uv run python -c 'from hhplab.geographies.msa.augmented import "
-            "materialize_augmented_msa_artifacts; "
-            f"materialize_augmented_msa_artifacts({json.dumps(str(output_path) + '-replay')}, "
-            f"data_dir={json.dumps(str(data_root))})'"
+        "reproduction": _augmented_msa_reproduction_command(
+            output_path,
+            data_root,
+            documented_footprints_path=(
+                Path(documented_footprints_path) if documented_footprints_path is not None else None
+            ),
+            documented_pep_path=(
+                Path(documented_pep_path) if documented_pep_path is not None else None
+            ),
         ),
     }
     (output_path / "source_manifest.json").write_text(json.dumps(source_manifest, indent=2) + "\n")

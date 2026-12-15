@@ -7,6 +7,8 @@ import io
 import json
 from pathlib import Path
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from typer.testing import CliRunner
 
@@ -229,6 +231,51 @@ def test_derived_artifact_links_only_after_its_manifest_hash_is_verified(tmp_pat
     input_file = source["manifest_inputs"][0]
     assert input_file["sha256"] == derived_sha256
     assert input_file["binding"] == "unique_curated_path"
+
+
+@pytest.mark.parametrize(
+    "key,raw_hash,url,changed,accepted",
+    [
+        pytest.param(b"hhplab_provenance", SHA256, SOURCE_URL, False, True, id="current"),
+        pytest.param(b"coclab_provenance", SHA256, SOURCE_URL, False, True, id="archived"),
+        pytest.param(b"hhplab_provenance", OTHER_SHA256, SOURCE_URL, False, False, id="raw"),
+        pytest.param(b"hhplab_provenance", SHA256, SOURCE_URL + "x", False, False, id="url"),
+        pytest.param(b"hhplab_provenance", SHA256, SOURCE_URL, True, False, id="changed"),
+    ],
+)
+def test_embedded_download_requires_verified_artifact_and_registry(
+    tmp_path, key, raw_hash, url, changed, accepted
+):
+    registry = tmp_path / "registry.parquet"
+    _registry(registry)
+    artifact = tmp_path / "archived.parquet"
+    download_date = "2026-03-04"
+    extra = {
+        "raw_sha256": raw_hash,
+        "download_url": url,
+        "downloaded_at": f"{download_date}T01:02:03Z",
+    }
+    table = pa.table({"value": [1]}).replace_schema_metadata(
+        {key: json.dumps({"extra": extra}).encode()}
+    )
+    pq.write_table(table, artifact)
+    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    item = {"path": artifact.name, "sha256": OTHER_SHA256 if changed else digest}
+    manifest = tmp_path / "release_manifest.json"
+    inputs = {"source_manifests": {"controls": {"inputs": {"zori": item}}}}
+    manifest.write_text(json.dumps({"inputs": inputs}))
+
+    record = build_external_source_record(manifest, registry_path=registry)
+    if not accepted:
+        assert record["status"] == "incomplete"
+        assert not record["source_records"]
+        return
+    (source,) = record["source_records"]
+    assert source["sha256"] == SHA256
+    assert source["access_date"] == download_date
+    assert source["redistribution_status"] == "restricted"
+    assert source["manifest_inputs"][0]["binding"] == "embedded_raw_sha256"
+    assert source["manifest_inputs"][0]["sha256"] == digest
 
 
 def test_derived_artifact_path_does_not_select_between_revised_raw_hashes(tmp_path):

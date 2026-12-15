@@ -86,6 +86,7 @@ from hhplab.storage.provenance import (
 runner = CliRunner()
 
 EXPECTED_COVARIATE_SOURCES = {
+    "ca_cde_homeless_enrollment": ("county", "homeless_student_enrollment"),
     "eviction_lab": ("county", "eviction_filings"),
     "eviction_lab_national": ("county", "eviction_filings"),
     "census_bps": ("county", "permitted_units"),

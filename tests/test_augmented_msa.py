@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shlex
+
 import pandas as pd
 import pytest
 from geopandas import GeoDataFrame
@@ -9,12 +11,46 @@ from shapely.geometry import box
 
 from hhplab.geographies.msa.augmented import (
     AUGMENTED_ROSTER_VERSION,
+    _augmented_msa_reproduction_command,
     build_augmented_area_county_crosswalk,
     build_augmented_msa_candidates,
     build_augmented_msa_memberships,
     build_augmented_msa_roster,
     summarize_augmented_msa_coverage,
 )
+
+
+def test_reproduction_command_preserves_documented_reporting_inputs(tmp_path, monkeypatch):
+    from hhplab.geographies.msa import augmented
+
+    input_dir = tmp_path / "owner's curated data"
+    footprints_path = input_dir / "documented footprints.csv"
+    pep_path = input_dir / "county subdivision estimates.csv"
+    calls = []
+    monkeypatch.setattr(
+        augmented,
+        "materialize_augmented_msa_artifacts",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    command = _augmented_msa_reproduction_command(
+        tmp_path / "owner's artifacts",
+        input_dir,
+        documented_footprints_path=footprints_path,
+        documented_pep_path=pep_path,
+    )
+    command_args = shlex.split(command)
+    assert command_args[:4] == ["uv", "run", "python", "-c"]
+    exec(command_args[4], {})
+
+    assert calls == [(
+        (str(tmp_path / "owner's artifacts-replay"),),
+        {
+            "data_dir": str(input_dir),
+            "documented_footprints_path": str(footprints_path),
+            "documented_pep_path": str(pep_path),
+        },
+    )]
 
 
 def _crosswalk_rows() -> pd.DataFrame:

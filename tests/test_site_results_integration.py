@@ -28,6 +28,9 @@ from hhplab.results.runner import run_results
 from hhplab.results.verify import verify_bundle
 from hhplab.schema.redistribution import (
     PUBLIC_DATA_TERMS,
+    PermissionSource,
+    PermissionTermsOrigin,
+    RedistributionEvidence,
     RedistributionStatus,
     SourceRedistribution,
 )
@@ -544,9 +547,20 @@ def test_withheld_site_inputs_replay_as_partial(
                 RedistributionStatus.RESTRICTED,
                 RedistributionStatus.ALLOWED,
             )
+        permissions = {
+            source: PermissionSource(
+                policy.row_level,
+                policy.aggregate,
+                PermissionTermsOrigin.CATALOG,
+                (RedistributionEvidence(
+                    "https://example.org/terms", "2026-11-20", "Synthetic site replay"
+                ),),
+            )
+            for source, policy in terms.items()
+        }
         return original_write_bundle(
             bundle_dir,
-            replace(payload, private=False, source_terms=terms),
+            replace(payload, private=False, source_terms=terms, source_permissions=permissions),
         )
 
     monkeypatch.setattr("hhplab.results.runner.write_bundle", write_with_source_panel_withheld)

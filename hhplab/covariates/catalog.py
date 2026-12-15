@@ -30,6 +30,15 @@ from hhplab.sources.cdc.overdose_contract import (
     CDC_OVERDOSE_SOURCE_PAGE,
     CDC_OVERDOSE_SOURCE_URL,
 )
+from hhplab.sources.cde.homeless_enrollment_contract import (
+    CA_CDE_HSE_FIRST_YEAR,
+    CA_CDE_HSE_MEASURE_COLUMNS,
+    CA_CDE_HSE_PRODUCT,
+    CA_CDE_HSE_PROVIDER,
+    CA_CDE_HSE_REQUIRED_COLUMNS,
+    CA_CDE_HSE_SOURCE_ID,
+    CA_CDE_HSE_SOURCE_PAGE,
+)
 from hhplab.sources.census.bps.census_bps_contract import (
     CENSUS_BPS_MEASURE_COLUMNS,
     CENSUS_BPS_PRODUCT,
@@ -119,6 +128,36 @@ class CovariateSourceSpec:
 
 
 COVARIATE_SOURCE_SPECS: dict[str, CovariateSourceSpec] = {
+    CA_CDE_HSE_SOURCE_ID: CovariateSourceSpec(
+        source_id=CA_CDE_HSE_SOURCE_ID,
+        provider=CA_CDE_HSE_PROVIDER,
+        product=CA_CDE_HSE_PRODUCT,
+        topic="homelessness",
+        native_geo="county",
+        first_year=CA_CDE_HSE_FIRST_YEAR,
+        last_year=None,
+        source_page=CA_CDE_HSE_SOURCE_PAGE,
+        source_url=CA_CDE_HSE_SOURCE_PAGE,
+        required_columns=CA_CDE_HSE_REQUIRED_COLUMNS,
+        measure_columns=CA_CDE_HSE_MEASURE_COLUMNS,
+        measure_aggregations={
+            "cumulative_enrollment": "extensive_sum",
+            "homeless_student_enrollment": "extensive_sum",
+            "temporarily_doubled_up": "extensive_sum",
+            "temporary_shelters": "extensive_sum",
+            "hotels_motels": "extensive_sum",
+            "temporarily_unsheltered": "extensive_sum",
+            "missing_unknown": "extensive_sum",
+        },
+        recommended_align="academic_year_ending",
+        notes=(
+            "California Department of Education county-level homeless student "
+            "enrollment by dwelling type. Rows retain CDE reporting categories and "
+            "academic-year vintages; asterisk-suppressed cells remain null with "
+            "explicit suppression indicators. County totals across reporting "
+            "categories are not additive."
+        ),
+    ),
     "eviction_lab": CovariateSourceSpec(
         source_id="eviction_lab",
         provider="eviction_lab",

@@ -35,19 +35,24 @@ def _escape(value: Any) -> str:
     return html.escape(_safe_text(value), quote=True)
 
 
-def _display(value: Any) -> str:
+def _display(value: Any, *, null_label: str = "Not evaluated") -> str:
     if value is None:
-        return "Not evaluated"
+        return null_label
     if isinstance(value, (Mapping, list, tuple)):
         return canonical_json(value)
     return str(value)
+
+
+def _display_cell(row: Mapping[str, Any], column: str) -> str:
+    null_label = "" if column.endswith("_reason") or column == "reason" else "Not evaluated"
+    return _display(row.get(column), null_label=null_label)
 
 
 def _table(rows: Sequence[Mapping[str, Any]], columns: Sequence[str]) -> str:
     header = "".join(f"<th>{_escape(column)}</th>" for column in columns)
     body = "".join(
         "<tr>"
-        + "".join(f"<td>{_escape(_display(row.get(column)))}</td>" for column in columns)
+        + "".join(f"<td>{_escape(_display_cell(row, column))}</td>" for column in columns)
         + "</tr>"
         for row in rows
     )
@@ -66,7 +71,7 @@ def render_tables(tables: Mapping[str, Sequence[Mapping[str, Any]]]) -> dict[str
         writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
         for row in rows:
-            writer.writerow({column: _display(row[column]) for column in columns})
+            writer.writerow({column: _display_cell(row, column) for column in columns})
         filename = TABLE_NAMES[name]
         artifacts[f"{filename}.csv"] = stream.getvalue().encode("utf-8")
         artifacts[f"{filename}.html"] = _document(filename, _table(rows, columns)).encode("utf-8")

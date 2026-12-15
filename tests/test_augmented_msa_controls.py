@@ -325,6 +325,46 @@ def test_zori_support_is_fixed_and_every_supported_county_must_be_complete():
     assert a1["missing_counties"] == "01003"
 
 
+def test_zori_aggregation_is_exactly_reproducible_when_input_rows_are_reordered():
+    from pandas.testing import assert_frame_equal
+
+    from hhplab.sources.augmented_msa_controls import aggregate_zori_to_area
+
+    dates = pd.date_range("2019-01-01", "2020-12-01", freq="MS")
+    county_values = {
+        "01001": [100.0 + month / 10 for month in range(len(dates))],
+        "01003": [200.0 + month / 7 for month in range(len(dates))],
+        "01005": [300.0 + month / 13 for month in range(len(dates))],
+    }
+    zori = pd.DataFrame(
+        [
+            {"county_fips": county, "date": date, "zori": value}
+            for county, values in county_values.items()
+            for date, value in zip(dates, values, strict=True)
+        ]
+    )
+    population = pd.DataFrame({
+        "county_fips": ["01001", "01003", "01005"],
+        "year": [2020, 2020, 2020],
+        "population": [1701, 1003, 3007],
+    })
+    crosswalk = pd.DataFrame({
+        "area_id": ["A1", "A1", "A1"],
+        "county_fips": ["01001", "01003", "01005"],
+        "resident_population_fraction": [0.1, 0.2, 0.7],
+    })
+
+    original = aggregate_zori_to_area(zori, population, crosswalk, years=[2019, 2020])
+    reordered = aggregate_zori_to_area(
+        zori.sample(frac=1, random_state=91).reset_index(drop=True),
+        population.sample(frac=1, random_state=37).reset_index(drop=True),
+        crosswalk.sample(frac=1, random_state=53).reset_index(drop=True),
+        years=[2020, 2019],
+    )
+
+    assert_frame_equal(original, reordered, check_exact=True)
+
+
 def test_documented_footprint_loader_enforces_release_roster(tmp_path):
     path = tmp_path / "footprints.csv"
     DOCUMENTED_MUNICIPALITIES.to_csv(path, index=False)

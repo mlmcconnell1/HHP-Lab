@@ -14,6 +14,7 @@ import typer
 
 from hhplab import __version__
 from hhplab.cli.commands import register_commands
+from hhplab.cli.results import results_app
 
 # Suppress known PyArrow warnings on macOS (sysctlbyname failures in sandboxed environments)
 # These are harmless warnings about CPU cache detection that don't affect functionality.
@@ -149,6 +150,13 @@ def main_callback(
         ctx.obj = {}
     ctx.obj["non_interactive"] = bool(non_interactive)
     if ctx.invoked_subcommand != "results":
+        _check_working_directory(non_interactive=_is_non_interactive(ctx))
+
+
+@results_app.callback()
+def results_callback(ctx: typer.Context) -> None:
+    """Check the checkout only for Results commands that need project context."""
+    if ctx.invoked_subcommand not in {"verify", "publish", "publish-index"}:
         _check_working_directory(non_interactive=_is_non_interactive(ctx))
 
 

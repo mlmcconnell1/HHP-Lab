@@ -27,6 +27,14 @@ from hhplab.sources.bls.qcew.contract import (
     QCEW_SOURCE_ID,
     QCEW_TOTAL_COVERED_OWN_CODE,
 )
+from hhplab.sources.cde.homeless_enrollment import (
+    cde_hse_files,
+    normalize_cde_hse_files,
+)
+from hhplab.sources.cde.homeless_enrollment_contract import (
+    CA_CDE_HSE_DOWNLOAD_URL_TEMPLATE,
+    CA_CDE_HSE_SOURCE_ID,
+)
 from hhplab.sources.census.bps.census_bps_contract import (
     CENSUS_BPS_ANNUAL_FILE_GLOB,
     CENSUS_BPS_BUILDING_COLUMNS,
@@ -225,6 +233,15 @@ def ingest_covariate_source(
             force=force,
         )
 
+    if source_id == CA_CDE_HSE_SOURCE_ID:
+        return _ingest_ca_cde_hse(
+            source_path,
+            spec=spec,
+            destination=Path(output_path) if output_path is not None else None,
+            output_dir=output_dir,
+            force=force,
+        )
+
     if source_id == CENSUS_BPS_SOURCE_ID and _is_census_bps_raw_path(source_path):
         return _ingest_census_bps(
             source_path,
@@ -360,6 +377,77 @@ def _finalize_covariate_curated(
         },
     )
     return destination
+
+
+def _ingest_ca_cde_hse(
+    source_path: Path,
+    *,
+    spec: CovariateSourceSpec,
+    destination: Path | None,
+    output_dir: Path | str | None,
+    force: bool,
+) -> Path:
+    """Parse official CDE HSE annual files into county/category curated rows."""
+    paths = cde_hse_files(source_path)
+    if not paths:
+        raise ValueError(
+            "No CDE HSE annual files found. Expected hseYYYY.txt files. "
+            f"Download files from {spec.source_page} and pass their directory as --raw-path."
+        )
+    result = normalize_cde_hse_files(paths)
+    years_present = sorted(result["year"].unique().tolist())
+    if destination is None:
+        base = curated_dir("covariates") if output_dir is None else Path(output_dir)
+        destination = base / covariate_curated_filename(
+            spec.source_id, min(years_present), max(years_present)
+        )
+    if destination.exists() and not force:
+        return destination
+    raw_hashes = {path.name: _sha256(path) for path in paths}
+    if source_path.is_dir():
+        digest = hashlib.sha256()
+        for path in paths:
+            digest.update(path.name.encode("utf-8"))
+            digest.update(bytes.fromhex(raw_hashes[path.name]))
+        raw_sha256 = digest.hexdigest()
+    else:
+        raw_sha256 = raw_hashes[source_path.name]
+    result["geo_type"] = spec.native_geo
+    result["geo_id"] = result["county_fips"]
+    result["state_fips"] = "06"
+    file_size = sum(path.stat().st_size for path in paths)
+    return _finalize_covariate_curated(
+        result,
+        spec=spec,
+        source_path=source_path,
+        destination=destination,
+        raw_sha256=raw_sha256,
+        file_size=file_size,
+        provenance_extra={
+            "years_present": years_present,
+            "academic_years": sorted(result["academic_year"].unique().tolist()),
+            "row_grain": "county_fips x academic_year x reporting_category",
+            "county_level_filter": {
+                "aggregate_level": "C",
+                "charter_school": "All",
+                "dass": "All",
+            },
+            "suppression_marker": "*",
+            "suppressed_cells": {
+                column: int(result[f"{column}_suppressed"].sum())
+                for column in spec.measure_columns
+                if f"{column}_suppressed" in result.columns
+            },
+            "raw_files": [
+                {
+                    "name": path.name,
+                    "sha256": raw_hashes[path.name],
+                    "url": CA_CDE_HSE_DOWNLOAD_URL_TEMPLATE.format(school_year=path.stem[3:]),
+                }
+                for path in paths
+            ],
+        },
+    )
 
 
 def _is_census_bps_raw_path(source_path: Path) -> bool:

@@ -830,9 +830,12 @@ def aggregate_zori_to_area(
     complete_key_frame = pd.DataFrame(
         sorted(complete_keys), columns=[COUNTY_FIPS, "calendar_year"]
     )
+    complete_months = zori.merge(
+        complete_key_frame, on=[COUNTY_FIPS, "calendar_year"], how="inner"
+    ).sort_values(monthly_key, kind="mergesort")
     complete_annual_mean = (
-        zori.merge(complete_key_frame, on=[COUNTY_FIPS, "calendar_year"], how="inner")
-        .groupby([COUNTY_FIPS, "calendar_year"], as_index=False)["zori"].mean()
+        complete_months.groupby([COUNTY_FIPS, "calendar_year"], as_index=False)["zori"]
+        .mean()
         .rename(columns={"zori": "zori_calendar_mean"})
     )
     population = population_county.copy()
@@ -851,7 +854,9 @@ def aggregate_zori_to_area(
     )
     if population.duplicated(COUNTY_FIPS, keep=False).any():
         raise ValueError("Fixed population input must have one 2020 resident count per county.")
-    population = xwalk.merge(population[[COUNTY_FIPS, "population"]], on=COUNTY_FIPS, how="left")
+    population = xwalk.merge(
+        population[[COUNTY_FIPS, "population"]], on=COUNTY_FIPS, how="left"
+    ).sort_values([AREA_ID, COUNTY_FIPS], kind="mergesort")
     population["allocated_population"] = population["population"] * population[POPULATION_FRACTION]
     rows: list[dict[str, object]] = []
     for area_id, area_xwalk in xwalk.groupby(AREA_ID, sort=True):
@@ -877,7 +882,7 @@ def aggregate_zori_to_area(
             }
             missing = support - present
             covered_pop = (
-                float(support_weights.loc[list(present)].sum()) if present else 0.0
+                float(support_weights.loc[sorted(present)].sum()) if present else 0.0
             )
             coverage = (
                 covered_pop / float(total_pop)

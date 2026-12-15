@@ -93,6 +93,35 @@ def test_undefined_cells_remain_explicit_in_both_table_formats():
     assert b"constant_input" in files["correlations.html"]
 
 
+def test_evaluated_estimate_with_no_p_reason_keeps_reason_cell_empty():
+    row = {
+        "analysis": "fit",
+        "variant": "base",
+        "term": "beds",
+        "base_term": "beds",
+        "role": "predictor",
+        "estimate": 0.5,
+        "se": 0.1,
+        "df": 9.0,
+        "ci_lo": 0.2,
+        "ci_hi": 0.8,
+        "ci_level": 0.95,
+        "ci_method": "wald",
+        "p": 0.01,
+        "p_status": "evaluated",
+        "p_reason": None,
+        "inference_method": "classical",
+    }
+
+    files = render_tables({"regression_estimates": [row]})
+    csv_text = files["coefficients.csv"].decode()
+
+    assert csv_text.splitlines()[1].endswith(",0.01,evaluated,,classical")
+    assert b"<td>0.01</td><td>evaluated</td><td></td>" in files[
+        "coefficients.html"
+    ]
+
+
 def test_readme_snapshot():
     assert render_readme(BASE) == (
         "Synthetic result\n\nexecution_status: complete\ndiagnostics_status: pass\n"

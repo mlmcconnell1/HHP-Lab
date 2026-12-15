@@ -1023,9 +1023,7 @@ targets:
         - pit_sheltered
         - pit_unsheltered
         - count_types
-        - hic_es_year_round_beds
-        - hic_th_year_round_beds
-        - hic_sh_year_round_beds
+        - hic_shelter_year_round_beds
         - rts_single_adults
         - rts_families
         - rts_pregnant_people
@@ -1162,9 +1160,7 @@ pipelines:
           to_geometry: {type: coc, vintage: 2024, source: hud_exchange}
           method: identity
           measures:
-            - hic_es_year_round_beds
-            - hic_th_year_round_beds
-            - hic_sh_year_round_beds
+            - hic_shelter_year_round_beds
       - resample:
           dataset: rts_coc
           to_geometry: {type: coc, vintage: 2024, source: hud_exchange}
@@ -1236,7 +1232,7 @@ panels:
         path: ../site-inputs/coc-boundary-compatibility-shelter-capacity.json
       outcomes:
         pit: {panel: coc, measures: [pit_total, pit_sheltered, pit_unsheltered]}
-        hic: {panel: coc, measures: [hic_es_year_round_beds, hic_th_year_round_beds, hic_sh_year_round_beds]}
+        hic: {panel: coc, measures: [hic_shelter_year_round_beds]}
       covariates:
         - panel: msa_rts
           columns: [rts_single_adults, rts_families, rts_pregnant_people, rts_single_adults_population_share, rts_families_population_share, rts_pregnant_people_population_share]
@@ -1291,7 +1287,7 @@ derive:
   - id: beds_shelter
     panels: [cbsa, coc]
     op: sum
-    of: [hic_es_year_round_beds, hic_th_year_round_beds, hic_sh_year_round_beds]
+    of: [hic_shelter_year_round_beds]
     require_all: true
   - id: right_to_shelter_population_count
     panels: [cbsa, coc]

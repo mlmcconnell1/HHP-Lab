@@ -192,7 +192,7 @@ class TestListSourcesJson:
             "redistribution_evidence": [
                 {
                     "url": "https://www.hud.gov/sites/documents/webpubstandards.pdf",
-                    "reviewed_on": "2026-10-20",
+                    "reviewed_on": "2026-12-10",
                     "scope": (
                         "HUD-published PIT/HIC statistical workbooks on HUD User "
                         "AHAR pages; section 1.D public-domain policy; excludes "
@@ -204,7 +204,7 @@ class TestListSourcesJson:
                         "https://www.huduser.gov/portal/datasets/ahar/2024-ahar-"
                         "part-1-pit-estimates-of-homelessness-in-the-us.html"
                     ),
-                    "reviewed_on": "2026-10-20",
+                    "reviewed_on": "2026-12-10",
                     "scope": (
                         "Official 2007-2024 PIT and HIC counts by CoC/state, "
                         "linked as HUD report data."

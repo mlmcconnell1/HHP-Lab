@@ -93,6 +93,7 @@ geography, coverage window, and aggregation rules.
 
 | Source id | Provider | Product | Native geometry | Coverage |
 | --- | --- | --- | --- | --- |
+| `ca_cde_homeless_enrollment` | California Department of Education | homeless student enrollment by dwelling type and cumulative enrollment | California county | 2019–20 onward |
 | `eviction_lab` | Eviction Lab | eviction filings and rates | county | 2000-ongoing |
 | `census_bps` | Census | Building Permits Survey | county | 1980-ongoing |
 | `hud_fmr` | HUD | Fair Market Rents | county | 2000-ongoing |
@@ -102,6 +103,17 @@ geography, coverage window, and aggregation rules.
 | `prism_tmin_january` | PRISM | January minimum temperature | county | 1895-ongoing |
 | `mpi_unauthorized_immigrants` | Migration Policy Institute | unauthorized immigrant estimates | county | 2023 snapshot |
 | `irs_soi_migration` | IRS | county-to-county migration flows | county | 2011-ongoing (~2-year lag) |
+
+For California, stage the [CDE annual files](https://www.cde.ca.gov/ds/ad/fileshse.asp)
+under their original names, such as `hse2324.txt`. Pass one file or its directory.
+
+```sh
+hhplab ingest covariate --source ca_cde_homeless_enrollment --raw-path /path/to/cde --json
+```
+
+The 2023–24 school year maps to `year=2024`. Select `reporting_category=TA`
+for county totals. Other categories overlap, so direct MSA aggregation is
+disabled. Suppressed cells stay null and carry a per-measure suppression flag.
 
 ### Other curated sources
 

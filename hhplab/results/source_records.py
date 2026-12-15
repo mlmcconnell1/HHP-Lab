@@ -15,11 +15,13 @@ import shlex
 import shutil
 import tempfile
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
+
+import pyarrow.parquet as pq
 
 from hhplab.registry.source_registry import (
     SourceRegistryEntry,
@@ -31,6 +33,8 @@ from hhplab.schema.redistribution import RedistributionStatus
 from hhplab.schema.results import canonical_bytes
 
 SCHEMA_VERSION = "external-sources/1"
+# Archived files retain the metadata key in use when the release was built.
+PARQUET_PROVENANCE_KEYS = (b"hhplab_provenance", b"coclab_provenance")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 SOURCE_TYPE_IDS = {
     "acs1_poverty_tract": "acs1",
@@ -116,7 +120,11 @@ def build_external_source_record(
             unresolved_inputs.append(
                 {
                     **input_file.to_dict(),
-                    "reason": "no source-registry entry names this file or its SHA-256",
+                    "reason": (
+                        "embedded download evidence is ambiguous or does not match the registry"
+                        if binding == "embedded_raw_sha256"
+                        else "no source-registry entry names this file or its SHA-256"
+                    ),
                 }
             )
             continue
@@ -429,28 +437,74 @@ def _matching_registry_entries(
     entries: tuple[SourceRegistryEntry, ...] | list[SourceRegistryEntry],
     manifest_path: Path,
 ) -> tuple[list[SourceRegistryEntry], str | None]:
-    # Prefer exact raw-file hash matches. Derived artifacts can be linked to a
-    # raw source only when all registry history for that curated path has one
-    # unique upstream SHA; a revised or ambiguous upstream file stays unresolved.
     matches = [entry for entry in entries if entry.raw_sha256 == source_file.sha256]
-    binding = "source_sha256"
-    if not matches:
-        matches = [
-            entry
-            for entry in entries
-            if any(
-                _registry_path_matches(source_file.local_path, candidate)
-                for candidate in _curated_paths(entry.metadata)
-            )
-        ]
-        binding = "unique_curated_path"
-    if binding == "unique_curated_path" and matches:
-        if not _verify_manifest_input_file(source_file, manifest_path):
-            return [], None
-    return matches, binding if matches else None
+    if matches:
+        return matches, "source_sha256"
+    path_matches = [
+        entry
+        for entry in entries
+        if any(
+            _registry_path_matches(source_file.local_path, candidate)
+            for candidate in _curated_paths(entry.metadata)
+        )
+    ]
+    if not path_matches and Path(source_file.local_path).suffix.lower() != ".parquet":
+        return [], None
+    verified = _verified_manifest_input(source_file, manifest_path)
+    if verified is None:
+        return [], None
+    if verified.suffix.lower() == ".parquet":
+        embedded = _embedded_download(verified)
+        if embedded is not None:
+            # Never fall back to a path when the exact upstream bytes are known.
+            matches = [
+                entry for entry in entries
+                if entry.raw_sha256 == embedded.get("raw_sha256")
+                and embedded.get("download_url", entry.source_url) == entry.source_url
+            ]
+            downloaded = _optional_text(embedded.get("downloaded_at"))
+            if downloaded:
+                try:
+                    date = _date_text(downloaded)
+                except ValueError as exc:
+                    raise ExternalSourceRecordError(
+                        f"Invalid download date for {source_file.reference}"
+                    ) from exc
+                matches = [
+                    replace(entry, metadata={**entry.metadata, "download_date": date})
+                    for entry in matches
+                ]
+            return matches, "embedded_raw_sha256"
+    return path_matches, "unique_curated_path" if path_matches else None
 
 
-def _verify_manifest_input_file(source_file: ManifestSourceFile, manifest_path: Path) -> bool:
+def _embedded_download(path: Path) -> Mapping[str, Any] | None:
+    """Read single-download lineage, including archived CoC-Lab releases."""
+    try:
+        metadata = pq.read_metadata(path).metadata or {}
+    except (OSError, ValueError):
+        return None
+    downloads = []
+    for key in PARQUET_PROVENANCE_KEYS:
+        if key not in metadata:
+            continue
+        try:
+            block = json.loads(metadata[key])
+        except ValueError:
+            return {}
+        if not isinstance(block, Mapping):
+            return {}
+        extra = block.get("extra", {})
+        if not isinstance(extra, Mapping):
+            return {}
+        if "raw_sha256" in extra:
+            downloads.append(extra)
+    if not downloads:
+        return None
+    return downloads[0] if len(downloads) == 1 else {}
+
+
+def _verified_manifest_input(source_file: ManifestSourceFile, manifest_path: Path) -> Path | None:
     raw_path = Path(source_file.local_path)
     candidates = [raw_path] if raw_path.is_absolute() else [Path.cwd() / raw_path]
     if not raw_path.is_absolute():
@@ -458,10 +512,10 @@ def _verify_manifest_input_file(source_file: ManifestSourceFile, manifest_path: 
     for candidate in dict.fromkeys(candidates):
         try:
             if candidate.is_file() and _sha256_file(candidate) == source_file.sha256:
-                return True
+                return candidate
         except OSError:
             continue
-    return False
+    return None
 
 
 def _record_for_entry(

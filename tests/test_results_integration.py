@@ -126,11 +126,7 @@ SYNTHETIC_RECIPE = {
         {
             "id": "beds_shelter",
             "op": "sum",
-            "of": [
-                "hic_es_year_round_beds",
-                "hic_th_year_round_beds",
-                "hic_sh_year_round_beds",
-            ],
+            "of": ["hic_shelter_year_round_beds"],
             "require_all": True,
         },
         {
@@ -431,9 +427,7 @@ def _panel_frame(*, inconsistent_total: bool = False) -> pd.DataFrame:
                     "pit_sheltered": sheltered,
                     "pit_unsheltered": unsheltered,
                     "pit_total": total,
-                    "hic_es_year_round_beds": 0.5 * beds,
-                    "hic_th_year_round_beds": 0.3 * beds,
-                    "hic_sh_year_round_beds": 0.2 * beds,
+                    "hic_shelter_year_round_beds": beds,
                     "population": (
                         10000
                         + 400 * geo_index
@@ -475,9 +469,7 @@ def _panel_frame(*, inconsistent_total: bool = False) -> pd.DataFrame:
             ("pit_sheltered", "persons", "extensive"),
             ("pit_unsheltered", "persons", "extensive"),
             ("pit_total", "persons", "extensive"),
-            ("hic_es_year_round_beds", "beds", "extensive"),
-            ("hic_th_year_round_beds", "beds", "extensive"),
-            ("hic_sh_year_round_beds", "beds", "extensive"),
+            ("hic_shelter_year_round_beds", "beds", "extensive"),
             ("population", "persons", "extensive"),
             ("unemployment_rate", "percent", "intensive"),
             ("rts_single_adults", "1", "extensive"),
@@ -539,11 +531,7 @@ def test_real_example_has_supported_build_refs_and_keeps_research_inputs_unresol
     assert "laus_metro" in example.datasets
     assert example.datasets["laus_metro"].file_set.segments[0].years.range == "2015-2023"
     bed_inputs = next(item.of for item in example.derive if item.id == "beds_shelter")
-    assert bed_inputs == [
-        "hic_es_year_round_beds",
-        "hic_th_year_round_beds",
-        "hic_sh_year_round_beds",
-    ]
+    assert bed_inputs == ["hic_shelter_year_round_beds"]
     assert "coc_geography" in {variant.id for variant in example.variants}
 
 

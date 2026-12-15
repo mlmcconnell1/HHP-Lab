@@ -128,10 +128,13 @@ The [shelter-capacity curation ledger](../site-inputs/shelter-capacity-curation/
 records the working sample's CoC-year decisions, pair membership, and data caveats.
 
 `shelter-capacity-results.yaml` records the shelter-capacity results workflow
-from §10 of `docs/results-recipe-spec_2.md`, including canonical HUD HIC
-columns (`hic_es_year_round_beds`, `hic_th_year_round_beds`, and
-`hic_sh_year_round_beds`), 2010 baselines, the 2021 mask, annual and biennial
-changes, and the planned variants. The default metro design is the frozen
+from §10 of `docs/results-recipe-spec_2.md`, using HUD's canonical combined
+`hic_shelter_year_round_beds` measure for ES + TH + SH capacity. This aggregate
+is required for 2010–2013, when the curated HIC inputs contain the combined
+total but zero-filled component columns. For 2013, the HIC parser removes RRH
+from HUD's combined ES/TH/RRH/SH source field before writing this shelter
+aggregate. The recipe retains 2010 baselines, the 2021 mask, annual and
+biennial changes, and the planned variants. The default metro design is the frozen
 Census MSA/CoC population-overlap site structure: select whole CoCs from saved
 memberships and sum their PIT/HIC counts, rather than fractionally allocate
 those outcomes into MSAs. Supporting pipelines build Census-MSA covariates
