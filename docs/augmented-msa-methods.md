@@ -2,8 +2,9 @@
 
 ## Study area maps
 
-The atlas shows the 98 distinct areas in the accepted same-year analysis panel.
-The broader roster includes anchors that never entered this study. Run from
+The atlas maps all 108 areas with a released CoC union. Of these, 98
+contributed accepted adjacent-year comparisons to the same-year analysis.
+Hartford and San Juan have no selected member polygons. Run from
 the HHP-Lab root with the matching release manifest, frozen roster directory
 and analysis bundle. Choose a new output directory for each build.
 
@@ -18,15 +19,32 @@ The builder checks the sorted area IDs against the accepted sample and checks
 roster tables, CoC polygons, county polygons and MSA membership against the
 release hashes. It reads county names from the local TIGER/Line archive
 `data/raw/tiger/2020/counties/tl_2020_us_county.zip` and records that file's
-hash alongside the other inputs. Only area identifiers are read from the panel.
+hash alongside the other inputs. Only area IDs come from the analysis panel.
+The builder verifies the full area panel and pair ledger in the release's
+`recipe-inputs` directory and checks the accepted set against the analysis IDs.
+
+Manifest version 2 records `area_count`, `annual_sample_count` and
+`count_window_years`. Each map entry carries `in_annual_sample`,
+`observed_unsheltered_years`, `biennial_coverage` and the display-ready
+`footnote`. HHP-Lab uses the last four consecutive release years (2022–2025
+here). It flags biennial coverage only when the area's released PIT status
+is observed in exactly the first and third or second and fourth years.
+These are complete area observations. A member may count more frequently,
+and accepting a two-year comparison still requires a separate review.
+The pattern can change over time. Austin, Seattle and Yuba City have recent
+biennial coverage and earlier accepted annual comparisons.
 
 Open `index.html` locally or pass the absolute output directory to HF-Site
 with `HF_SITE_ATLAS_DIR="$ATLAS" pnpm build` in that repository. Keep
-`manifest.json`, both shared assets and the 99 HTML files together. The
-site build checks the files before linking the atlas from Data and Methods.
+`manifest.json`, both shared assets and the 109 HTML files together. The
+site uses the notes from this manifest for the state directory.
 
 The blue outline follows the released FY2024 CoC union. The dashed line
 follows 2023 MSA membership dissolved from 2020 county boundaries.
+For Bridgeport, the builder reads the 2023 planning-region outline from
+`data/curated/msa/msa_boundaries__census_msa_2023.parquet` and records its
+hash. It labels the historical counties separately because their boundaries
+do not align with the planning regions.
 Maps use a local equal-area projection and simplify lines for screen display.
 County detail includes all anchor counties, counties retained by the control
 support audit and reviewed exceptions. The audit omits tiny border overlaps

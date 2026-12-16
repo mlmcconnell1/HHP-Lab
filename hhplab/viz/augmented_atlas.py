@@ -127,6 +127,20 @@ def _area_shapes(area: dict[str, Any]) -> list[Any]:
     ]
 
 
+def _county_membership(county: dict[str, Any]) -> str:
+    if county["in_anchor"] is None:
+        return "Historical county • MSA defined by planning regions"
+    return "Inside the Census MSA" if county["in_anchor"] else "Outside the Census MSA"
+
+
+def _sample_note(area: dict[str, Any]) -> str:
+    if "in_annual_sample" not in area:
+        return ""
+    label = "In annual sample" if area["in_annual_sample"] else "Outside annual sample"
+    note = _escape(area["footnote"])
+    return f'<span class="sample">{label}</span>' + (f'<small>{note}</small>' if note else "")
+
+
 def render_area(area: dict[str, Any]) -> str:
     """Render one area as responsive, standalone HTML with an interactive SVG map."""
     area_id = str(area.get("area_id", "augmented-area"))
@@ -187,7 +201,7 @@ def render_area(area: dict[str, Any]) -> str:
         label = f"{county.get('name', county.get('county_fips', 'County'))} · {county.get('county_fips', '')}"
         details = (
             f"{label} · {_role_label(role)} · "
-            f"{'Inside' if county.get('in_anchor') else 'Outside'} the Census MSA · "
+            f"{_county_membership(county)} · "
             f"Assigned share of residents {_share(county.get('resident_population_fraction'))}"
         )
         svg_parts.append(
@@ -230,7 +244,7 @@ def render_area(area: dict[str, Any]) -> str:
         f'<strong>{_escape(county.get("name", county.get("county_fips", "County")))}</strong> '
         f'<span class="muted">{_escape(county.get("county_fips", ""))}</span><br>'
         f'Role: {_escape(_role_label(county.get("geography_role")))} · '
-        f'Anchor member: {"Yes" if county.get("in_anchor") else "No"} · '
+        f'{_county_membership(county)} · '
         f'Resident population fraction: {_population_fraction(county.get("resident_population_fraction"))}</li>'
         for county in counties
     ) or "<li>No counties supplied.</li>"
@@ -264,6 +278,7 @@ def render_area(area: dict[str, Any]) -> str:
 <span><i class="swatch exception"></i>Administrative exception</span></div>
 <div class="hint" id="feature" role="status">Hover, tap or focus a feature for details. Zoom for more labels and drag to pan.</div></section>
 <aside class="card side"><h2>Area details</h2>
+{_sample_note(area)}
 <p>The blue outline combines the member Continuums of Care (CoCs). The dashed outline follows the Census metropolitan statistical area (MSA).</p>
 <div class="note-box"><strong>Population coverage</strong><ul>{notes}</ul></div>
 <p class="muted">The map uses FY2024 HUD CoC boundaries, 2023 MSA membership and 2020 county boundaries.</p>
@@ -287,16 +302,21 @@ def render_index(areas: list[dict[str, Any]]) -> str:
         search_text = " ".join((name, anchor, area_id)).casefold()
         entries.append(
             f'<li class="area" data-search="{_escape(search_text)}"><a href="{_escape(area_id)}.html">'
-            f'<strong>{_escape(name)}</strong><span>CBSA {_escape(anchor)} →</span></a></li>'
+            f'<strong>{_escape(name)}</strong><span>CBSA {_escape(anchor)} →</span>'
+            f'{_sample_note(area)}</a></li>'
         )
     rows = "".join(entries) or '<li class="empty">No augmented areas are available.</li>'
+    included = sum(bool(area.get("in_annual_sample")) for area in areas)
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study area atlas</title><link rel="stylesheet" href="atlas.css">
 <script src="atlas.js" defer></script></head><body class="atlas-index">
 <header><div class="eyebrow">HHP-Lab · Study geography</div>
 <h1>Augmented MSA atlas</h1>
 <div>Compare each study area's Continuum of Care (CoC) boundaries with its Census metropolitan statistical area (MSA) and counties.</div>
-</header><main><label for="area-search">Search areas</label>
+</header><main>
+<p>Of {len(areas)} mapped areas, {included} contributed at least one accepted annual comparison.
+Recent count availability can differ from earlier years.</p>
+<label for="area-search">Search areas</label>
 <input class="search" id="area-search" type="search" placeholder="Metro name, state abbreviation or CBSA code" autocomplete="off">
 <p id="result-count" aria-live="polite"></p>
 <ul class="area-list" id="area-list">{rows}</ul></main></body></html>'''

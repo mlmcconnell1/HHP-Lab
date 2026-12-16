@@ -1,4 +1,4 @@
-"""The static handoff is restricted to the reviewed same-year area set."""
+"""Atlas membership and annual analysis eligibility are separate decisions."""
 
 import hashlib
 import json
@@ -35,8 +35,11 @@ def test_study_selection(tmp_path, monkeypatch, ids, valid):
 
 def test_release_checks_moved_roster_and_source_hashes(tmp_path):
     files = {}
-    for key in atlas.ROSTER_TABLES:
-        path = tmp_path / f"augmented_msa_{key}_v1.parquet"
+    inputs_dir = tmp_path / "recipe-inputs"
+    inputs_dir.mkdir()
+    for key in (*atlas.ROSTER_TABLES, *atlas.RELEASE_TABLES):
+        directory = tmp_path if key in atlas.ROSTER_TABLES else inputs_dir
+        path = directory / f"augmented_msa_{key}_v1.parquet"
         path.write_text(key)
         files[f"/original/{path.name}"] = {"sha256": atlas.digest(path)}
     source = tmp_path / "geometry"
@@ -60,6 +63,37 @@ def test_honolulu_focus_retains_remote_geometry():
     shapes, bounds = atlas.project([islands, islands], True)
     assert shapes[0].bounds[0] < bounds[0]
     assert len(shapes[0].geoms) == 2
+
+
+@pytest.mark.parametrize(
+    ("observations", "in_sample", "biennial", "note"),
+    [
+        pytest.param("1010", False, True, "2022 and 2024", id="even-only"),
+        pytest.param("0101", True, True, "2023 and 2025", id="annual-in-earlier-years"),
+        pytest.param("0010", False, False, "Only 2024", id="single-complete-count"),
+        pytest.param("1101", True, False, "", id="isolated-gap"),
+        pytest.param("1111", True, False, "", id="all-years"),
+    ],
+)
+def test_count_footnotes(observations, in_sample, biennial, note):
+    years = range(2022, 2026)
+    status = pd.Series(
+        ["observed" if value == "1" else "unavailable" for value in observations], index=years
+    )
+    result = atlas.count_metadata(status, in_sample)
+    assert result["biennial_coverage"] is biennial
+    assert result["in_annual_sample"] is in_sample
+    assert result["observed_unsheltered_years"] == [
+        year for year, flag in zip(years, observations, strict=True) if flag == "1"
+    ]
+    assert note in result["footnote"] if note else not result["footnote"]
+
+
+def test_boundary_exclusion_is_not_biennial():
+    status = pd.Series("unavailable", index=range(2022, 2026), name=OTHER)
+    info = atlas.count_metadata(status, False)
+    assert "reporting boundary changed" in info["footnote"]
+    assert not info["biennial_coverage"]
 
 
 def test_reporting_exception_keeps_mapped_and_documented_shares_separate():

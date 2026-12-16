@@ -115,3 +115,17 @@ def test_coincident_outlines_and_labels_stay_visible_in_drawing_order():
     assert blue < dashed < html.index('class="layer coc-label"')
     assert html.count('class="layer county-label"') == len(BASE_AREA["counties"])
     assert 'id="feature" role="status"' in html
+
+
+def test_manifest_note_is_escaped_on_both_surfaces():
+    area = dict(BASE_AREA, in_annual_sample=False, footnote="Count <gap>")
+    assert "Outside annual sample" in render_index([area])
+    assert "Count &lt;gap&gt;" in render_index([area])
+    assert "Count &lt;gap&gt;" in render_area(area)
+
+
+def test_historical_county_is_not_misclassified_as_outside_the_anchor():
+    county = dict(BASE_AREA["counties"][0], in_anchor=None)
+    page = render_area(dict(BASE_AREA, counties=[county]))
+    assert "MSA defined by planning regions" in page
+    assert "Outside the Census MSA" not in page

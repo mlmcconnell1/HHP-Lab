@@ -17,8 +17,11 @@ from scripts.build_augmented_msa_controls import select_county_control_support
 # SHA-256 of sorted, newline-separated area IDs from the accepted same-year panel.
 STUDY_IDS_SHA256 = "266c634b70e1f9eab98de3b93261fb5ed893e0ffae1223c7ba4ec70901213bcd"
 ROSTER_TABLES = ("area_geometries", "memberships", "county_crosswalk", "coverage")
+RELEASE_TABLES = ("panel", "pair_ledger")
 SOURCE_KEYS = ("county_geometries_c2020", "coc_boundaries_b2024", "msa_county_membership_2023")
 HONOLULU = "augmented-46520"
+BRIDGEPORT = "augmented-14860"
+CT_PLANNING_REGIONS = {"09120", "09190"}
 
 
 def digest(path: Path) -> str:
@@ -39,8 +42,9 @@ def study_ids(panel: Path) -> list[str]:
 def checked_sources(release: Path, roster: Path, root: Path) -> dict[str, Path]:
     inputs = json.loads(release.read_text())["inputs"]
     paths = {}
-    for key in ROSTER_TABLES:
-        path = roster / f"augmented_msa_{key}_v1.parquet"
+    for key in (*ROSTER_TABLES, *RELEASE_TABLES):
+        folder = roster if key in ROSTER_TABLES else release.parent / "recipe-inputs"
+        path = folder / f"augmented_msa_{key}_v1.parquet"
         matches = [
             v["sha256"] for k, v in inputs["files_sha256"].items() if Path(k).name == path.name
         ]
@@ -56,6 +60,57 @@ def checked_sources(release: Path, roster: Path, root: Path) -> dict[str, Path]:
     return paths
 
 
+def count_metadata(status: pd.Series, in_sample: bool) -> dict:
+    """Report observed area totals, independently of pair-level acceptance."""
+    years = [int(year) for year in status.index]
+    observed = [year for year in years if status.at[year] == "observed"]
+    biennial = observed in (years[::2], years[1::2])
+    period = f"{years[0]}–{years[-1]}"
+    notes = []
+    if biennial:
+        notes.append(
+            f"Biennial coverage in {period}. Complete unsheltered point-in-time counts "
+            f"were available only in {observed[0]} and {observed[1]} across all member CoCs."
+        )
+    if not in_sample:
+        if status.name == BRIDGEPORT:
+            notes.append(
+                "Bridgeport’s reporting boundary changed from Fairfield County towns to a "
+                "planning region. Counts cannot be reassigned consistently across years."
+            )
+        else:
+            if not biennial and len(observed) == 1:
+                notes.append(
+                    f"Only {observed[0]} had a complete unsheltered count in {period}."
+                )
+            notes.append(
+                "No consecutive years met the study’s requirements for a complete, "
+                "comparable unsheltered count."
+            )
+    return {
+        "in_annual_sample": in_sample,
+        "observed_unsheltered_years": observed,
+        "biennial_coverage": biennial,
+        "footnote": " ".join(notes),
+    }
+
+
+def map_metadata(paths: dict[str, Path], sample: set[str]) -> tuple[dict, list[int]]:
+    ids = pd.read_parquet(paths["area_geometries"], columns=["area_id"]).area_id
+    panel = pd.read_parquet(paths["panel"], columns=["area_id", "year", "pit_status"])
+    pairs = pd.read_parquet(paths["pair_ledger"], columns=["area_id", "disposition"])
+    accepted = set(pairs.loc[pairs.disposition.eq("accepted"), "area_id"])
+    mapped = set(panel.loc[panel.pit_status.ne("no_selected_memberships"), "area_id"])
+    if not ids.is_unique or set(ids) != mapped or accepted != sample or not sample <= mapped:
+        raise ValueError("The roster, release and annual sample disagree on area membership.")
+    last = int(panel.year.max())
+    years = list(range(last - 3, last + 1))
+    window = panel.pivot(index="area_id", columns="year", values="pit_status").loc[ids, years]
+    if not window.isin(["observed", "unavailable"]).all().all():
+        raise ValueError("Incomplete or unknown count status in the latest four release years.")
+    return {key: count_metadata(row, key in sample) for key, row in window.iterrows()}, years
+
+
 def notes_for(row, crosswalk: pd.DataFrame) -> list[str]:
     notes = [
         f"The mapped CoCs cover {row.mapped_anchor_population_share:.1%} of the "
@@ -69,6 +124,12 @@ def notes_for(row, crosswalk: pd.DataFrame) -> list[str]:
         )
     if row.area_id == HONOLULU:
         notes.append("The initial view centers on Oʻahu. Outlying islands extend beyond it.")
+    if row.area_id == BRIDGEPORT:
+        notes.append(
+            "The dashed MSA outline follows the Greater Bridgeport and Western Connecticut "
+            "planning regions in 2023. The county layer shows historical 2020 boundaries, "
+            "which do not correspond to those regions."
+        )
     for note in crosswalk.review_note.dropna().unique():
         notes.append(note)
     return notes
@@ -103,6 +164,9 @@ def load_areas(paths: dict[str, Path], ids: list[str]):
     areas = geometry("area_geometries", "area_id")
     cocs = geometry("coc_boundaries_b2024", "coc_id")
     counties = geometry("county_geometries_c2020", "geoid")
+    bridgeport = geometry("msa_boundaries_2023", "cbsa_code").loc["14860"]
+    if str(bridgeport.geometry_vintage) != "2023":
+        raise ValueError("Bridgeport requires the 2023 Census planning region geometry.")
     names = gpd.read_file(
         paths["county_names"], ignore_geometry=True, columns=["GEOID", "NAMELSAD"]
     ).set_index("GEOID", verify_integrity=True)["NAMELSAD"]
@@ -128,10 +192,17 @@ def load_areas(paths: dict[str, Path], ids: list[str]):
         included = (
             support.control_support_status.ne("subresident_sliver") | support.review_note.notna()
         )
-        fips = sorted(anchor | set(support.index[included]))
+        if area_id == BRIDGEPORT:
+            if anchor != CT_PLANNING_REGIONS:
+                raise ValueError("Check Bridgeport's 2023 planning region membership.")
+            outline = bridgeport.geometry
+            fips = sorted(support.index[included])
+        else:
+            outline = counties.loc[sorted(anchor)].geometry.union_all()
+            fips = sorted(anchor | set(support.index[included]))
         raw = [
             areas.at[area_id, "geometry"],
-            counties.loc[sorted(anchor)].geometry.union_all(),
+            outline,
             *cocs.loc[assigned.coc_id].geometry,
             *counties.loc[fips].geometry,
         ]
@@ -148,7 +219,7 @@ def load_areas(paths: dict[str, Path], ids: list[str]):
                     "geometry": polygon,
                     "resident_population_fraction": None if pd.isna(share) else float(share),
                     "geography_role": role,
-                    "in_anchor": code in anchor,
+                    "in_anchor": None if area_id == BRIDGEPORT else code in anchor,
                 }
             )
         yield {
@@ -173,9 +244,11 @@ def load_areas(paths: dict[str, Path], ids: list[str]):
 
 
 def build(panel: Path, release: Path, roster: Path, root: Path, output: Path) -> dict:
-    ids = study_ids(panel)
+    sample = set(study_ids(panel))
     paths = checked_sources(release, roster, root)
+    metadata, years = map_metadata(paths, sample)
     paths["county_names"] = root / "data/raw/tiger/2020/counties/tl_2020_us_county.zip"
+    paths["msa_boundaries_2023"] = root / "data/curated/msa/msa_boundaries__census_msa_2023.parquet"
     hashes = {key: digest(path) for key, path in paths.items()}
     output.mkdir(parents=True, exist_ok=False)
 
@@ -186,20 +259,25 @@ def build(panel: Path, release: Path, roster: Path, root: Path, output: Path) ->
         return digest(path)
 
     entries = []
-    for area in load_areas(paths, ids):
+    for area in load_areas(paths, sorted(metadata)):
+        area.update(metadata[area["area_id"]])
         entry = {key: area[key] for key in ("area_id", "area_name", "anchor_cbsa")}
+        entry.update(metadata[area["area_id"]])
         entry["sha256"] = write(f"{area['area_id']}.html", augmented_atlas.render_area(area))
         entries.append(entry)
     entries.sort(key=lambda item: item["area_name"])
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
+        "area_count": len(entries),
+        "annual_sample_count": len(sample),
+        "count_window_years": years,
         "areas": entries,
         "index_sha256": write("index.html", augmented_atlas.render_index(entries)),
         "assets": {
             "atlas.js": write("atlas.js", augmented_atlas.ATLAS_JS),
             "atlas.css": write("atlas.css", augmented_atlas.ATLAS_CSS),
         },
-        "inputs_sha256": {**hashes, "panel": digest(panel), "release": digest(release)},
+        "inputs_sha256": {**hashes, "study_panel": digest(panel), "release": digest(release)},
     }
     write("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     return {"area_count": len(entries), "index": str(output / "index.html")}

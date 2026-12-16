@@ -88,7 +88,7 @@ the output downstream.
 renders four explicit `area_id` values from the frozen augmented MSA v1
 roster: Denver, Houston, Miami, and Seattle. They have accepted pairs in the
 released study ledger. This lightweight recipe example is separate from the
-98-area study atlas. Its map layer reads the roster's area geometry GeoParquet
+108-area atlas. Its map layer reads the roster's area geometry GeoParquet
 directly; set `geometry.source` to that artifact's path on your machine before
 running the recipe. The checked-in path points to the shared December 1, 2026
 roster release used for this map.

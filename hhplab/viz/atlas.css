@@ -60,6 +60,8 @@ li { padding: .35rem 0; border-bottom: 1px solid #edf0f3 }
 .area a { display: flex; flex-direction: column; gap: .45rem; height: 100%; padding: 1rem; text-decoration: none; color: inherit }
 .area a:hover { border-color: #3174b8 }
 .area span { color: var(--muted); font-size: .9rem }
+.sample { display: block; font-weight: 650 }
+.sample + small { display: block; margin-top: .3rem; color: #584314; line-height: 1.45 }
 .is-hidden, [hidden] { display: none !important }
 @media(max-width:900px) {
   .layout { grid-template-columns: minmax(0, 1fr) }
