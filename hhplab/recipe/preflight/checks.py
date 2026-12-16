@@ -982,6 +982,14 @@ def _map_artifact_remediation(
             ),
         )
 
+    if geo_type == "augmented_msa":
+        return Remediation(
+            hint=(
+                "Set geometry.source to the staged augmented MSA area geometry GeoParquet "
+                "path, or restore the roster release artifact at that path."
+            ),
+        )
+
     return Remediation(hint="Create the missing boundary artifact required by the map layer.")
 
 
@@ -1018,20 +1026,33 @@ def _check_map_artifacts(
                 artifact_path = metro_boundaries_path(source, vintage, base_dir)
             elif geo_type == "county" and vintage is not None:
                 artifact_path = county_path(vintage, base_dir)
+            elif geo_type == "augmented_msa":
+                if source is not None and source.strip():
+                    artifact_path = Path(source).expanduser()
+                    if not artifact_path.is_absolute():
+                        artifact_path = project_root / artifact_path
             else:
                 continue
 
-            if artifact_path.exists():
+            if artifact_path is not None and artifact_path.is_file():
                 continue
 
+            if artifact_path is None:
+                message = (
+                    f"Map target '{target.id}' layer '{layer_name}' requires geometry.source "
+                    "for the augmented MSA area geometry GeoParquet."
+                )
+            else:
+                kind = "area geometry" if geo_type == "augmented_msa" else "boundary"
+                message = (
+                    f"Map target '{target.id}' layer '{layer_name}' requires missing "
+                    f"{geo_type.upper()} {kind} artifact: {artifact_path}"
+                )
             findings.append(
                 PreflightFinding(
                     severity=Severity.ERROR,
                     kind=FindingKind.MISSING_MAP_ARTIFACT,
-                    message=(
-                        f"Map target '{target.id}' layer '{layer_name}' requires missing "
-                        f"{geo_type.upper()} boundary artifact: {artifact_path}"
-                    ),
+                    message=message,
                     geometry=geo_type,
                     remediation=_map_artifact_remediation(
                         geo_type,

@@ -262,6 +262,7 @@ class MapRecipeCase:
     pipeline_id: str
     recipe_name: str
     target_id: str
+    map_filename: str = "map__Y2025-2025@B2025.html"
 
 
 @dataclass(frozen=True)
@@ -309,6 +310,13 @@ MAP_RECIPE_CASES: tuple[MapRecipeCase, ...] = (
         pipeline_id="colorado_overlay_map_pipeline",
         recipe_name="colorado_cocs_denver_msa_map_2025",
         target_id="colorado_overlay_map",
+    ),
+    MapRecipeCase(
+        path="recipes/augmented-msa-roster-map-v1.yaml",
+        pipeline_id="augmented_msa_roster_map_pipeline",
+        recipe_name="augmented_msa_roster_map_v1",
+        target_id="augmented_msa_roster_map",
+        map_filename="map__augmented_msa__Y2025-2025@Aaugmentedmsav1.html",
     ),
 )
 
@@ -797,7 +805,7 @@ def test_map_recipe_build_executes_map_only_pipeline(
     assert map_path.is_absolute()
     assert map_path.exists()
     assert map_path.parent.name == case.recipe_name
-    assert map_path.name == "map__Y2025-2025@B2025.html"
+    assert map_path.name == case.map_filename
 
 
 def test_site_pit_hic_correlation_demo_declares_sample_and_source_contract():

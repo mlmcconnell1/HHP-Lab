@@ -1,0 +1,46 @@
+version: 1
+name: augmented_msa_roster_map_v1
+description: >
+  Render four study areas from the frozen augmented MSA v1 roster using its
+  published area geometry GeoParquet.
+
+universe:
+  years: [2025]
+
+targets:
+  - id: augmented_msa_roster_map
+    geometry:
+      type: augmented_msa
+      source: augmented_msa_v1
+    outputs: [map]
+    map_spec:
+      basemap: cartodbpositron
+      viewport:
+        fit_layers: true
+        padding: 30
+      layers:
+        - geometry:
+            type: augmented_msa
+            source: ~/HHP-Output/augmented-msa-v1-20261201/roster-release-rc1/augmented_msa_area_geometries_v1.parquet
+          selector_ids:
+            - "augmented-19740" # Denver-Aurora-Centennial, CO
+            - "augmented-26420" # Houston-Pasadena-The Woodlands, TX
+            - "augmented-33100" # Miami-Fort Lauderdale-West Palm Beach, FL
+            - "augmented-42660" # Seattle-Tacoma-Bellevue, WA
+          label: Frozen augmented MSA v1 roster
+          tooltip_fields: [area_id, anchor_cbsa, area_name]
+          style_mode: distinct
+          style:
+            fill_color: "#2a9d8f"
+            stroke_color: "#1f6f66"
+            fill_opacity: 0.48
+            stroke_opacity: 0.9
+            line_weight: 1.2
+            z_order: 1
+
+datasets: {}
+
+pipelines:
+  - id: augmented_msa_roster_map_pipeline
+    target: augmented_msa_roster_map
+    steps: []

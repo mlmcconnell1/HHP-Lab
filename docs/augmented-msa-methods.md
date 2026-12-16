@@ -1,5 +1,42 @@
 # Augmented MSA study areas: initial geography and eligibility policy
 
+## Study area maps
+
+The atlas shows the 98 distinct areas in the accepted same-year analysis panel.
+The broader roster includes anchors that never entered this study. Run from
+the HHP-Lab root with the matching release manifest, frozen roster directory
+and analysis bundle. Choose a new output directory for each build.
+
+```bash
+uv run python -m scripts.build_augmented_msa_atlas \
+  --panel "$BUNDLE/panels/cbsa.parquet" \
+  --release "$RELEASE/release_manifest.json" --roster "$ROSTER" \
+  --output "$ATLAS" --json
+```
+
+The builder checks the sorted area IDs against the accepted sample and checks
+roster tables, CoC polygons, county polygons and MSA membership against the
+release hashes. It reads county names from the local TIGER/Line archive
+`data/raw/tiger/2020/counties/tl_2020_us_county.zip` and records that file's
+hash alongside the other inputs. Only area identifiers are read from the panel.
+
+Open `index.html` locally or pass the absolute output directory to HF-Site
+with `HF_SITE_ATLAS_DIR="$ATLAS" pnpm build` in that repository. Keep
+`manifest.json`, both shared assets and the 99 HTML files together. The
+site build checks the files before linking the atlas from Data and Methods.
+
+The blue outline follows the released FY2024 CoC union. The dashed line
+follows 2023 MSA membership dissolved from 2020 county boundaries.
+Maps use a local equal-area projection and simplify lines for screen display.
+County detail includes all anchor counties, counties retained by the control
+support audit and reviewed exceptions. The audit omits tiny border overlaps
+only when their combined allocation rounds to zero residents in that area.
+A county's assigned population share can
+differ from its visible overlap. The Manchester–Nashua note separately
+reports its documented municipal footprint. The initial Honolulu view
+focuses on Oʻahu. For analysis, use the full-resolution release geometry and
+reviewed crosswalk.
+
 ## Decision
 
 The initial augmented-area roster is a **service-area geography** anchored to

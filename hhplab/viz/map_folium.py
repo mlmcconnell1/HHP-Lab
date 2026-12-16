@@ -30,6 +30,7 @@ IDENTIFIER_COLUMNS = {
     "coc": "coc_id",
     "county": "county_fips",
     "msa": "msa_id",
+    "augmented_msa": "area_id",
     "metro": "metro_id",
     "tract": "tract_geoid",
 }
@@ -37,6 +38,7 @@ DEFAULT_TOOLTIP_FIELDS = {
     "coc": ["coc_id", "coc_name", "boundary_vintage", "source"],
     "county": ["county_fips", "geo_vintage", "source"],
     "msa": ["msa_id", "msa_name", "cbsa_code", "definition_version"],
+    "augmented_msa": ["area_id", "anchor_cbsa", "area_name"],
     "metro": ["metro_id", "metro_name", "definition_version"],
     "tract": ["tract_geoid", "geo_vintage", "source"],
 }
@@ -202,6 +204,56 @@ def _load_tract_boundaries(
     return gdf
 
 
+def _load_augmented_msa_boundaries(
+    source: str | None,
+    *,
+    base_dir: Path,
+) -> gpd.GeoDataFrame:
+    """Read a pinned augmented MSA geometry GeoParquet named by the recipe."""
+    if source is None or not source.strip():
+        raise ValueError(
+            "Augmented MSA map layers require geometry.source to name the area geometry GeoParquet."
+        )
+    path = Path(source).expanduser()
+    if not path.is_absolute():
+        path = base_dir.parent / path
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Augmented MSA area geometry artifact does not exist: {path}. "
+            "Build or stage the pinned roster area geometry GeoParquet, then "
+            "update geometry.source."
+        )
+    gdf = gpd.read_parquet(path)
+    missing = {"area_id", "geometry"}.difference(gdf.columns)
+    if missing:
+        raise ValueError(
+            "Augmented MSA area geometry artifact must contain 'area_id' and 'geometry'; "
+            f"missing: {sorted(missing)}."
+        )
+    if gdf.empty:
+        raise ValueError("Augmented MSA area geometry artifact contains no area rows.")
+    if gdf["area_id"].isna().any():
+        raise ValueError("Augmented MSA area geometry artifact contains null area_id values.")
+    gdf["area_id"] = gdf["area_id"].astype(str).str.strip()
+    if gdf["area_id"].eq("").any():
+        raise ValueError("Augmented MSA area geometry artifact contains blank area_id values.")
+    normalized_ids = gdf["area_id"].map(_normalize_selector)
+    if normalized_ids.duplicated().any():
+        duplicates = sorted(normalized_ids[normalized_ids.duplicated(keep=False)].unique())
+        raise ValueError(
+            "Augmented MSA area geometry artifact contains duplicate area_id values: "
+            f"{duplicates}."
+        )
+    empty_geometries = gdf.geometry.isna() | gdf.geometry.is_empty
+    if empty_geometries.any():
+        bad_ids = gdf.loc[empty_geometries, "area_id"].tolist()
+        raise ValueError(
+            "Augmented MSA area geometry artifact contains null or empty geometries for "
+            f"area_id values: {bad_ids}."
+        )
+    return gdf
+
+
 def _load_layer_geometries(layer: MapLayerSpec, *, base_dir: Path) -> gpd.GeoDataFrame:
     geo_type = layer.geometry.type
     vintage = layer.geometry.vintage
@@ -226,6 +278,9 @@ def _load_layer_geometries(layer: MapLayerSpec, *, base_dir: Path) -> gpd.GeoDat
             county_vintage=vintage,
             base_dir=base_dir,
         )
+
+    if geo_type == "augmented_msa":
+        return _load_augmented_msa_boundaries(layer.geometry.source, base_dir=base_dir)
 
     if geo_type == "metro":
         if not layer.geometry.source:
@@ -258,7 +313,7 @@ def _load_layer_geometries(layer: MapLayerSpec, *, base_dir: Path) -> gpd.GeoDat
 
     raise ValueError(
         f"Unsupported map layer geometry '{geo_type}'. "
-        "Supported types: coc, county, msa, metro, tract."
+        "Supported types: coc, county, msa, augmented_msa, metro, tract."
     )
 
 
@@ -421,7 +476,7 @@ def _resolve_map_layer(layer: MapLayerSpec, *, base_dir: Path) -> ResolvedMapLay
     if geo_type not in IDENTIFIER_COLUMNS:
         raise ValueError(
             f"Unsupported map layer geometry '{geo_type}'. "
-            "Supported types: coc, county, msa, metro, tract."
+            "Supported types: coc, county, msa, augmented_msa, metro, tract."
         )
 
     gdf = _load_layer_geometries(layer, base_dir=base_dir)

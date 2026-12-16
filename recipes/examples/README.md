@@ -82,6 +82,24 @@ the output downstream.
 
 ## Recipes
 
+## Frozen augmented MSA roster map
+
+[`../augmented-msa-roster-map-v1.yaml`](../augmented-msa-roster-map-v1.yaml)
+renders four explicit `area_id` values from the frozen augmented MSA v1
+roster: Denver, Houston, Miami, and Seattle. They have accepted pairs in the
+released study ledger. This lightweight recipe example is separate from the
+98-area study atlas. Its map layer reads the roster's area geometry GeoParquet
+directly; set `geometry.source` to that artifact's path on your machine before
+running the recipe. The checked-in path points to the shared December 1, 2026
+roster release used for this map.
+
+```bash
+HHPLAB_NON_INTERACTIVE=1 hhplab build recipe-preflight \
+  --recipe recipes/augmented-msa-roster-map-v1.yaml --json
+HHPLAB_NON_INTERACTIVE=1 hhplab build recipe \
+  --recipe recipes/augmented-msa-roster-map-v1.yaml --json
+```
+
 ## Outcome-free MSA/CoC site exploration
 
 [`../msa-coc-overlap-sites-2024.yaml`](../msa-coc-overlap-sites-2024.yaml)

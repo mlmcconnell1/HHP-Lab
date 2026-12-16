@@ -21,6 +21,7 @@ from hhplab.viz.map_folium import (
     DISTINCT_FILL_PALETTE,
     _apply_distinct_feature_styles,
     _distinct_palette_colors_for_ids,
+    _resolve_map_layer,
 )
 
 
@@ -470,6 +471,76 @@ class TestRenderCocMap:
 
 class TestRenderRecipeMap:
     """Tests for recipe-native multi-layer map rendering."""
+
+    def test_augmented_msa_layer_reads_roster_geometry_and_selects_area_ids(
+        self, temp_data_dir
+    ):
+        geometry_path = temp_data_dir / "augmented_msa_area_geometries_v1.parquet"
+        gpd.GeoDataFrame(
+            {
+                "area_id": ["augmented-10001", "augmented-10003"],
+                "anchor_cbsa": ["10001", "10003"],
+                "area_name": ["First Area", "Second Area"],
+            },
+            geometry=[
+                Polygon([(-105.0, 39.5), (-104.8, 39.5), (-104.8, 39.7), (-105.0, 39.7)]),
+                Polygon([(-104.7, 39.5), (-104.5, 39.5), (-104.5, 39.7), (-104.7, 39.7)]),
+            ],
+            crs="EPSG:4326",
+        ).to_parquet(geometry_path)
+        layer = MapLayerSpec(
+            geometry=GeometryRef(type="augmented_msa", source=str(geometry_path)),
+            selector_ids=["augmented-10003"],
+            tooltip_fields=["area_id", "anchor_cbsa", "area_name"],
+        )
+
+        resolved = _resolve_map_layer(layer, base_dir=temp_data_dir / "data")
+
+        assert resolved.gdf["area_id"].tolist() == ["augmented-10003"]
+        assert resolved.gdf["area_name"].tolist() == ["Second Area"]
+        assert resolved.tooltip_fields == ["area_id", "anchor_cbsa", "area_name"]
+
+    @pytest.mark.parametrize(
+        ("area_ids", "geometries", "error"),
+        [
+            ([None], [Polygon([(0, 0), (1, 0), (1, 1), (0, 0)])], "null area_id"),
+            (["  "], [Polygon([(0, 0), (1, 0), (1, 1), (0, 0)])], "blank area_id"),
+            (
+                ["augmented-10001", "AUGMENTED-10001"],
+                [Polygon([(0, 0), (1, 0), (1, 1), (0, 0)])] * 2,
+                "duplicate area_id",
+            ),
+            (["augmented-10001"], [None], "null or empty geometries"),
+            (["augmented-10001"], [Polygon()], "null or empty geometries"),
+        ],
+        ids=[
+            "null-area-id",
+            "blank-area-id",
+            "duplicate-area-id",
+            "null-geometry",
+            "empty-geometry",
+        ],
+    )
+    def test_augmented_msa_layer_rejects_invalid_roster_rows(
+        self, temp_data_dir, area_ids, geometries, error
+    ):
+        geometry_path = temp_data_dir / "invalid_augmented_msa_area_geometries.parquet"
+        gpd.GeoDataFrame(
+            {
+                "area_id": area_ids,
+                "anchor_cbsa": ["10001"] * len(area_ids),
+                "area_name": ["Test Area"] * len(area_ids),
+            },
+            geometry=geometries,
+            crs="EPSG:4326",
+        ).to_parquet(geometry_path)
+        layer = MapLayerSpec(
+            geometry=GeometryRef(type="augmented_msa", source=str(geometry_path)),
+            selector_ids=["augmented-10001"],
+        )
+
+        with pytest.raises(ValueError, match=error):
+            _resolve_map_layer(layer, base_dir=temp_data_dir / "data")
 
     def test_render_mixed_overlay_map(
         self,

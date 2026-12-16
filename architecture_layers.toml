@@ -166,11 +166,13 @@ plan = "results-recipe-v2"
 baseline_commit = "900a29f9891f949bef5aaae354f4055b01033497"
 intent_file = ".elements/elements.working-intent.jsonl"
 reconcile_request = ".elements/plans/results-recipe-v2.reconcile.json"
-final_pin = ".elements/plans/source-adapters.pin-receipt.json"
+final_pin = ".elements/plans/study-atlas.pin-receipt.json"
 bead_map = ".elements/plans/results-recipe-v2.bead-map.jsonl"
 bead_export = ".beads/issues.jsonl"
 
 [results_v2.elements]
+"intent:atlas:viz" = { path = "hhplab/viz", kind = "semantic/package", parent = "intent:results-v2:hhplab", layer = "application", change = "extend", bead = "coclab-qn6y4" }
+"intent:atlas:augmented_atlas" = { path = "hhplab/viz/augmented_atlas.py", kind = "semantic/module", parent = "intent:atlas:viz", layer = "application", change = "new", bead = "coclab-qn6y4" }
 "intent:sources:cde_hse_contract" = { path = "hhplab/sources/cde/homeless_enrollment_contract.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-fas7g" }
 "intent:sources:cde_hse" = { path = "hhplab/sources/cde/homeless_enrollment.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-fas7g" }
 "intent:sources:hud_retrieval" = { path = "hhplab/sources/hud/retrieval.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-dfaw0" }
@@ -244,6 +246,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = { path = "hhplab/recipe/recipe_schema.py", kind = "semantic/module", parent = "intent:results-v2:recipe", layer = "application", change = "extend", bead = "coclab-ccwlh.6" }
 
 [results_v2.import_prefixes]
+"intent:atlas:augmented_atlas" = []
 "intent:sources:cde_hse_contract" = []
 "intent:sources:cde_hse" = ["hhplab.sources.cde.homeless_enrollment_contract"]
 "intent:sources:hud_retrieval" = []
@@ -292,6 +295,8 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = []
 
 [results_v2.responsibilities]
+"intent:atlas:viz" = "Own recipe map rendering and portable study area visualizations."
+"intent:atlas:augmented_atlas" = "Render projected study geography as searchable HTML and interactive SVG using local assets."
 "intent:sources:cde_hse_contract" = "Declare California enrollment source identity, school year coverage, county keys and dwelling measures."
 "intent:sources:cde_hse" = "Normalize CDE county enrollment by school year and reporting category, preserve suppression and validate dwelling totals."
 "intent:sources:hud_retrieval" = "Verify fresh HUD PIT and HIC downloads against archived workbooks and issue hash receipts without changing the archive."
@@ -371,7 +376,7 @@ bead_export = ".beads/issues.jsonl"
 [results_publication]
 plan = "results-publication"
 reconcile_request = ".elements/plans/results-publication.reconcile.json"
-final_pin = ".elements/plans/source-adapters.pin-receipt.json"
+final_pin = ".elements/plans/study-atlas.pin-receipt.json"
 
 [results_publication.elements]
 "intent:results-publication:publication_schema" = { path = "hhplab/schema/publication.py", kind = "semantic/module", parent = "intent:results-v2:schema", layer = "contracts", change = "new", bead = "coclab-results-publication-qwqse.3" }

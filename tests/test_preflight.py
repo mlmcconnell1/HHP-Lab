@@ -2056,6 +2056,45 @@ class TestRunPreflight:
         assert finding.remediation is not None
         assert finding.remediation.command == "hhplab ingest tiger --year 2025 --type counties"
 
+    def test_map_target_missing_augmented_msa_geometry_is_actionable(self, tmp_path: Path):
+        missing_path = tmp_path / "shared" / "augmented_msa_area_geometries_v1.parquet"
+        data = _map_preflight_recipe(
+            geometry={"type": "augmented_msa", "source": str(missing_path)},
+        )
+        _setup_preflight_fixtures(tmp_path, include_xwalk=False, include_acs=False)
+
+        recipe = load_recipe(data)
+        report = run_preflight(recipe, project_root=tmp_path)
+
+        map_findings = [f for f in report.findings if f.kind == FindingKind.MISSING_MAP_ARTIFACT]
+        assert len(map_findings) == 1
+        finding = map_findings[0]
+        assert "augmented_msa area geometry artifact" in finding.message.lower()
+        assert str(missing_path) in finding.message
+        assert finding.remediation is not None
+        assert "geometry.source" in finding.remediation.hint
+
+    def test_map_target_augmented_msa_requires_source(self, tmp_path: Path):
+        data = _map_preflight_recipe(geometry={"type": "augmented_msa"})
+        report = run_preflight(load_recipe(data), project_root=tmp_path)
+        findings = [f for f in report.findings if f.kind == FindingKind.MISSING_MAP_ARTIFACT]
+        assert len(findings) == 1
+        assert "requires geometry.source" in findings[0].message
+
+    def test_map_target_existing_augmented_msa_geometry_is_ready(self, tmp_path: Path):
+        artifact_path = tmp_path / "shared" / "augmented_msa_area_geometries_v1.parquet"
+        artifact_path.parent.mkdir(parents=True)
+        artifact_path.write_text("present", encoding="utf-8")
+        data = _map_preflight_recipe(
+            geometry={"type": "augmented_msa", "source": str(artifact_path)},
+        )
+        _setup_preflight_fixtures(tmp_path, include_xwalk=False, include_acs=False)
+
+        recipe = load_recipe(data)
+        report = run_preflight(recipe, project_root=tmp_path)
+
+        assert not [f for f in report.findings if f.kind == FindingKind.MISSING_MAP_ARTIFACT]
+
     def test_containment_coc_county_ready_when_artifacts_exist(self, tmp_path: Path):
         data = _containment_preflight_recipe(("coc", "county"))
         _setup_preflight_fixtures(tmp_path, include_xwalk=False, include_acs=False)

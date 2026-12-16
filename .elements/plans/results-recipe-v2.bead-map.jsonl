@@ -44,3 +44,4 @@
 {"key": "release-source-records", "id": "coclab-release-data-tiers-irlvy.3", "depends_on": [], "intent_ids": ["intent:release:source_records", "intent:release:cli_sources", "intent:results-v2:cli_results"]}
 {"key": "cde-homeless-enrollment", "id": "coclab-fas7g", "depends_on": [], "intent_ids": ["intent:sources:cde_hse_contract", "intent:sources:cde_hse"]}
 {"key": "hud-workbook-retrieval", "id": "coclab-dfaw0", "depends_on": [], "intent_ids": ["intent:sources:hud_retrieval"]}
+{"key": "study-area-atlas", "id": "coclab-qn6y4", "depends_on": [], "intent_ids": ["intent:atlas:viz", "intent:atlas:augmented_atlas"]}
