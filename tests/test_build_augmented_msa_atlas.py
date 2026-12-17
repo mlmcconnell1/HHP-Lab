@@ -11,6 +11,10 @@ from scripts import build_augmented_msa_atlas as atlas
 
 STUDY = ["augmented-11460", "augmented-31700"]
 OTHER = "augmented-14860"
+ANNUAL_EXCLUSION_NOTE = (
+    "No samples met some studies' requirements for complete, comparable "
+    "consecutive year unsheltered counts."
+)
 
 
 @pytest.mark.parametrize(
@@ -87,12 +91,14 @@ def test_count_footnotes(observations, in_sample, biennial, note):
         year for year, flag in zip(years, observations, strict=True) if flag == "1"
     ]
     assert note in result["footnote"] if note else not result["footnote"]
+    assert result["footnote"].endswith(ANNUAL_EXCLUSION_NOTE) == (not in_sample)
 
 
 def test_boundary_exclusion_is_not_biennial():
     status = pd.Series("unavailable", index=range(2022, 2026), name=OTHER)
     info = atlas.count_metadata(status, False)
     assert "reporting boundary changed" in info["footnote"]
+    assert ANNUAL_EXCLUSION_NOTE not in info["footnote"]
     assert not info["biennial_coverage"]
 
 

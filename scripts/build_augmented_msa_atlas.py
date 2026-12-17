@@ -84,8 +84,8 @@ def count_metadata(status: pd.Series, in_sample: bool) -> dict:
                     f"Only {observed[0]} had a complete unsheltered count in {period}."
                 )
             notes.append(
-                "No consecutive years met the study’s requirements for a complete, "
-                "comparable unsheltered count."
+                "No samples met some studies' requirements for complete, comparable "
+                "consecutive year unsheltered counts."
             )
     return {
         "in_annual_sample": in_sample,
