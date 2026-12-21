@@ -132,7 +132,7 @@ invalid.
 | `fragile` | `mixed` | "The alternative analyses give mixed results." | Base verdict shown second, with the variants that disagree. |
 | `uninformative` | base verdict | fixed sentence for that verdict | Caveat: "The checks were too noisy to confirm or contradict this." |
 | `incomplete` | base verdict | fixed sentence for that verdict | Caveat: "Some checks could not be run," with the reasons. |
-| no robustness section | base verdict | fixed sentence for that verdict | "No robustness checks were specified." |
+| no robustness section | base verdict | fixed sentence for that verdict | "The original model specification listed no alternative analyses for this finding." |
 
 `mixed` is a display verdict only. Use the bundle's robustness result and
 the declaration's variant list together. With no declared variants, use the

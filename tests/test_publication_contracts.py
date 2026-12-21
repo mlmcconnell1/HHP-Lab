@@ -496,7 +496,7 @@ def test_resolver_maps_declared_band_and_preserves_lock_independent_base_text() 
     assert result.headline_verdict is HeadlineVerdict.SUPPORTS_CLAIM
     assert result.base.verdict_text == "The evidence supports this."
     assert result.verdict_text == "The evidence supports this."
-    assert result.robustness_text == "No robustness checks were specified."
+    assert result.robustness_text == "The original model specification listed no alternative analyses for this finding."
 
 
 @pytest.mark.parametrize(
@@ -708,4 +708,4 @@ def test_ambiguous_variant_and_variant_set_mismatch_refuse_publication() -> None
 
 def test_no_declared_variants_uses_no_check_text_even_if_uninformative() -> None:
     result = _resolve(record=_record(robustness=RobustnessStatus.UNINFORMATIVE))
-    assert result.robustness_text == "No robustness checks were specified."
+    assert result.robustness_text == "The original model specification listed no alternative analyses for this finding."

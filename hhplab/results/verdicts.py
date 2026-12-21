@@ -497,7 +497,7 @@ def _robustness_text(
     status: RobustnessStatus, variants: Sequence[PublishedVariant]
 ) -> str:
     if not variants:
-        return "No robustness checks were specified."
+        return "The original model specification listed no alternative analyses for this finding."
     if status is RobustnessStatus.ROBUST:
         return f"Holds up across {len(variants)} alternative analyses."
     if status is RobustnessStatus.FRAGILE:
