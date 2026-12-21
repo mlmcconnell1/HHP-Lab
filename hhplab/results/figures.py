@@ -662,6 +662,63 @@ def _render_estimate_svg(
     return _accessible_static_svg(raw_svg, title, description), description
 
 
+def render_interval_svg(
+    *, title: str, units: str, method: str, estimate: float,
+    lower: float, upper: float, level: float, precision: int = 2,
+) -> bytes:
+    """Plot a reviewed supplementary interval without claiming a bundle row.
+
+    The caller retains the source, units, permission decision and plotted data.
+    The reference is zero. A single segment cannot represent a disjoint set.
+    """
+    from matplotlib import rc_context
+    from matplotlib.backends.backend_svg import FigureCanvasSVG
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import MaxNLocator
+
+    if (not all(_is_finite(v) for v in (estimate, lower, upper, level))
+            or not lower <= estimate <= upper or lower == upper or not 0 < level < 1
+            or type(precision) is not int or not 0 <= precision <= 8):
+        raise FigureError("invalid_interval", "Expected a finite interval containing the estimate.")
+    if not all(isinstance(s, str) and s.strip() for s in (title, units, method)):
+        raise FigureError("invalid_label", "Provide a title, units and interval method.")
+
+    def label(number: float) -> str:
+        return f"{number:+.{precision}f}".replace("-", "−")
+
+    confidence = f"{100 * level:g}%"
+    description = (
+        f"Estimate {label(estimate)} {units}. {confidence} confidence interval "
+        f"{label(lower)} to {label(upper)} ({method}). Dashed line at zero."
+    )
+    left, right = min(0, lower), max(0, upper)
+    pad = (right - left) * 0.12
+    with rc_context({"svg.hashsalt": "hhplab-interval-v1", "text.parse_math": False,
+                     "text.usetex": False, "font.family": "DejaVu Sans"}):
+        fig = Figure(figsize=(8.2, 3))
+        FigureCanvasSVG(fig)
+        ink, teal = "#182f43", "#09665d"
+        fig.text(.05, .86, title, size=14, weight="bold", color=ink)
+        fig.text(.05, .75, f"{confidence} confidence interval · {method}", size=10, color="#52677a")
+        ax = fig.add_axes((.055, .26, .89, .39))
+        ax.set(xlim=(left - pad, right + pad), ylim=(-1, 1), yticks=[])
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=8))
+        ax.tick_params(axis="x", length=0, colors="#52677a", pad=6)
+        ax.spines[:].set_visible(False)
+        ax.grid(axis="x", color="#e5ebef")
+        ax.axvline(0, color=ink, linestyle="--", linewidth=1)
+        ax.hlines(0, lower, upper, color=teal, lw=3, zorder=3)
+        for endpoint in (lower, upper):
+            ax.vlines(endpoint, -.14, .14, color=teal, lw=2)
+            ax.text(endpoint, -.53, label(endpoint), ha="center", color=ink, size=10)
+        ax.plot(estimate, 0, "o", color=teal, mec="white", ms=11, zorder=4)
+        ax.text(estimate, .39, label(estimate), ha="center", weight="bold", color=teal, size=12)
+        fig.text(.5, .055, units, ha="center", color=ink, size=10)
+        output = io.BytesIO()
+        fig.savefig(output, format="svg", metadata={"Date": None, "Creator": "HHP-Lab"})
+        return _accessible_static_svg(output.getvalue(), title, description)
+
+
 def _accessible_static_svg(raw_svg: bytes, title: str, description: str) -> bytes:
     root = ET.fromstring(raw_svg)
     if root.tag != f"{{{_SVG_NS}}}svg":

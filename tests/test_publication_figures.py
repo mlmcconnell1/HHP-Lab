@@ -8,7 +8,33 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from hhplab.results.figures import FigureError, _render_estimate_svg, render_research_assets
+from hhplab.results.figures import (
+    FigureError,
+    _render_estimate_svg,
+    render_interval_svg,
+    render_research_assets,
+)
+
+INTERVAL = dict(title="Annual change", units="people per 100 beds",
+                method="Bootstrap", estimate=1.5, lower=-12.8, upper=4.2, level=.95)
+
+
+def test_supplementary_interval_preserves_asymmetry_and_accessible_labels():
+    svg = render_interval_svg(**INTERVAL)
+    assert svg == render_interval_svg(**INTERVAL)
+    root = ET.fromstring(svg)
+    assert root[0].text == INTERVAL["title"]
+    assert "Estimate +1.50 people per 100 beds" in root[1].text
+    assert "95% confidence interval −12.80 to +4.20 (Bootstrap)" in root[1].text
+    assert root.attrib["role"] == "img"
+
+
+@pytest.mark.parametrize("change", [
+    {"level": 1}, {"estimate": float("nan")}, {"upper": 0}, {"lower": 5}, {"method": ""},
+])
+def test_invalid_supplementary_interval(change):
+    with pytest.raises(FigureError):
+        render_interval_svg(**(INTERVAL | change))
 
 
 def _render(*, finding_ids=("effect",)):
