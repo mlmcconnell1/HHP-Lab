@@ -1,5 +1,7 @@
 ## HHP-Lab Agent-Friendly CLI
 
+For Homelessness Facts publication work, read and follow `~/Source/HF-Publish/RELEASE-WORKFLOW.md`. Update the procedure only there. Do not create or expand parallel workflow instructions in Markdown, READMEs, agent guidance or study notes. Use a pointer. Keep study evidence, decisions and technical specifications in their own records.
+
 Prefer these HHP-Lab runtime features when automating:
 
 - Use machine-readable output whenever available (`--json`) to avoid parsing human text.

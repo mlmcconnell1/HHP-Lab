@@ -8,7 +8,7 @@ schema = 1
 
 [[managed_files]]
   path = "AGENTS.md"
-  sha256 = "14316ad4b24d7333975f5291270a258400f70f6c9b4b7d83b496070470968b99"
+  sha256 = "001499c1022f5446322bfc372658bac06c98c605737a077ab925e8a36035a4e6"
   target = "codex"
   source_kind = "guidance"
 
