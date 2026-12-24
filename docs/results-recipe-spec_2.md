@@ -1718,6 +1718,161 @@ weighted descriptive statistics; figures.
 **Phase 3.** 2SLS; stacked variants and robustness grids; analyses that depend
 on other analyses; migrating suitable `results/workflows/`.
 
+### 14.1 Phase 3 contracts
+
+The examples below are fragments of a v2 recipe. Preserve existing v2 keys
+and replay when no extension is used. Lock the effective model, ordered
+sample dependencies, expansion choices and inference settings. Reject
+unresolved values at lock time and unsupported combinations before fitting.
+
+**Instrumental variables.** A regression can declare the following fields.
+
+```yaml
+id: rent_iv
+method: regression
+input: panels.metro
+sample: {}
+estimator: 2sls
+outcome: homelessness_rate
+predictors: [rent]
+endogenous: [rent]
+instruments: [supply_shock, zoning_shock]
+controls: [income]
+fixed_effects: [year]
+inference: {method: clustered, cluster_by: geo_id}
+```
+
+Require exactly one endogenous predictor and at least one distinct excluded
+instrument. Reject missing, overlapping or duplicate roles, IV fields on OLS,
+multiple endogenous regressors and analytic weights on IV until supported.
+Resolve a common complete sample including instrument, fixed effect and
+cluster inputs. Check rank after absorption. Use the same controls, effects,
+keys and residual degrees of freedom across stages. Record covariance choice,
+cluster count, first-stage coefficients, joint excluded-instrument statistic,
+degrees of freedom, weakness diagnostics and an Anderson–Rubin confidence
+set. Preserve disconnected sets, empty sets and grid-edge censoring. A finite
+grid alone cannot prove unboundedness. Record grid, level and method. For
+wild-cluster inference record seed, repetitions and weights. Fail explicitly
+when a requested procedure is unavailable. Never silently substitute OLS.
+
+Keep exploration free of mandatory prose. Link stable evidence rows and
+sample identities from HF-Analysis Backing Notes. Explain relevance,
+exclusion, independence, contradictory evidence and limitations there when
+material to a published claim. Reuse unchanged investigation revisions.
+Follow `~/Source/HF-Publish/RELEASE-WORKFLOW.md` for publication review.
+
+**Composition and grids.** Named variants can stack earlier atomic variants.
+Grid axes list explicit variant IDs, including endpoints. There is no implicit
+floating-point range. For example, given atomic choices `early`, `late`,
+`robust` and `cluster` for `fit`, the following adds one stack and four cells.
+
+```yaml
+variants:
+  - {id: check, applies_to: [fit], stack: [early, robust]}
+grids:
+  - id: sensitivity
+    applies_to: [fit]
+    axes: [[early, late], [robust, cluster]]
+```
+
+Compose in declaration order. Reject missing or inapplicable choices,
+repetition, ambiguous substitutions, mixed inline edits and stacks, and
+conflicting writes including ancestor paths. Use the usual override then
+substitute semantics. Expand the Cartesian product with rightmost axis
+fastest. Use `sensitivity__early__robust` for the first cell ID. Reject
+empty axes, duplicate choices and ID collisions. Cap total generated grid
+cells at 256 per recipe before materializing products. Omit unwanted choices
+from the axes or enumerate individual stacks for irregular designs. Make
+coordinates and counts visible in plan JSON. Reuse identical membership
+for inference-only changes and recompute when selection inputs change.
+
+**Analysis dependencies.** Start with typed sample intersections. For example,
+`sample_from: [fit@base, fit@check]` on another analysis restricts its own
+eligible rows to those included by both successful upstream results. Use
+exact keys on the same panel and geography/time identity. Reject unknown
+or implicit variants, cross-panel references, cycles (show the path) and
+ambiguous combinations with sample groups. Support forward references,
+chains and diamonds. Execute each key once in stable topological order,
+preserving declaration order for ties. Upstream failures block descendants
+only. Record exclusion reasons, hash upstream identities transitively and
+propagate all contributing source restrictions to samples and results.
+Withheld dependencies produce partial replay. Arbitrary expressions on
+estimates and post-estimation causal claims are outside this contract.
+
+### 14.2 Migration inventory
+
+The reference implementation for each pilot is the matching module in
+`hhplab/results/workflows/` and its `tests/test_analyze_*.py` fixture at
+`e88654c`. Compare on identical, synthetic prepared inputs first. Match keys,
+counts, exclusions and clusters exactly. Compare coefficients and standard
+errors at absolute tolerance 1e-10 and relative tolerance 1e-8, identifying
+any different covariance or degrees-of-freedom conventions. The synthetic
+checks establish implementation parity only. No study output is designated
+approved by this inventory. For study adoption link a study-owner reviewed
+reference with input and output digests. Keep restricted inputs private.
+
+| Module or family | Disposition and checks |
+|---|---|
+| `analyze_overdose_psh_state_year_robustness` | Pilot on prepared lag rows. Preserve coverage ≥ 0.8, year and state-year effects, timing and MSA clustering. |
+| `analyze_sanctuary_longdiff_robustness` | Pilot on 2015–2025 differences. Compare HC1, state clustering and California exclusion. Keep source joins in Python. |
+| `analyze_noncompositional_rent_population_robustness` | Pilot on prepared differences. Preserve supply exposure checks, state-year and region-year effects and MSA clustering. See `devdocs/noncompositional_rent_population_findings.md`. |
+| `analyze_composition_rent_population_robustness` | Retain pending interaction, multiple panel and specification-family parity. |
+| `analyze_core_rent_shock_state_year_fe` | Retain bespoke asymmetry cohorts and coverage checks against its documented benchmarks. |
+| `analyze_rent_growth_r2_decomposition` | Retain common-sample merge and blockwise R² attribution. |
+| `overdose_hic_category_correlations`, `vera_hic_pit_correlations` | Partial fit for Pearson statistics. Retain pairwise coverage and year-specific reports until their sample rules are matched. |
+| `build_*`, including `build_supply_iv_panel` | Retain panel acquisition, preparation, aggregation and any embedded study-specific checks. |
+| `audit_panels`, `generate_top50_msa_coc_pit_contract_rent_2010_2020`, `_paths`, package initializer | Retain audit, export and support code. |
+
+Rent and population changes may share local shocks. Supply and shelter
+responses may also depend on demand. No second independently justified
+excluded instrument was established in this inventory. Track a concrete
+multi-endogenous design when there is evidence for identification and a
+plausible bias reduction relative to its precision cost. Preserve the
+original Python files and document unmatched portions of every pilot.
+
+### 14.3 Reproducing Phase 3 results
+
+Use `hhplab results check --recipe FILE --json` to inspect the expanded
+plan and `hhplab results lock --recipe FILE --json` to record it.
+After a run, `hhplab results verify BUNDLE --json` checks the inventory and
+replays the permitted inputs offline. A partial result identifies evidence
+that could not be reproduced. Verification confers no publication approval.
+
+For a Backing Note, link the bundle manifest digest and exact result key.
+For example, `rent_iv@base` identifies the effective specification and
+upstream keys in `recipe/resolved.json`, its included and excluded rows in
+`samples/rent_iv@base.parquet`, and the entry of the same name in
+`results/iv.json` (evidence schema 1.0). Use `recipe/execution.json` for
+input and sample records and `results/results.json` for the corresponding
+analysis, variant and term. Respect `withheld.json` when linking evidence.
+The researcher can reuse that record across claims sharing a model.
+
+The excluded-instrument Wald F uses the first-stage design and the specified
+covariance. Inspect its degrees of freedom and the Anderson–Rubin set before
+relying on a structural Wald interval. The default inversion tests −10
+through 10 in steps of 0.05, in coefficient units. An empty set means no
+tested value passed. A singular test makes the set unavailable. Check the
+edge flag before interpreting ranges. Wild-cluster inversion uses common
+seeded draws across nulls, with Webb weights below 12 clusters and Rademacher
+otherwise unless explicitly specified. Its endogenous p-value tests zero.
+The full set is stored in the IV record, so scalar interval fields are null
+and findings requiring them remain unevaluated. Other slope rows use
+clustered Wald inference.
+
+### 14.4 Pilot dispositions
+
+All three workflows remain in Python. The tests below define reproducible
+synthetic inputs and run both the original helper and the resolved recipe.
+Run each with `uv run pytest -q tests/test_analyze_NAME.py`, replacing
+`NAME` with the first column. Follow-up `coclab-0c9tt` tracks decisions
+needed for study adoption.
+
+| NAME | Prepared input and result key | Comparison |
+|---|---|---|
+| `overdose_psh_state_year_robustness` | `_prepared_rows()`, each `SPECS` model at `@base` | Four one-year lag checks match membership and slopes. Coverage, consecutive-year eligibility and state-year labels remain upstream. Retain singletons. Results applies the CR1 correction and uses cluster count minus one for t tests. The helper uses uncorrected covariance and residual degrees of freedom. |
+| `sanctuary_longdiff_robustness` | `_prepared_rows()`, `{outcome}_{specification}@base` or `@exclude_california` | All nine checks match membership, slopes and standard errors. The helper uses normal tails. Results uses residual or cluster t degrees of freedom. Keep the 2015–2025 panel joins and differences upstream. |
+| `noncompositional_rent_population_robustness` | `_prepared_fd_rows()`, each model at `@base` | All four supply and short-term rental checks match membership, slopes and CR1 standard errors. Normal and cluster t tails differ. Keep the panel builder, exposure-window checks and state-year or region-year labels upstream. |
+
 ## 15. Non-goals
 
 - A general expression or scripting language.
