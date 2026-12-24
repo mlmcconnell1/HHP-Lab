@@ -61,6 +61,14 @@ def make_census_county_response(
     return rows
 
 
+@pytest.fixture
+def isolated_asset_store(tmp_path, monkeypatch):
+    """Keep raw snapshots and source registry writes inside this test's temp dir."""
+    asset_root = tmp_path / "asset_store"
+    monkeypatch.setenv("HHPLAB_ASSET_STORE_ROOT", str(asset_root))
+    return asset_root
+
+
 class TestParseAcsVintage:
     """Tests for parse_acs_vintage function."""
 
@@ -206,6 +214,7 @@ class TestFetchStateCountyAcs:
         assert fips.startswith("01")
 
 
+@pytest.mark.usefixtures("isolated_asset_store")
 class TestFetchCountyAcsTotals:
     """Tests for fetch_county_acs_totals function."""
 
@@ -357,11 +366,12 @@ class TestFetchCountyAcsTotals:
             fetch_county_acs_totals("2019-2023", "renter_households")
 
 
+@pytest.mark.usefixtures("isolated_asset_store")
 class TestBuildCountyWeights:
     """Tests for build_county_weights function."""
 
     @pytest.mark.httpx_mock(can_send_already_matched_responses=True)
-    def test_creates_output_file(self, httpx_mock, tmp_path):
+    def test_creates_output_file(self, httpx_mock, tmp_path, isolated_asset_store):
         """Test that build creates the output Parquet file."""
         response_data = make_census_county_response([{"county": "031", "B25003_003E": "150000"}])
 
@@ -383,6 +393,16 @@ class TestBuildCountyWeights:
         output_path = tmp_path / "county_weights__2019-2023__renter_households.parquet"
         assert output_path.exists()
         assert len(df) > 0
+        registry_path = isolated_asset_store / "curated" / "source_registry.parquet"
+        assert registry_path.exists()
+        registry = pd.read_parquet(registry_path)
+        county_source = registry.loc[registry["source_type"] == "acs5_county"]
+        assert len(county_source) == 1
+        snapshot_path = Path(county_source.iloc[0]["local_path"])
+        assert snapshot_path.is_relative_to(isolated_asset_store / "raw")
+        assert (snapshot_path / "response.ndjson").is_file()
+        assert (snapshot_path / "request.json").is_file()
+        assert (snapshot_path / "manifest.json").is_file()
 
     def test_uses_cache_when_exists(self, tmp_path):
         """Test that cached file is used when it exists."""
@@ -527,6 +547,7 @@ class TestLoadCountyWeights:
             load_county_weights("2019-2023", "renter_households", base_dir=tmp_path)
 
 
+@pytest.mark.usefixtures("isolated_asset_store")
 class TestSchemaValidation:
     """Tests for output schema validation."""
 

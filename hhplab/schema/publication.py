@@ -152,6 +152,144 @@ class PublicationFigure(PublicationModel):
     finding: StrictStr = Field(min_length=1)
 
 
+class BackingNoteAsset(PublicationModel):
+    """A note attachment with an explicit public-use decision and digest."""
+
+    path: StrictStr = Field(min_length=1)
+    sha256: StrictStr
+    permission: Literal["public"]
+
+    @field_validator("path")
+    @classmethod
+    def validate_asset_path(cls, value: str) -> str:
+        if not _is_relative_artifact_path(value):
+            raise ValueError("backing note asset paths must be normalized relative paths")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def validate_asset_digest(cls, value: str) -> str:
+        if not SHA256_PATTERN.fullmatch(value):
+            raise ValueError("backing note asset SHA-256 must be lowercase hexadecimal")
+        return value
+
+
+class BackingNoteReplayInput(PublicationModel):
+    reference: StrictStr = Field(min_length=1)
+    sha256: StrictStr
+
+    @field_validator("reference")
+    @classmethod
+    def validate_replay_reference(cls, value: str) -> str:
+        if not _is_relative_artifact_path(value):
+            raise ValueError("replay input reference must be normalized and relative")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def validate_replay_digest(cls, value: str) -> str:
+        if not SHA256_PATTERN.fullmatch(value):
+            raise ValueError("replay input SHA-256 must be lowercase hexadecimal")
+        return value
+
+
+class BackingNoteResultReference(PublicationModel):
+    recipe_id: StrictStr = Field(min_length=1)
+    run_id: StrictStr = Field(min_length=1)
+    manifest_sha256: StrictStr
+    finding: StrictStr = Field(min_length=1)
+    variant: StrictStr = Field(min_length=1)
+    table: StrictStr = Field(min_length=1)
+    row_selector: dict[StrictStr, Any]
+    data_sha256: StrictStr
+
+    @field_validator("manifest_sha256", "data_sha256")
+    @classmethod
+    def validate_result_digest(cls, value: str) -> str:
+        if not SHA256_PATTERN.fullmatch(value):
+            raise ValueError("result evidence digests must be lowercase hexadecimal")
+        return value
+
+    @field_validator("row_selector")
+    @classmethod
+    def validate_row_selector(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if not value or any(not key.strip() for key in value):
+            raise ValueError("result evidence requires a non-empty exact row selector")
+        return value
+
+
+class BackingNoteInvestigation(PublicationModel):
+    id: StrictStr = Field(min_length=1)
+    revision: int = Field(ge=1)
+    method: StrictStr = Field(min_length=1)
+    software: dict[StrictStr, StrictStr]
+    replay_inputs: list[BackingNoteReplayInput]
+    results: list[BackingNoteResultReference] = Field(default_factory=list)
+    evidence: list[BackingNoteAsset] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_pinned_investigation(self) -> BackingNoteInvestigation:
+        if not self.software or any(not name.strip() or not value.strip()
+                                    for name, value in self.software.items()):
+            raise ValueError("investigation requires software names and versions")
+        if not self.replay_inputs or not (self.results or self.evidence):
+            raise ValueError("investigation requires hashed replay inputs and pinned evidence")
+        return self
+
+    @property
+    def reference(self) -> str:
+        return f"{self.id}@{self.revision}"
+
+
+class BackingNote(PublicationModel):
+    """Authored, versioned research note attached to one published finding."""
+
+    finding: StrictStr = Field(min_length=1)
+    note_id: StrictStr | None = None
+    path: StrictStr = Field(min_length=1)
+    revision: int = Field(ge=1)
+    investigations: list[StrictStr] = Field(default_factory=list)
+    assets: list[BackingNoteAsset] = Field(default_factory=list)
+    investigation_records: list[BackingNoteInvestigation] = Field(default_factory=list)
+
+    @field_validator("finding", "note_id", "path")
+    @classmethod
+    def validate_backing_note_text(cls, value: str, info) -> str:
+        if value is not None and not value.strip():
+            raise ValueError(f"{info.field_name} must not be blank")
+        if info.field_name == "path" and not _is_relative_artifact_path(value):
+            raise ValueError("backing note path must be a normalized relative path")
+        return value
+
+    @model_validator(mode="after")
+    def validate_note_id(self) -> BackingNote:
+        if self.note_id is None:
+            object.__setattr__(self, "note_id", self.finding)
+        if not SLUG_PATTERN.fullmatch(self.note_id or ""):
+            raise ValueError("note_id must be a canonical slug")
+        record_refs = [item.reference for item in self.investigation_records]
+        if not record_refs or record_refs != self.investigations:
+            raise ValueError("each note investigation reference requires exactly one pinned record")
+        return self
+
+    @field_validator("investigations")
+    @classmethod
+    def validate_investigation_refs(cls, values: list[str]) -> list[str]:
+        if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*@[1-9][0-9]*", v) for v in values):
+            raise ValueError("investigations must be stable id@revision references")
+        if len(values) != len(set(values)):
+            raise ValueError("investigation references must be unique")
+        return values
+
+    @field_validator("assets")
+    @classmethod
+    def validate_note_assets(cls, values: list[BackingNoteAsset]) -> list[BackingNoteAsset]:
+        paths = [v.path for v in values]
+        if len(paths) != len(set(paths)):
+            raise ValueError("backing note assets must be unique")
+        return values
+
+
 class PublicationLockStatus(PublicationModel):
     """Normalized lock state copied from the verified bundle."""
 
@@ -561,6 +699,7 @@ class PublicationProvenance(PublicationModel):
     result_values: list[dict[str, Any]] | None = None
     artifacts: list[dict[str, Any]] | None = None
     permission_decisions: list[dict[str, Any]] | None = None
+    backing_notes: list[dict[str, Any]] | None = None
     reproducibility: dict[str, Any] | None = None
     asset_sha256: dict[StrictStr, StrictStr]
 
@@ -698,6 +837,8 @@ def _is_relative_artifact_path(value: str) -> bool:
     windows_path = PureWindowsPath(value)
     return (
         bool(value)
+        and "\\" not in value
+        and path.as_posix() == value
         and not path.is_absolute()
         and not windows_path.is_absolute()
         and not windows_path.drive
@@ -727,6 +868,7 @@ class PublicationSource(PublicationModel):
     headline_text: StrictStr | None = None
     variant_descriptions: dict[StrictStr, StrictStr] = Field(default_factory=dict)
     figures: list[PublicationFigure] = Field(default_factory=list)
+    backing_notes: list[BackingNote] = Field(default_factory=list)
     change_note: StrictStr | None = None
 
     @field_validator("slug", "title", "question", "geographies")
@@ -809,6 +951,17 @@ class PublicationSource(PublicationModel):
             raise ValueError(
                 f"figure findings must be cited by this publication: {uncited_figures}"
             )
+
+        note_findings = [note.finding for note in self.backing_notes]
+        if len(note_findings) != len(set(note_findings)):
+            raise ValueError("a publication may attach only one backing note per finding")
+        if set(note_findings) - set(self.findings):
+            raise ValueError("backing notes must belong to cited findings")
+        note_paths = [note.path for note in self.backing_notes]
+        if len({note.note_id for note in self.backing_notes}) != len(note_paths):
+            raise ValueError("backing note IDs must be unique")
+        if len(note_paths) != len(set(note_paths)):
+            raise ValueError("backing note paths must be unique")
 
         if self.status in {"active", "superseded"}:
             if self.headline_text is None:

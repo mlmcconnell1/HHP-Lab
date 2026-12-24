@@ -24,11 +24,18 @@ from hhplab.results.bundle import BundleArtifact, read_bundle, write_bundle
 from hhplab.results.lineage import ArtifactLineage
 from hhplab.results.runner import run_results
 from hhplab.results.verify import VerificationReport
+from hhplab.schema.publication import BackingNote
 from hhplab.schema.redistribution import (
     UNKNOWN_TERMS,
     ArtifactScope,
+    PermissionArtifact,
+    PermissionRecord,
     PermissionSource,
     PermissionTermsOrigin,
+    RedistributionEvidence,
+    RedistributionStatus,
+    SourceRedistribution,
+    artifact_disposition,
 )
 from hhplab.schema.results import LEGACY_BUNDLE_FORMAT_VERSION, ResultError, canonical_bytes
 from hhplab.storage.run_ledger import RunLedger
@@ -249,6 +256,310 @@ def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict)
     assert provenance["bundle"]["manifest_sha256"] == contents.manifest_sha256
     assert provenance["placeholders"][0]["raw_value"] == estimate
     assert set(json.loads(published.output)["paths"]) == set(_snapshot(dest))
+
+
+def test_backing_note_and_permitted_assets_are_pinned_in_reusable_package(tmp_path):
+    first_finding = RECIPE_CONFIGURATION["findings"][0]
+    bundle = _run_bundle(
+        tmp_path,
+        "supports_claim",
+        configuration={
+            **RECIPE_CONFIGURATION,
+            "findings": [first_finding, {**first_finding, "id": "effect2"}],
+        },
+    )
+    contents = read_bundle(bundle)
+    result_row = next(
+        row for row in contents.result_tables["regression_estimates"]
+        if row.get("base_term") == "x" and row.get("variant") == "base"
+    )
+    result_reference = {
+        "recipe_id": contents.manifest.recipe_id,
+        "run_id": contents.manifest.run_id,
+        "manifest_sha256": contents.manifest_sha256,
+        "finding": "effect",
+        "variant": "base",
+        "table": "regression_estimates",
+        "row_selector": {
+            key: result_row[key] for key in ("analysis", "variant", "base_term")
+        },
+        "data_sha256": hashlib.sha256(canonical_bytes(result_row)).hexdigest(),
+    }
+    evidence_bytes = b"case,value\nplacebo,0.2\n"
+    inventory = {item["path"]: item["sha256"] for item in contents.manifest.files}
+    replay_paths = (
+        "panels/panel.parquet", "samples/fit@base.parquet", "results/regression_estimates.parquet",
+    )
+    interval_record = {
+        "id": "shelter-intervals", "revision": 1,
+        "method": "Restricted wild cluster bootstrap inversion",
+        "software": {"python": "3.12.3", "numpy": "2.4.0"},
+        "replay_inputs": [{"reference": path, "sha256": inventory[path]} for path in replay_paths],
+        "results": [result_reference],
+        "evidence": [{
+            "path": "evidence.csv", "sha256": hashlib.sha256(evidence_bytes).hexdigest(),
+            "permission": "public",
+        }],
+    }
+    placebo_record = {
+        **interval_record, "id": "shelter-placebo", "revision": 3,
+        "method": "Placebo simulation",
+    }
+    source = _source(
+        tmp_path,
+        bundle,
+        findings=["effect", "effect2"],
+        backing_notes=[
+            {
+                "finding": "effect", "path": "notes.md", "revision": 2,
+                "investigations": ["shelter-intervals@1", "shelter-placebo@3"],
+                "assets": [{
+                    "path": "evidence.csv",
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest(),
+                    "permission": "public",
+                }],
+                "investigation_records": [interval_record, placebo_record],
+            },
+            {
+                "finding": "effect2", "path": "notes2.md", "revision": 1,
+                "investigations": ["shelter-intervals@1"],
+                "assets": [{
+                    "path": "evidence.csv",
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest(),
+                    "permission": "public",
+                }],
+                "investigation_records": [interval_record],
+            },
+        ],
+    )
+    source.with_name("notes.md").write_text(
+        "---\nschema: hhp-backing-notes/v1\nfinding: effect\nrevision: 2\n"
+        "investigations:\n  - shelter-intervals@1\n  - shelter-placebo@3\n---\n\n"
+        "# Evidence\n\nSee the [attached table](assets/evidence.csv) and cited result rows.\n",
+        encoding="utf-8",
+    )
+    source.with_name("evidence.csv").write_bytes(evidence_bytes)
+    source.with_name("notes2.md").write_text(
+        "---\nschema: hhp-backing-notes/v1\nfinding: effect2\nrevision: 1\n"
+        "investigations:\n  - shelter-intervals@1\n---\n\n"
+        "# Shared investigation\n\nSee [the pinned table](assets/evidence.csv).\n",
+        encoding="utf-8",
+    )
+    dest = tmp_path / "published"
+
+    publisher.publish(source, dest, bundle=bundle, skip_reproduce=True)
+
+    package = dest / "study"
+    note = package / "backing-notes/effect/r2.md"
+    evidence = package / "backing-notes/effect/assets/evidence.csv"
+    provenance = json.loads((package / "provenance.json").read_bytes())
+    record = next(item for item in provenance["backing_notes"] if item["finding"] == "effect")
+    shared = next(item for item in provenance["backing_notes"] if item["finding"] == "effect2")
+    assert record["investigations"] == ["shelter-intervals@1", "shelter-placebo@3"]
+    assert shared["investigations"] == ["shelter-intervals@1"]
+    assert record["sha256"] == hashlib.sha256(note.read_bytes()).hexdigest()
+    assert provenance["asset_sha256"]["backing-notes/effect/assets/evidence.csv"] == hashlib.sha256(
+        evidence.read_bytes()
+    ).hexdigest()
+    assert publisher.publish_index(dest)["status"] == "ok"
+    evidence.write_text("tampered\n", encoding="utf-8")
+    with pytest.raises(publisher.PublicationError, match="committed publication"):
+        publisher.publish_index(dest)
+
+
+def test_backing_note_contract_rejects_missing_records_private_inputs_and_unsafe_paths():
+    record = {
+        "id": "shelter-intervals", "revision": 1, "method": "bootstrap",
+        "software": {"python": "3.12.3"},
+        "replay_inputs": [{"reference": "panel.parquet", "sha256": "a" * 64}],
+        "evidence": [{"path": "evidence.csv", "sha256": "b" * 64, "permission": "public"}],
+    }
+    valid = {
+        "finding": "bundle-finding", "note_id": "shelter-beds-same-year",
+        "path": "notes/shelter.md", "revision": 1,
+        "investigations": ["shelter-intervals@1"], "investigation_records": [record],
+    }
+    assert BackingNote.model_validate(valid).note_id == "shelter-beds-same-year"
+    with pytest.raises(ValueError, match="normalized relative path"):
+        BackingNote.model_validate({**valid, "path": "../private.md"})
+    with pytest.raises(ValueError, match="normalized and relative"):
+        BackingNote.model_validate({
+            **valid,
+            "investigation_records": [{
+                **record,
+                "replay_inputs": [{
+                    "reference": "/private/panel.parquet", "sha256": "a" * 64,
+                }],
+            }],
+        })
+    with pytest.raises(ValueError, match="requires exactly one pinned record"):
+        BackingNote.model_validate({**valid, "investigation_records": []})
+
+
+def _backing_note_result_fixture(tmp_path, *, configuration=None):
+    configuration = configuration or RECIPE_CONFIGURATION
+    bundle = _run_bundle(
+        tmp_path, "supports_claim", configuration=configuration,
+    )
+    findings = [item["id"] for item in configuration["findings"]]
+    source, _, _ = publisher._read_source(_source(tmp_path, bundle, findings=findings))
+    data = publisher.prepare_publication_bundle(source, bundle, skip_reproduce=True)
+    row = next(
+        row for row in data.contents.result_tables["regression_estimates"]
+        if row["analysis"] == "fit" and row.get("base_term") == "x" and row.get("variant") == "base"
+    )
+    reference = {
+        "recipe_id": data.contents.manifest.recipe_id,
+        "run_id": data.contents.manifest.run_id,
+        "manifest_sha256": data.contents.manifest_sha256,
+        "finding": "effect",
+        "variant": "base",
+        "table": "regression_estimates",
+        "row_selector": {
+            key: row[key] for key in ("analysis", "variant", "base_term")
+        },
+        "data_sha256": hashlib.sha256(canonical_bytes(row)).hexdigest(),
+    }
+    return data, row, reference
+
+
+def test_backing_note_result_must_belong_to_the_declared_finding(tmp_path):
+    first_analysis = RECIPE_CONFIGURATION["analyses"][0]
+    first_finding = RECIPE_CONFIGURATION["findings"][0]
+    configuration = {
+        **RECIPE_CONFIGURATION,
+        "analyses": [first_analysis, {**first_analysis, "id": "fit_other"}],
+        "findings": [
+            first_finding,
+            {
+                **first_finding,
+                "id": "effect2",
+                "criteria_source": {"estimate": {"analysis": "fit_other", "term": "x"}},
+            },
+        ],
+    }
+    data, _row, reference = _backing_note_result_fixture(
+        tmp_path, configuration=configuration,
+    )
+    record = {
+        "id": "shelter-intervals", "revision": 1, "method": "bootstrap",
+        "software": {"python": "3.12.3"},
+        "replay_inputs": [{
+            "reference": "results/regression_estimates.parquet",
+            "sha256": next(
+                item["sha256"] for item in data.contents.manifest.files
+                if item["path"] == "results/regression_estimates.parquet"
+            ),
+        }],
+        "results": [{**reference, "finding": "effect2"}],
+    }
+
+    with pytest.raises(publisher.PublicationError, match="selector is missing"):
+        publisher._verify_backing_note_results(
+            data, [{"investigation_records": [record]}]
+        )
+
+
+def test_backing_note_replay_input_requires_strict_public_permission(tmp_path):
+    data, _row, reference = _backing_note_result_fixture(tmp_path)
+    original = next(
+        item for item in data.contents.manifest.files
+        if item["path"] == "recipe/original.yaml"
+    )
+    record = {
+        "id": "shelter-intervals", "revision": 1, "method": "bootstrap",
+        "software": {"python": "3.12.3"},
+        "replay_inputs": [{"reference": original["path"], "sha256": original["sha256"]}],
+        "results": [reference],
+    }
+
+    with pytest.raises(publisher.PublicationError, match="strict permission"):
+        publisher._verify_backing_note_results(
+            data, [{"investigation_records": [record]}]
+        )
+
+
+def _row_level_replay_contents(contents, *, row_level, aggregate="allowed"):
+    from dataclasses import replace
+
+    terms = SourceRedistribution(RedistributionStatus(row_level), RedistributionStatus(aggregate))
+    source = PermissionSource(
+        row_level=terms.row_level,
+        aggregate=terms.aggregate,
+        terms_origin=PermissionTermsOrigin.CATALOG,
+        evidence=(RedistributionEvidence(
+            "https://example.org/terms", "2026-11-20", "synthetic replay permission"
+        ),),
+    )
+    disposition = artifact_disposition(terms, scope=ArtifactScope.ROW_LEVEL)
+    artifact = PermissionArtifact(
+        path="samples/fit@base.parquet",
+        scope=ArtifactScope.ROW_LEVEL,
+        sources=("hud/pit",),
+        combined_terms=terms,
+        strict_disposition=disposition,
+        written_disposition=disposition,
+    )
+    record = PermissionRecord(sources={"hud/pit": source}, artifacts=(artifact,))
+    return replace(contents, permissions=record)
+
+
+def test_row_level_replay_requires_strict_inclusion_and_both_permission_terms(tmp_path):
+    contents = read_bundle(_run_bundle(tmp_path, "supports_claim"))
+    allowed = _row_level_replay_contents(contents, row_level="allowed")
+
+    decision = publisher._permission_decision(
+        allowed, "samples/fit@base.parquet", allow_row_level=True,
+    )
+
+    assert decision["strict_disposition"] == "included"
+    assert decision["sources"]["hud/pit"]["row_level"] == "allowed"
+
+
+@pytest.mark.parametrize(
+    ("row_level", "aggregate"),
+    [
+        pytest.param("restricted", "allowed", id="row-level-denied"),
+        pytest.param("unknown", "allowed", id="row-level-unknown"),
+        pytest.param("allowed", "unknown", id="aggregate-gate-preserved"),
+    ],
+)
+def test_row_level_replay_rejects_missing_or_denied_scope_terms(
+    tmp_path, row_level, aggregate,
+):
+    contents = read_bundle(_run_bundle(tmp_path, "supports_claim"))
+    reviewed = _row_level_replay_contents(
+        contents, row_level=row_level, aggregate=aggregate,
+    )
+
+    with pytest.raises(publisher.PublicationError):
+        publisher._permission_decision(
+            reviewed, "samples/fit@base.parquet", allow_row_level=True,
+        )
+
+
+def test_backing_note_result_rejects_stale_row_digest(tmp_path):
+    data, _row, reference = _backing_note_result_fixture(tmp_path)
+    result_reference = {**reference, "data_sha256": "f" * 64}
+    result_path = next(
+        item["path"] for item in data.contents.manifest.files
+        if item["path"] == "results/regression_estimates.parquet"
+    )
+    digest = next(
+        item["sha256"] for item in data.contents.manifest.files
+        if item["path"] == result_path
+    )
+    record = {
+        "id": "shelter-intervals", "revision": 1, "method": "bootstrap",
+        "software": {"python": "3.12.3"},
+        "replay_inputs": [{"reference": result_path, "sha256": digest}],
+        "results": [result_reference],
+    }
+
+    with pytest.raises(publisher.PublicationError, match="stale"):
+        publisher._verify_backing_note_results(
+            data, [{"investigation_records": [record]}]
+        )
 
 
 def test_renderer_cues_bind_the_primary_finding_and_generated_sections(tmp_path):

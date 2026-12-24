@@ -898,6 +898,65 @@ receipt itself. A matching digest alone cannot certify publication rights.
 
 ## Package data tiers
 
+### Backing Notes
+
+An active publication may attach one `backing_notes` record per cited result
+finding in `publication.yaml`. Each record identifies the HHP-Lab finding,
+the note's stable `note_id`, source Markdown path, positive revision number,
+and the exact `investigations` (`id@revision`) list in the note's
+`hhp-backing-notes/v1` frontmatter. A note ID may differ from the recipe
+finding ID. This keeps the authored research identity stable while the
+publisher binds the note to the selected result. Investigation references
+can appear in multiple notes. The publisher preserves their order and does
+not merge versions.
+
+The published package includes each Markdown revision at
+`backing-notes/<note_id>/r<revision>.md` with a matching JSON investigation
+record alongside it. List attachments with a SHA-256 digest and
+`permission: public`. Supported files are
+CSV, SVG, PNG, JPEG and WebP. Each attachment is copied into the note's
+asset directory. Link it from the authored Markdown as `[label](assets/filename)`.
+Unlisted files are never copied. The package inventory hashes the note and
+all attachments, and package verification checks the frontmatter identity,
+investigation list and every byte digest. A correction uses a new revision
+and remains a separate immutable package asset.
+
+Each investigation reference also needs one matching `investigation_records`
+entry. A pinned record identifies its method, software versions, replay
+inputs and SHA-256 values, and either result references or public evidence
+attachments. A result reference names the recipe, run and manifest digest,
+finding, variant, table, exact row selector and canonical row digest. The
+publisher resolves it against the verified bundle and rejects missing,
+ambiguous or stale rows. Reusing an `id@revision` across notes requires
+identical records. Each evidence attachment must match an explicit public
+asset declaration and its source-file digest. Replay inputs name relative
+paths in the verified bundle inventory and must match its SHA-256 values.
+
+For example, a shelter investigation can pin its prepared panel, the
+membership file `samples/subst_fd@base.parquet` and the coefficient table.
+The publisher checks each reference against the public bundle. A panel or
+sample Parquet reference needs strict inclusion and reviewed row-level
+permission from every contributing source, in addition to the aggregate
+checks in §6. The note records these references and digests without
+copying the underlying rows into its assets.
+
+If an older bundle lacks row-level sample lineage, preserve the original
+archive and regenerate from verified inputs. Compare membership, estimates
+and findings before updating the manifest and file digests in a new draft.
+Increment the revision of each changed investigation and its containing note.
+Keep unchanged investigation revisions pinned. Run `results publish-check`
+against the new bundle, then exercise the publisher and `results publish-index`
+in a fresh local destination.
+
+The source note and each attachment still require review for redistribution.
+Keep private inputs out of the source publication directory. Recipe bundle
+references resolve findings, variants and figures under the existing
+permission checks.
+Descriptive or simulation results require pinned investigation records and
+explicitly permitted, hashed evidence attachments.
+
+### Source inventories
+
 HHP-Lab builds inventories from supplied evidence and checks the tables in
 an expanded package. HF-Analysis identifies the exact inputs used by each
 study and supplies evidence for their acquisition. HF-Publish checks that
