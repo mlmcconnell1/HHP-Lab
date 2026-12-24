@@ -447,13 +447,10 @@ def test_v1_identity_and_join_output_is_readable_without_redeclaration(
         public_bundle / "report" / "index.html"
     ).read_text()
     assert "The pit_total value has a known limitation." not in public_annotations
-    public_sample = public_bundle / "samples" / "describe@base.parquet"
-    assert b"The pit_total value has a known limitation." not in public_sample.read_bytes()
-    with pytest.raises(
-        ValueError,
-        match="Public sample artifact omits detailed annotation lineage",
-    ):
-        RecipeCache().read_parquet(public_sample)
+    sample_path = "samples/describe@base.parquet"
+    assert not (public_bundle / sample_path).exists()
+    withheld = json.loads((public_bundle / "withheld.json").read_bytes())
+    assert sample_path in {item["path"] for item in withheld["withheld"]}
 
     single_source = ctx.intermediates[("rts", 2020)].copy()
     single_source["boundary_changed"] = False

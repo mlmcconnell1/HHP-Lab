@@ -22,6 +22,9 @@ import pandas as pd
 from hhplab.analysis.inspection import _json_group_value
 from hhplab.analysis.sample import resolve_sample
 from hhplab.recipe.derive import (
+    _inputs as derive_inputs,
+)
+from hhplab.recipe.derive import (
     annotation_identity_key,
     apply_masks,
     derive_panel,
@@ -44,6 +47,7 @@ from hhplab.results.lineage import (
     derive_lineage,
     descriptive_scope,
     resolve_permission_sources,
+    sample_lineage_sources,
     union_lineage,
 )
 from hhplab.results.recipe_findings import evaluate_findings
@@ -2137,6 +2141,18 @@ def _bundle_payload(
         source_ids.update(panel_sources)
     if plan.site_universe is not None:
         source_ids.add(str(plan.site_universe["artifact_id"]))
+        # The assembled panel's planned source is the site universe. Membership
+        # also depends on the joined outcomes and covariates. Until the join
+        # exports per-column dependencies, use the union of its source panels.
+        site_name = next(name for name, binding in recipe.panels.items() if binding.site_year)
+        if site_name in panel_lineage:
+            joined = set(panel_artifact_sources[site_name])
+            for name in plan.site_universe["site_year_source_panels"]:
+                joined.update(panel_artifact_sources.get(name) or (f"unknown-panel:{name}",))
+            sources = tuple(sorted(joined))
+            source_ids.update(sources)
+            panel_artifact_sources[site_name] = sources
+            panel_lineage[site_name] = dict.fromkeys(panel_lineage[site_name], sources)
     source_permissions = resolve_permission_sources(source_ids)
     source_terms = {
         source_id: permission.terms
@@ -2214,6 +2230,13 @@ def _bundle_payload(
             if spec.id in derived_names
         }
         lineage = derive_lineage(input_map, definitions)
+        identity_sources = union_lineage(
+            (panel_plan.geo_key, panel_plan.time_key), input_map
+        )
+        lineage = {
+            name: tuple(sorted(set(sources) | set(identity_sources)))
+            for name, sources in lineage.items()
+        }
         derived_lineage[panel_plan.name] = lineage
         output = frame[[panel_plan.geo_key, panel_plan.time_key, *derived_names]].copy()
         path = f"derived/{panel_plan.name}.parquet"
@@ -2254,7 +2277,22 @@ def _bundle_payload(
             base["records"], uncertain_ids=sorted(identities), sources=base.get("sources", {}),
         )
 
+    sample_sources_by_key: dict[str, tuple[str, ...]] = {}
     for key, membership in replay["samples"].items():
+        analysis_plan = next(item for item in plan.analyses if item.result_key == key)
+        input_lineage = {
+            **panel_lineage.get(analysis_plan.panel_name, {}),
+            **derived_lineage.get(analysis_plan.panel_name, {}),
+        }
+        base_sources = sample_sources_by_key.get(analysis_plan.base_membership_key, ())
+        sources = sample_lineage_sources(
+            input_lineage,
+            analysis_plan.required_columns,
+            geo_key=analysis_plan.geo_key,
+            time_key=analysis_plan.time_key,
+            base_membership_sources=base_sources,
+        )
+        sample_sources_by_key[key] = sources
         path = f"samples/{key}.parquet"
         sample_contract = (
             _sample_annotation_contract(key, membership) if private else None
@@ -2272,7 +2310,7 @@ def _bundle_payload(
                     provenance=sample_provenance,
                 ),
                 "sample",
-                ArtifactLineage(path, (), ArtifactScope.SAMPLE),
+                ArtifactLineage(path, sources, ArtifactScope.ROW_LEVEL),
             )
         )
 
@@ -2397,7 +2435,7 @@ def _bundle_payload(
     measures = {
         "bundle_format_version": BUNDLE_FORMAT_VERSION,
         "panels": _measure_entries(
-            recipe, plan, frames, derived_lineage, replay.get("derived_measures", {})
+            recipe, plan, panel_lineage, derived_lineage, replay.get("derived_measures", {})
         ),
         "input_measures": replay.get("input_measures", {}),
     }
@@ -2502,11 +2540,8 @@ def environment_summary() -> dict[str, Any]:
 
 
 def _derive_inputs(spec):
-    data = spec.model_dump(mode="python", by_alias=True, exclude_none=True)
-    if "of" in data:
-        values = data["of"]
-        return list(values) if isinstance(values, list) else [values]
-    return [data[key] for key in ("num", "den", "pop", "total") if key in data]
+    data = spec.model_dump(mode="json", by_alias=True, exclude_none=True)
+    return derive_inputs(data)
 
 
 def _parquet_bytes(frame, *, dataset_type, provenance=None):
@@ -2530,21 +2565,17 @@ def _parquet_bytes(frame, *, dataset_type, provenance=None):
     return stream.getvalue().to_pybytes()
 
 
-def _measure_entries(recipe, plan, frames, derived_lineage, derived_measures):
+def _measure_entries(recipe, plan, panel_lineage, derived_lineage, derived_measures):
     entries = []
     for panel in plan.panels:
-        frame = frames.get(panel.name)
-        if frame is None:
+        if panel.name not in panel_lineage:
             continue
-        for column in frame.columns:
-            column_lineage = frame.attrs.get("results_source_lineage_by_column", {})
+        for column, sources in panel_lineage[panel.name].items():
             entries.append(
                 {
                     "panel": panel.name,
                     "column": column,
-                    "source_lineage": list(
-                        column_lineage.get(column, panel.source_ids)
-                    ),
+                    "source_lineage": list(sources),
                 }
             )
         for spec in recipe.derive:
@@ -2557,10 +2588,10 @@ def _measure_entries(recipe, plan, frames, derived_lineage, derived_measures):
                     "definition": spec.model_dump(
                         mode="json", by_alias=True, exclude_none=True
                     ),
+                    **derived_measures.get(panel.name, {}).get(spec.id, {}),
                     "source_lineage": list(
                         derived_lineage.get(panel.name, {}).get(spec.id, ())
                     ),
-                    **derived_measures.get(panel.name, {}).get(spec.id, {}),
                 }
             )
     return {"version": 1, "measures": entries}

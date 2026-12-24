@@ -666,14 +666,26 @@ def test_public_sample_notice_is_verified_even_with_withheld_inputs(tmp_path):
     from hhplab.storage.provenance import PROVENANCE_KEY
 
     recipe = _recipe()
+    # A restricted, unused column withholds the input panel. All membership
+    # dependencies still have public row permissions.
+    panel = PANEL.assign(unused=1.0)
+    panel.attrs["results_source_lineage_by_column"] = {
+        **{name: ["hud/pit"] for name in PANEL.columns},
+        "unused": ["zillow/zori"],
+    }
     result = run_results(recipe, original_recipe_bytes=json.dumps(_recipe_dict(recipe)).encode(),
-                         outputs_root=tmp_path, panel_frames={"panel": PANEL}, private=False)
+                         outputs_root=tmp_path, panel_frames={"panel": panel}, private=False)
     bundle = Path(result["bundle_path"])
     baseline = verify_bundle(bundle)
     assert baseline.integrity == "pass"
     assert baseline.reproducibility == "partial"
     assert baseline.differences == ()
     path = bundle / "samples/fitz@base.parquet"
+    assert ANNOTATIONS[0]["text"].encode() not in path.read_bytes()
+    with pytest.raises(
+        ValueError, match="Public sample artifact omits detailed annotation lineage"
+    ):
+        RecipeCache().read_parquet(path)
     table = pq.read_table(path)
     metadata = dict(table.schema.metadata)
     provenance = json.loads(metadata[PROVENANCE_KEY])
@@ -685,6 +697,78 @@ def test_public_sample_notice_is_verified_even_with_withheld_inputs(tmp_path):
     assert changed.integrity == "pass"
     assert changed.reproducibility == "fail"
     assert any(item["reason"] == "annotation_notice_differs" for item in changed.differences)
+
+
+@pytest.mark.parametrize("private", [False, True], ids=["public", "private"])
+def test_restricted_denominator_propagates_to_derived_and_membership_files(tmp_path, private):
+    recipe = _recipe(derive=[
+        {"id": "z", "op": "per_capita", "of": "x", "pop": "y", "scale": 1000}
+    ])
+    panel = PANEL.copy()
+    panel.attrs["results_source_lineage_by_column"] = {
+        name: ["zillow/zori" if name == "y" else "hud/pit"] for name in panel.columns
+    }
+    result = run_results(
+        recipe, original_recipe_bytes=json.dumps(_recipe_dict(recipe)).encode(),
+        outputs_root=tmp_path, panel_frames={"panel": panel}, private=private,
+    )
+    bundle = Path(result["bundle_path"])
+    record = json.loads((bundle / "permissions.json").read_bytes())
+    restricted = {"derived/panel.parquet", "samples/fitz@base.parquet"}
+    artifacts = {item["path"]: item for item in record["artifacts"]}
+    assert all(artifacts[path]["sources"] == ["hud/pit", "zillow/zori"] for path in restricted)
+    assert all(artifacts[path]["strict_disposition"] == "withheld" for path in restricted)
+    assert all((bundle / path).exists() == private for path in restricted)
+    report = verify_bundle(bundle)
+    assert report.integrity == "pass", report.errors
+    assert report.reproducibility == ("pass" if private else "partial"), report
+
+
+def test_generated_metadata_cannot_claim_reviewed_source_terms(tmp_path):
+    recipe = _recipe()
+    result = run_results(
+        recipe, original_recipe_bytes=json.dumps(_recipe_dict(recipe)).encode(),
+        outputs_root=tmp_path, panel_frames={"panel": PANEL},
+    )
+    bundle = Path(result["bundle_path"])
+    permissions = bundle / "permissions.json"
+    document = json.loads(permissions.read_bytes())
+    placeholder = document["sources"]["unknown-artifact"]
+    placeholder.update(terms_origin="catalog", row_level="allowed", aggregate="allowed")
+    permissions.write_text(json.dumps(document))
+    _refresh_inventory(bundle)
+    changed = verify_bundle(bundle)
+    assert changed.integrity == "fail"
+    assert "cannot establish permission" in changed.errors[0]
+
+
+@pytest.mark.parametrize("path", ["samples/fitz@base.parquet", "derived/panel.parquet"])
+def test_row_permissions_reject_source_substitution_with_matching_terms(tmp_path, path):
+    panel = PANEL.copy()
+    panel.attrs["results_source_lineage_by_column"] = {
+        name: ["hud/hic" if name == "x" else "hud/pit"] for name in panel.columns
+    }
+    recipe = _recipe()
+    result = run_results(
+        recipe, original_recipe_bytes=json.dumps(_recipe_dict(recipe)).encode(),
+        outputs_root=tmp_path, panel_frames={"panel": panel},
+    )
+    bundle = Path(result["bundle_path"])
+    baseline = verify_bundle(bundle)
+    assert baseline.integrity == "pass", baseline.errors
+    review = {item["path"] for item in baseline.permission_review}
+    assert {"recipe/original.yaml", "annotations.json", "permissions.json"} <= review
+    assert path not in review
+    permissions = bundle / "permissions.json"
+    document = json.loads(permissions.read_bytes())
+    artifact = next(item for item in document["artifacts"] if item["path"] == path)
+    assert artifact["sources"] == ["hud/hic", "hud/pit"]
+    artifact["sources"] = ["hud/pit"]
+    permissions.write_text(json.dumps(document))
+    _refresh_inventory(bundle)
+    changed = verify_bundle(bundle)
+    assert changed.integrity == "fail"
+    assert "sources differ" in changed.errors[0]
 
 
 def test_exclusion_caveat_is_reported_but_out_of_range_is_not():

@@ -564,11 +564,15 @@ def test_withheld_site_inputs_replay_as_partial(
         )
 
     monkeypatch.setattr("hhplab.results.runner.write_bundle", write_with_source_panel_withheld)
+    outcomes = _outcome_panel()
+    outcomes.attrs["results_source_lineage_by_column"] = {
+        column: ["synthetic-outcomes"] for column in outcomes.columns
+    }
     run = run_results(
         recipe,
         original_recipe_bytes=recipe_bytes,
         outputs_root=outputs_root,
-        panel_frames={"coc_outcomes": _outcome_panel()},
+        panel_frames={"coc_outcomes": outcomes},
         private=False,
     )
     if withheld_scope == "source_panel":

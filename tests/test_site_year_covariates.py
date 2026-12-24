@@ -404,19 +404,19 @@ def test_runner_joins_covariates_and_verifies_portable_annotated_bundle(
         withheld = json.loads((bundle / "withheld.json").read_text(encoding="utf-8"))
         assert any(item["path"] == "panels/site_year.parquet" for item in withheld["withheld"])
     sample_paths = sorted((bundle / "samples").glob("*.parquet"))
-    assert len(sample_paths) == 1
-    sampled = pd.read_parquet(sample_paths[0])
-    included = sampled.loc[sampled["included"].astype(bool)]
-    assert set(included["msa_id"]) == {"MSA-A", "MSA-C"}
-    assert set(included["year"]) == set(YEARS)
     if private:
+        assert len(sample_paths) == 1
+        sampled = pd.read_parquet(sample_paths[0])
+        included = sampled.loc[sampled["included"].astype(bool)]
+        assert set(included["msa_id"]) == {"MSA-A", "MSA-C"}
+        assert set(included["year"]) == set(YEARS)
         sample_provenance = read_provenance(sample_paths[0])
         assert sample_provenance is not None
         assert annotation_key in sample_provenance.extra["annotations"]["uncertain_ids"]
     else:
-        sample_provenance = read_provenance(sample_paths[0])
-        assert sample_provenance is not None
-        assert "annotation_status" in sample_provenance.extra
+        assert not sample_paths
+        sample, = (item for item in withheld["withheld"] if item["path"].startswith("samples/"))
+        assert "unknown-panel:msa_reference" in sample["sources"]
     verification = verify_bundle(bundle)
     assert verification.integrity == "pass"
     expected_reproducibility = "pass" if private else "partial"

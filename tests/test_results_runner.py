@@ -395,7 +395,7 @@ def test_run_packages_bundle_and_terminal_ledger_event(tmp_path):
     assert events[-1]["run_id"] == result["run_id"]
 
 
-def test_strict_public_bundle_resolves_per_column_sources(tmp_path):
+def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
     import json
 
     from hhplab.results.verify import verify_bundle
@@ -416,7 +416,7 @@ def test_strict_public_bundle_resolves_per_column_sources(tmp_path):
         allow_unknown_aggregates=False,
     )
 
-    assert result["statuses"]["distribution_status"] == "full"
+    assert result["statuses"]["distribution_status"] == "withheld"
     bundle_path = Path(result["bundle_path"])
     permissions = json.loads((bundle_path / "permissions.json").read_text())
     measure_records = json.loads((bundle_path / "measures.json").read_text())[
@@ -428,8 +428,21 @@ def test_strict_public_bundle_resolves_per_column_sources(tmp_path):
     assert {"hud/pit", "hud/hic"} <= set(permissions["sources"])
     assert measure_lineage["x"] == ["hud/pit"]
     assert measure_lineage["y"] == ["hud/hic"]
+    withheld = json.loads((bundle_path / "withheld.json").read_text())["withheld"]
+    assert "samples/fit@base.parquet" in {item["path"] for item in withheld}
     assert "hhplab/shelter_pilot_panel" not in permissions["sources"]
     assert verify_bundle(bundle_path).integrity == "pass"
+
+
+def test_per_capita_zori_denominator_is_a_derived_lineage_input():
+    from hhplab.recipe.schema_results import PerCapitaDerivation
+    from hhplab.results.runner import _derive_inputs
+
+    spec = PerCapitaDerivation.model_validate(
+        {"id": "rate", "op": "per_capita", "of": "x", "pop": "population", "scale": 1000}
+    )
+
+    assert _derive_inputs(spec) == ("x", "population")
 
 
 @pytest.mark.parametrize("failure", ["unmapped", "empty-model-source"])

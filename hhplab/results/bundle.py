@@ -21,8 +21,10 @@ from hhplab.results.lineage import (
     ArtifactLineage,
     distribution_plan,
     permission_record,
+    validate_row_lineage,
 )
 from hhplab.schema.redistribution import (
+    ArtifactDisposition,
     ArtifactScope,
     PermissionRecord,
     PermissionSource,
@@ -536,6 +538,28 @@ def read_bundle_permissions(
                 "permissions.json has no artifact parent for inventoried path(s): "
                 f"{sorted(missing_parents)}"
             )
+        by_path = {artifact.path: artifact for artifact in permissions.artifacts}
+        for item in manifest.files:
+            path = item["path"]
+            if path.startswith(("samples/", "derived/")):
+                parent = by_path.get(path)
+                if parent is None:
+                    raise BundleError(
+                        f"permissions.json must directly classify {path!r} exactly once"
+                    )
+                if parent.scope is not ArtifactScope.ROW_LEVEL:
+                    raise BundleError(
+                        f"permissions.json must classify {path!r} as row_level; "
+                        "correct the producer lineage and regenerate the bundle"
+                    )
+                if parent.written_disposition is ArtifactDisposition.WITHHELD:
+                    raise BundleError(
+                        f"permissions.json marks inventoried row-level path {path!r} "
+                        "as withheld. Keep this bundle private and regenerate it."
+                    )
+        resolved_document = _read_inventoried_json(bundle_root, manifest, "recipe/resolved.json")
+        measures_document = _read_inventoried_json(bundle_root, manifest, "measures.json")
+        validate_row_lineage(permissions, resolved_document, measures_document)
         return permissions
     except BundleError:
         raise

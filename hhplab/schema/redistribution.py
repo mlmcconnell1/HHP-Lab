@@ -306,6 +306,17 @@ class PermissionRecord:
                 raise ResultContractError(
                     "permission sources must contain PermissionSource values"
                 )
+            if (
+                source_id == "unknown-artifact"
+                or source_id.startswith(("unknown-column:", "unknown-panel:"))
+            ) and (
+                permission.terms != UNKNOWN_TERMS
+                or permission.terms_origin is not PermissionTermsOrigin.DEFAULT_UNKNOWN
+            ):
+                raise ResultContractError(
+                    f"{source_id!r} cannot establish permission. Resolve its source lineage "
+                    "and regenerate the bundle."
+                )
             normalized_sources[source_id] = permission
         artifacts = tuple(self.artifacts)
         if not artifacts:

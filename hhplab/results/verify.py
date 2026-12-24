@@ -26,6 +26,7 @@ from hhplab.results.lineage import (
     SOURCE_TERMS_WITHHELD_MESSAGE,
 )
 from hhplab.schema.contracts import PUBLIC_SAMPLE_ANNOTATION_NOTICE, project_annotation_contract
+from hhplab.schema.redistribution import ArtifactScope, PermissionRecord, RedistributionStatus
 from hhplab.schema.results import (
     BUNDLE_FORMAT_VERSION,
     LEGACY_BUNDLE_FORMAT_VERSION,
@@ -57,6 +58,7 @@ class VerificationReport:
     partial_reasons: tuple[str, ...] = ()
     differences: tuple[Mapping[str, Any], ...] = ()
     errors: tuple[str, ...] = ()
+    permission_review: tuple[Mapping[str, str], ...] = ()
 
     @property
     def exit_code(self) -> int:
@@ -76,6 +78,7 @@ class VerificationReport:
             "partial_reasons": list(self.partial_reasons),
             "differences": [dict(item) for item in self.differences],
             "errors": list(self.errors),
+            "permission_review": list(self.permission_review),
             "exit_code": self.exit_code,
         }
 
@@ -106,7 +109,7 @@ def verify_bundle(
     Integrity failure always skips replay.
     """
     root = Path(bundle_dir)
-    integrity_errors, manifest, inventory = _check_integrity(root)
+    integrity_errors, manifest, inventory, permissions = _check_integrity(root)
     if integrity_errors:
         return VerificationReport(
             integrity="fail",
@@ -115,6 +118,7 @@ def verify_bundle(
         )
 
     assert manifest is not None
+    review = _permission_review(permissions, inventory)
     partial_reasons: list[str] = []
     try:
         tolerance = _tolerance_from_bundle(root, atol=atol, rtol=rtol)
@@ -144,6 +148,7 @@ def verify_bundle(
                     reproducibility="partial",
                     unavailable=tuple(unavailable),
                     partial_reasons=("site_universe_inputs_unavailable", "unavailable_inputs"),
+                    permission_review=review,
                 )
             if site_index.get("withheld", False):
                 unavailable.append(
@@ -163,6 +168,7 @@ def verify_bundle(
                     reproducibility="partial",
                     unavailable=tuple(unavailable),
                     partial_reasons=("site_universe_inputs_withheld", "unavailable_inputs"),
+                    permission_review=review,
                 )
         else:
             site_index = None
@@ -175,6 +181,7 @@ def verify_bundle(
             integrity="pass",
             reproducibility="fail",
             errors=(f"verification_metadata_invalid: {exc}",),
+            permission_review=review,
         )
     if environment_record is None or environment_record != current:
         partial_reasons.append("environment_differs")
@@ -192,6 +199,7 @@ def verify_bundle(
             unavailable=tuple(unavailable),
             partial_reasons=tuple(partial_reasons),
             errors=(f"replay_inputs_invalid: {exc}",),
+            permission_review=review,
         )
     known_unavailable_paths = {item.get("path") for item in unavailable}
     for record in exclusions.records:
@@ -226,6 +234,7 @@ def verify_bundle(
             unavailable=tuple(unavailable),
             partial_reasons=tuple(partial_reasons),
             errors=(f"replay_service_unavailable: {exc}",),
+            permission_review=review,
         )
     except Exception as exc:  # A replay error is a reproducibility failure.
         return VerificationReport(
@@ -234,6 +243,7 @@ def verify_bundle(
             unavailable=tuple(unavailable),
             partial_reasons=tuple(partial_reasons),
             errors=(f"replay_failed: {type(exc).__name__}: {exc}",),
+            permission_review=review,
         )
 
     try:
@@ -254,6 +264,7 @@ def verify_bundle(
             unavailable=tuple(unavailable),
             partial_reasons=tuple(partial_reasons),
             errors=(f"bundled_outputs_invalid: {exc}",),
+            permission_review=review,
         )
     if differences:
         reproducibility = "fail"
@@ -267,20 +278,51 @@ def verify_bundle(
         unavailable=tuple(unavailable),
         partial_reasons=tuple(partial_reasons),
         differences=tuple(differences),
+        permission_review=review,
     )
+
+
+def _permission_review(
+    permissions: PermissionRecord | None, inventory: Mapping[str, Any]
+) -> tuple[dict[str, str], ...]:
+    """Flag files requiring rights review independently of offline replay."""
+    if permissions is None:
+        return ()
+    review = []
+    for item in permissions.artifacts:
+        if item.path not in inventory:
+            continue
+        if item.scope is ArtifactScope.SAMPLE:
+            action = (
+                "Inspect generated content for embedded values and private references "
+                "before sharing. Inclusion grants no redistribution rights."
+            )
+        elif any(
+            source.terms_origin == "default_unknown"
+            or not source.evidence
+            or getattr(source, item.scope.value) is not RedistributionStatus.ALLOWED
+            for source in (permissions.sources[key] for key in item.sources)
+        ):
+            action = "Keep private until source terms are reviewed and the bundle regenerated."
+        else:
+            continue
+        review.append({"path": item.path, "action": action})
+    return tuple(review)
 
 
 def _check_integrity(
     root: Path,
-) -> tuple[list[str], ResultsManifest | None, dict[str, Mapping[str, Any]]]:
+) -> tuple[
+    list[str], ResultsManifest | None, dict[str, Mapping[str, Any]], PermissionRecord | None
+]:
     errors: list[str] = []
     if root.is_symlink() or not root.is_dir():
-        return ["bundle root must be a real directory"], None, {}
+        return ["bundle root must be a real directory"], None, {}, None
     try:
         manifest_bytes = _read_regular_file(root, "manifest.json")
         hash_bytes = _read_regular_file(root, "manifest.sha256")
     except (OSError, ValueError) as exc:
-        return [f"manifest_unreadable: {exc}"], None, {}
+        return [f"manifest_unreadable: {exc}"], None, {}, None
     expected_manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
     hash_fields = hash_bytes.decode("ascii", errors="replace").strip().split()
     if hash_fields != [expected_manifest_hash, "manifest.json"]:
@@ -289,7 +331,7 @@ def _check_integrity(
         manifest_payload = json.loads(manifest_bytes)
         manifest = ResultsManifest.from_dict(manifest_payload)
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
-        return errors + [f"invalid_manifest: {exc}"], None, {}
+        return errors + [f"invalid_manifest: {exc}"], None, {}, None
 
     inventory = {str(entry["path"]): entry for entry in manifest.files}
     for relative_path, record in inventory.items():
@@ -319,12 +361,13 @@ def _check_integrity(
     for relative in sorted(inventory.keys() - observed):
         if not any(error.startswith(f"file_unreadable:{relative}:") for error in errors):
             errors.append(f"missing_file:{relative}")
+    permissions = None
     if not errors:
         try:
-            read_bundle_permissions(root, manifest)
+            permissions = read_bundle_permissions(root, manifest)
         except BundleError as exc:
             errors.append(f"invalid_permissions: {exc}")
-    return errors, manifest, inventory
+    return errors, manifest, inventory, permissions
 
 
 def _read_regular_file(root: Path, relative: str) -> bytes:
@@ -1426,7 +1469,9 @@ def _compare_derived_artifacts(
         if f"derived/{panel_name}.parquet" in unavailable_paths
     } | set(unavailable_panels)
     available_declared = set(expected_columns) - withheld_derived
-    if available_declared != set(derived_paths):
+    # An unused restricted column can withhold the input panel while the
+    # derived projection remains distributable but cannot be replayed.
+    if available_declared != set(derived_paths) - unavailable_panels:
         differences.append({"path": "derived", "reason": "derived_inventory_differs"})
     for panel_name in sorted(available_declared):
         expected = expected_derived.get(panel_name)

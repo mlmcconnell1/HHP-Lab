@@ -18,6 +18,7 @@ from hhplab.results.lineage import (
     distribution_plan,
     permission_record,
     resolve_permission_sources,
+    sample_lineage_sources,
     union_lineage,
 )
 from hhplab.schema.redistribution import (
@@ -97,6 +98,26 @@ def test_derived_and_sample_requirements_propagate_restricted_source():
     )
     assert plan["included"] == []
     assert len(plan["withheld"]) == 4
+
+
+def test_sample_lineage_includes_required_derived_identity_and_base_sources():
+    sources = sample_lineage_sources(
+        {
+            "geo_id": ("geography-source",),
+            "year": ("year-source",),
+            "derived_value": ("restricted-derived-source",),
+        },
+        ("derived_value",),
+        geo_key="geo_id",
+        time_key="year",
+        base_membership_sources=("base-sample-source",),
+    )
+    assert sources == (
+        "base-sample-source",
+        "geography-source",
+        "restricted-derived-source",
+        "year-source",
+    )
 
 
 def test_shared_companion_cannot_override_withholding():

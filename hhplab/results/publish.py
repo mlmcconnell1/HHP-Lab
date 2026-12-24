@@ -95,8 +95,8 @@ def _permission_decision(
         raise PublicationError("artifact_unavailable", "A required public artifact is unavailable.")
     parents = record.parents_for_path(path) if record is not None else ()
     scopes = {ArtifactScope.AGGREGATE}
-    if membership_count:
-        scopes.add(ArtifactScope.SAMPLE)
+    if membership_count and path.startswith("samples/") and path.endswith(".parquet"):
+        scopes.add(ArtifactScope.ROW_LEVEL)
     if not parents or any(
         parent.scope not in scopes or parent.strict_disposition is not ArtifactDisposition.INCLUDED
         for parent in parents

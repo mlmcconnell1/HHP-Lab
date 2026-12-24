@@ -578,7 +578,9 @@ Field rules:
 only if every artifact it is read from has all of the following in
 `permissions.json`:
 
-1. `scope: aggregate` (or `sample` for membership counts),
+1. `scope: aggregate` (or `row_level` for counts taken from a strictly
+   permitted membership file under `samples/`). The historical `sample`
+   scope for generated control files cannot authorize a membership count,
 2. `strict_disposition: included`, and
 3. every contributing source with `aggregate: allowed`, `terms_origin` other
    than `default_unknown`, and at least one `evidence` record.

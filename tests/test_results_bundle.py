@@ -175,14 +175,16 @@ def _payload(
             ArtifactLineage("derived/cbsa.parquet", ("panel-source",), ArtifactScope.ROW_LEVEL),
         ),
         BundleArtifact(
-            "samples/main@base.parquet",
+            "samples/fit@base.parquet",
             _parquet_bytes(
                 pd.DataFrame(
                     {"geo_id": ["x"], "year": [2020], "included": [True], "reason": [None]}
                 )
             ),
             "sample",
-            ArtifactLineage("samples/main@base.parquet", (), ArtifactScope.SAMPLE),
+            ArtifactLineage(
+                "samples/fit@base.parquet", ("panel-source",), ArtifactScope.ROW_LEVEL
+            ),
         ),
     )
     tables = copy.deepcopy(RESULT_ROWS)
@@ -191,8 +193,25 @@ def _payload(
         run_id="run-abc",
         created_at=UTC_TIMESTAMP,
         original_recipe=b"version: 2\nid: portable-demo\n# submitted bytes\n",
-        recipe={"version": 2, "id": "portable-demo", "panels": {}},
-        plan={"analysis_keys": ["fit@base"]},
+        recipe={
+            "version": 2,
+            "id": "portable-demo",
+            "panels": {},
+            "derive": [{"id": "change", "expression": "value"}],
+        },
+        plan={
+            "analysis_keys": ["fit@base"],
+            "analyses": [
+                {
+                    "result_key": "fit@base",
+                    "panel_name": "cbsa",
+                    "required_columns": ["value"],
+                    "geo_key": "geo_id",
+                    "time_key": "year",
+                }
+            ],
+            "panels": [{"name": "cbsa", "geo_key": "geo_id", "time_key": "year"}],
+        },
         statuses=StatusFields(
             ExecutionStatus.COMPLETE,
             DiagnosticsStatus.PASS,
@@ -239,7 +258,15 @@ def _payload(
             "report/index.html", ("aggregate-source",), ArtifactScope.AGGREGATE
         ),
         input_measures={"cbsa": {"population": {"unit": "persons"}}},
-        measures={"version": 1, "measures": []},
+        measures={
+            "version": 1,
+            "panels": {
+                "measures": [
+                    {"panel": "cbsa", "column": column, "source_lineage": ["panel-source"]}
+                    for column in ("geo_id", "year", "value", "change")
+                ]
+            },
+        },
         tolerance=Tolerance(1e-10, 1e-9),
         private=private,
         allow_unknown_aggregates=allow_unknown_aggregates,
@@ -264,7 +291,7 @@ def test_bundle_roundtrip_hashes_schemas_and_relative_replay_paths(tmp_path):
     loaded = read_bundle(moved)
     assert loaded.execution["panels"] == {"cbsa": "panels/cbsa.parquet"}
     assert loaded.execution["derived"] == {"cbsa": "derived/cbsa.parquet"}
-    assert loaded.execution["samples"] == {"main@base": "samples/main@base.parquet"}
+    assert loaded.execution["samples"] == {"fit@base": "samples/fit@base.parquet"}
     assert loaded.execution["input_measures"]["cbsa"]["population"]["unit"] == "persons"
     assert loaded.execution["tolerance"] == {"atol": 1e-10, "rtol": 1e-9}
     assert loaded.result_tables == source.result_tables
@@ -450,6 +477,55 @@ def test_permission_reader_checks_private_flag_and_inventory_parent_coverage(tmp
         read_bundle_permissions(tmp_path / "bundle", manifest_with_orphan)
 
 
+def test_permission_reader_rejects_sample_scope_and_forged_withheld_row_file(tmp_path):
+    scoped_root = tmp_path / "scope"
+    scoped = BundleWriter(scoped_root).write(_payload())
+    permission_path = scoped_root / "permissions.json"
+    permission_document = json.loads(permission_path.read_bytes())
+    sample = next(
+        item for item in permission_document["artifacts"]
+        if item["path"] == "samples/fit@base.parquet"
+    )
+    sample["scope"] = "sample"
+    permission_bytes = bundle_module.canonical_bytes(permission_document)
+    permission_path.write_bytes(permission_bytes)
+    scoped_files = tuple(
+        {
+            **item,
+            "bytes": len(permission_bytes),
+            "sha256": hashlib.sha256(permission_bytes).hexdigest(),
+        }
+        if item["path"] == "permissions.json"
+        else item
+        for item in scoped.manifest.files
+    )
+    with pytest.raises(BundleError, match="must classify.*as row_level"):
+        read_bundle_permissions(scoped_root, replace(scoped.manifest, files=scoped_files))
+
+    denied_root = tmp_path / "denied"
+    denied = BundleWriter(denied_root).write(
+        _payload(source_terms={"panel-source": ROW_RESTRICTED, "aggregate-source": PUBLIC})
+    )
+    sample_path = "samples/fit@base.parquet"
+    forged_contents = _parquet_bytes(
+        pd.DataFrame({"geo_id": ["x"], "year": [2020], "included": [True], "reason": [None]})
+    )
+    forged_path = denied_root / sample_path
+    forged_path.parent.mkdir(parents=True)
+    forged_path.write_bytes(forged_contents)
+    forged_record = {
+        "path": sample_path,
+        "sha256": hashlib.sha256(forged_contents).hexdigest(),
+        "bytes": len(forged_contents),
+        "role": "sample",
+    }
+    with pytest.raises(BundleError, match="marks inventoried row-level path.*as withheld"):
+        read_bundle_permissions(
+            denied_root,
+            replace(denied.manifest, files=(*denied.manifest.files, forged_record)),
+        )
+
+
 def test_conflicting_source_terms_fail_before_creating_bundle(tmp_path):
     payload = _payload(
         source_terms={"panel-source": PUBLIC, "aggregate-source": AGGREGATE_RESTRICTED},
@@ -470,7 +546,7 @@ def test_restricted_row_level_files_are_withheld_without_hiding_allowed_aggregat
     paths = {item["path"] for item in result.manifest.files}
     assert "panels/cbsa.parquet" not in paths
     assert "derived/cbsa.parquet" not in paths
-    assert "samples/main@base.parquet" in paths
+    assert "samples/fit@base.parquet" not in paths
     assert "results/regression_estimates.parquet" in paths
     assert result.manifest.statuses.distribution_status is DistributionStatus.WITHHELD
     loaded = read_bundle(tmp_path / "bundle")
@@ -478,6 +554,74 @@ def test_restricted_row_level_files_are_withheld_without_hiding_allowed_aggregat
     assert "regression_estimates" in loaded.result_tables
     assert loaded.documents["withheld.json"]["withheld"]
     assert "12345" in (tmp_path / "bundle" / "report" / "index.html").read_text()
+
+
+def test_zori_denominator_lineage_withholds_derived_and_sample_artifacts(tmp_path):
+    zori_terms = SourceRedistribution("restricted", "restricted")
+    payload = _payload(
+        source_terms={
+            "panel-source": PUBLIC,
+            "aggregate-source": PUBLIC,
+            "zori": zori_terms,
+        }
+    )
+    artifacts = tuple(
+        replace(
+            artifact,
+            lineage=ArtifactLineage(
+                artifact.path,
+                tuple(sorted(set(artifact.lineage.sources) | {"zori"})),
+                ArtifactScope.ROW_LEVEL,
+                artifact.lineage.replay_dependencies,
+                artifact.lineage.companions,
+            ),
+        )
+        if artifact.path.startswith(("derived/", "samples/"))
+        else artifact
+        for artifact in payload.artifacts
+    )
+    measures = copy.deepcopy(payload.measures)
+    measures["panels"]["measures"].append(
+        {"panel": "cbsa", "column": "population", "source_lineage": ["zori"]}
+    )
+    measures["panels"]["measures"][-2]["source_lineage"] = ["panel-source", "zori"]
+    result = BundleWriter(tmp_path / "zori-denominator").write(
+        replace(
+            payload,
+            artifacts=artifacts,
+            recipe={
+                **payload.recipe,
+                "derive": [
+                    {"id": "change", "op": "per_capita", "of": "value", "pop": "population"}
+                ],
+            },
+            plan={
+                **payload.plan,
+                "analyses": [
+                    {**payload.plan["analyses"][0], "required_columns": ["change"]}
+                ],
+            },
+            measures=measures,
+        )
+    )
+
+    paths = {item["path"] for item in result.manifest.files}
+    assert "derived/cbsa.parquet" not in paths
+    assert "samples/fit@base.parquet" not in paths
+    withheld_by_path = {
+        item["path"]: item
+        for item in json.loads(
+            (tmp_path / "zori-denominator" / "withheld.json").read_bytes()
+        )["withheld"]
+    }
+    for path in ("derived/cbsa.parquet", "samples/fit@base.parquet"):
+        assert "zori" in withheld_by_path[path]["sources"]
+    permission_by_path = {
+        item.path: item
+        for item in read_bundle(tmp_path / "zori-denominator").permissions.artifacts
+    }
+    assert permission_by_path["derived/cbsa.parquet"].sources == ("panel-source", "zori")
+    assert permission_by_path["samples/fit@base.parquet"].sources == ("panel-source", "zori")
 
 
 def test_denied_aggregate_data_never_reaches_json_or_html(tmp_path):

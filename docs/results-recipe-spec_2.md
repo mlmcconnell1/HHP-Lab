@@ -837,8 +837,21 @@ and errors, `spec_hash`, `component_hashes`, `lock_status`, `input_identities`
   fewer than 10 rows.
 - **Aggregate artifacts:** estimates, fit statistics, other descriptive
   statistics, correlations.
-- **Samples files** contain keys, inclusion flags, and reasons, but no source
-  values, so they're treated as allowed.
+- **Sample files** expose row membership, keys and exclusion reasons. They
+  inherit row-level terms from the identity columns, required analysis and
+  sample columns, and any reused membership. Derived outputs also inherit
+  the terms for their geographic and time keys. A format 1.1 bundle that
+  classified sample Parquet as source-free must be regenerated from reviewed
+  inputs. Preserve the historical bundle and its original digest.
+- **Generated files** use the historical `sample` policy scope and
+  `unknown-artifact` when they have no source declaration. This explains
+  inclusion of the original, resolved and execution recipes, measure and
+  annotation records, environment summary, permission record and withholding
+  ledger. Inclusion grants no public rights. Check `results verify --json`
+  for `permission_review` separately from integrity and replay. Inspect
+  these files for embedded observations, literals, private paths and notes
+  before release. Keep unresolved content private. See
+  `~/Source/HF-Publish/RELEASE-WORKFLOW.md` for publication review.
 - `restricted` or `unknown` row-level data is withheld. Aggregates that are
   `restricted` are withheld. Aggregates that are `unknown` are withheld unless
   `--allow-unknown-aggregates` is passed. `--private` ships everything and sets

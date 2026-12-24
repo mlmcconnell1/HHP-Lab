@@ -33,6 +33,63 @@ SOURCE_TERMS_WITHHELD_CODE = "source_terms_withheld"
 SOURCE_TERMS_WITHHELD_MESSAGE = "Source redistribution terms do not permit this artifact."
 
 
+def validate_row_lineage(
+    permissions: PermissionRecord, resolved: Mapping[str, Any], measures: Mapping[str, Any]
+) -> None:
+    """Check frozen row permissions against the plan and column-level source records."""
+    rows = [
+        item for item in permissions.artifacts
+        if item.path.startswith(("samples/", "derived/"))
+    ]
+    if not rows:
+        return
+    try:
+        plan = resolved["plan"]
+        columns: dict[str, dict[str, tuple[str, ...]]] = {}
+        for entry in measures["panels"]["measures"]:
+            panel = columns.setdefault(entry["panel"], {})
+            name = entry["column"]
+            sources = entry["source_lineage"]
+            if name in panel or not isinstance(sources, list):
+                raise ResultContractError(f"invalid or duplicate column lineage for {name!r}")
+            panel[name] = tuple(sources)
+
+        expected: dict[str, tuple[str, ...]] = {}
+        for analysis in plan.get("analyses", []):
+            key = analysis["result_key"]
+            base = analysis.get("base_membership_key")
+            path = f"samples/{key}.parquet"
+            if path in expected:
+                raise ResultContractError(f"duplicate sample plan for {path}")
+            expected[path] = sample_lineage_sources(
+                columns.get(analysis["panel_name"], {}),
+                analysis["required_columns"],
+                geo_key=analysis["geo_key"],
+                time_key=analysis["time_key"],
+                base_membership_sources=expected.get(f"samples/{base}.parquet", ()) if base else (),
+            )
+        for binding in plan.get("panels", []):
+            name = binding["name"]
+            derived = [
+                spec["id"] for spec in resolved.get("recipe", {}).get("derive", [])
+                if not spec.get("panels") or name in spec["panels"]
+            ]
+            if derived:
+                expected[f"derived/{name}.parquet"] = union_lineage(
+                    [binding["geo_key"], binding["time_key"], *derived], columns.get(name, {})
+                )
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ResultContractError(
+            "Missing or invalid row lineage metadata. Regenerate the bundle."
+        ) from exc
+    for item in rows:
+        if item.sources != expected.get(item.path):
+            raise ResultContractError(
+                f"{item.path} sources differ from recorded measure lineage. "
+                "Review input sources and regenerate the bundle."
+            )
+
+
 def declared_source_terms(
     source_ids: Iterable[str], registry_entries: Mapping[str, SourceRegistryEntry] | None = None
 ) -> dict[str, SourceRedistribution]:
@@ -226,6 +283,29 @@ def union_lineage(columns: Iterable[str], lineage: Mapping[str, Iterable[str]]) 
             raise ResultContractError(f"invalid source lineage for {column!r}")
         sources.update(values)
     return tuple(sorted(sources))
+
+
+def sample_lineage_sources(
+    column_lineage: Mapping[str, Iterable[str]],
+    required_columns: Iterable[str],
+    *,
+    geo_key: str,
+    time_key: str,
+    base_membership_sources: Iterable[str] = (),
+) -> tuple[str, ...]:
+    """Return source coverage for a persisted analysis membership sample.
+
+    Membership depends on sample predicates and required analysis values, and
+    on geography/time identities used to emit rows and drop singletons. The
+    caller supplies the planner's required-column set; undeclared columns keep
+    the ``unknown-column`` sentinel from :func:`union_lineage`.
+    """
+    if not isinstance(geo_key, str) or not geo_key:
+        raise ResultContractError("sample geography key must be a non-empty string")
+    if not isinstance(time_key, str) or not time_key:
+        raise ResultContractError("sample time key must be a non-empty string")
+    columns = tuple(dict.fromkeys((*required_columns, geo_key, time_key)))
+    return tuple(sorted(set(union_lineage(columns, column_lineage)) | set(base_membership_sources)))
 
 
 def derive_lineage(

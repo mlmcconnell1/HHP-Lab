@@ -199,6 +199,17 @@ def _write_manifest(bundle, manifest):
     )
 
 
+def test_membership_permission_only_applies_to_reviewed_sample_counts(tmp_path):
+    contents = read_bundle(_run_bundle(tmp_path, "supports_claim"))
+    sample = "samples/fit@base.parquet"
+    decision = publisher._permission_decision(contents, sample, membership_count=True)
+    assert set(decision["sources"]) == {"hud/pit"}
+    with pytest.raises(publisher.PublicationError, match="strict permission"):
+        publisher._permission_decision(contents, sample)
+    with pytest.raises(publisher.PublicationError, match="strict permission"):
+        publisher._permission_decision(contents, "recipe/original.yaml", membership_count=True)
+
+
 @pytest.mark.parametrize("verdict", SYNTHETIC_SLOPES)
 def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict):
     bundle = _run_bundle(tmp_path, verdict)
