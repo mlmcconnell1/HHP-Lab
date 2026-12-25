@@ -12,6 +12,7 @@ from hhplab.cli.main import app as cli_app
 from hhplab.cli.results import results_app
 from hhplab.results.package_audit import _measure_mapping, _measure_sources, audit_package
 from hhplab.schema.redistribution import RedistributionStatus
+from hhplab.schema.results import LAGGED_ASSOCIATIONS_COLUMNS
 
 RUNNER = CliRunner()
 PRE_FIX_SIDEFILE_COLUMNS = (
@@ -290,3 +291,70 @@ def test_nested_parquet_requires_reviewed_schema(tmp_path, column, values, statu
 def test_row_keys_override_aggregate_filename(tmp_path):
     (tmp_path / "fit.csv").write_text("area_id,pit_sheltered\na,10\n")
     assert audit_package(tmp_path).files[0]["scope"] == "row_level"
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_canonical_empty_lagged_table_passes_in_both_formats(tmp_path, table_format):
+    path = tmp_path / f"lagged_associations.{table_format}"
+    empty = pd.DataFrame(columns=LAGGED_ASSOCIATIONS_COLUMNS)
+    if table_format == "csv":
+        empty.to_csv(path, index=False)
+    else:
+        empty.to_parquet(path, index=False)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "pass"
+    assert report.files[0]["unmapped_columns"] == []
+    assert set(report.files[0]["non_measure_columns"]) == set(LAGGED_ASSOCIATIONS_COLUMNS)
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_nonempty_lagged_table_does_not_receive_empty_table_exemption(tmp_path, table_format):
+    path = tmp_path / f"lagged_associations.{table_format}"
+    table = pd.DataFrame([{
+        "analysis": "lag", "variant": "base", "outcome": "pit_unsheltered",
+        "predictor": "zori", "lag": 1, "n": 3, "correlation": 0.5,
+        "status": "evaluated", "reason": None,
+    }], columns=LAGGED_ASSOCIATIONS_COLUMNS)
+    if table_format == "csv":
+        table.to_csv(path, index=False)
+    else:
+        table.to_parquet(path, index=False)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert "outcome" in report.files[0]["unmapped_columns"]
+    assert "predictor" in report.files[0]["unmapped_columns"]
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"])
+@pytest.mark.parametrize("columns", [
+    pytest.param((*LAGGED_ASSOCIATIONS_COLUMNS, "unexpected"), id="extra"),
+    pytest.param(LAGGED_ASSOCIATIONS_COLUMNS[::-1], id="reordered"),
+])
+def test_empty_lagged_table_with_noncanonical_header_fails(tmp_path, table_format, columns):
+    path = tmp_path / f"lagged_associations.{table_format}"
+    empty = pd.DataFrame(columns=columns)
+    if table_format == "csv":
+        empty.to_csv(path, index=False)
+    else:
+        empty.to_parquet(path, index=False)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert {"outcome", "predictor"} <= set(report.files[0]["unmapped_columns"])
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_empty_lagged_schema_under_another_filename_fails(tmp_path, table_format):
+    path = tmp_path / f"other.{table_format}"
+    empty = pd.DataFrame(columns=LAGGED_ASSOCIATIONS_COLUMNS)
+    if table_format == "csv":
+        empty.to_csv(path, index=False)
+    else:
+        empty.to_parquet(path, index=False)
+
+    assert audit_package(tmp_path).status == "fail"

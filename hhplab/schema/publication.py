@@ -23,7 +23,7 @@ type BandVerdict = Literal[
 """A verdict that a researcher may assign to a recipe finding band."""
 
 type PublicationStatus = Literal["active", "superseded", "retracted"]
-type FigureKind = Literal["estimate_plot"]
+type FigureKind = Literal["estimate_plot", "binned_scatter", "group_trend"]
 type ReproducibilityStatus = Literal["pass", "partial", "fail", "not_run"]
 type ProvenanceTier = Literal["recipe_bundle"]
 type CompatibleWithState = Literal[
@@ -146,10 +146,32 @@ class PublicationBundleReference(PublicationModel):
 
 
 class PublicationFigure(PublicationModel):
-    """One closed-vocabulary Phase A figure request."""
+    """A cited finding and exactly the columns required by its figure kind."""
 
     kind: FigureKind
     finding: StrictStr = Field(min_length=1)
+    x: StrictStr | None = None
+    y: StrictStr | None = None
+    group: StrictStr | None = None
+
+    @model_validator(mode="after")
+    def validate_columns(self) -> PublicationFigure:
+        required = {
+            "estimate_plot": set(),
+            "binned_scatter": {"x", "y"},
+            "group_trend": {"group", "y"},
+        }[self.kind]
+        if self.model_fields_set - {"kind", "finding"} != required:
+            raise ValueError(f"unexpected or missing columns for figure kind {self.kind}")
+        columns = [getattr(self, field) for field in required]
+        if any(
+            not value or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value)
+            for value in columns
+        ):
+            raise ValueError("figure columns must be named panel fields")
+        if len(set(columns)) != len(columns):
+            raise ValueError("figure columns must be distinct")
+        return self
 
 
 class BackingNoteAsset(PublicationModel):
@@ -437,6 +459,7 @@ class PublicationHistoryEntry(PublicationModel):
     """One append-only release history row, including safe tombstone projection."""
 
     published_at: StrictStr
+    disclosure_receipt: StrictStr | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     run_id: StrictStr | None = None
     manifest_sha256: StrictStr | None = None
     headline_verdict: HeadlineVerdict | None = None

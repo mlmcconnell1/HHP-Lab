@@ -791,6 +791,17 @@ CORRELATION_COLUMNS = (
     "status",
     "reason",
 )
+LAGGED_ASSOCIATIONS_COLUMNS = (
+    "analysis",
+    "variant",
+    "outcome",
+    "predictor",
+    "lag",
+    "n",
+    "correlation",
+    "status",
+    "reason",
+)
 
 
 def _columns(names: Sequence[str], *, nullable: Iterable[str] = ()) -> tuple[ColumnContract, ...]:

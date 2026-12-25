@@ -20,6 +20,7 @@ from hhplab.schema.redistribution import (
     SourceRedistribution,
     combine_source_terms,
 )
+from hhplab.schema.results import LAGGED_ASSOCIATIONS_COLUMNS
 
 # These columns are record keys, result statistics, curation decisions, or
 # provenance fields. They do not carry a source measure value. An unlisted
@@ -336,11 +337,13 @@ def _scope_for(path: Path, columns: list[str]) -> ArtifactScope:
     return ArtifactScope.ROW_LEVEL
 
 
-def _table_columns(path: Path) -> list[str]:
+def _table_schema(path: Path) -> tuple[list[str], bool]:
+    """Return validated table columns and whether the table contains zero rows."""
     if path.suffix.lower() == ".parquet":
         with pq.ParquetFile(path) as table:
             schema = table.schema_arrow
             columns = schema.names
+            is_empty = table.metadata.num_rows == 0
             if not columns:
                 raise ValueError("Parquet has no columns")
             for field in schema:
@@ -359,16 +362,27 @@ def _table_columns(path: Path) -> list[str]:
                 raise ValueError("CSV has an empty column header")
             if len(columns) != len(set(columns)):
                 raise ValueError("CSV has duplicate column headers")
+            is_empty = True
             for row_number, row in enumerate(reader, start=2):
                 if len(row) != len(columns):
                     raise ValueError(
                         f"CSV row {row_number} has {len(row)} fields; expected {len(columns)}"
                     )
+                is_empty = False
     if any(not name.strip() for name in columns):
         raise ValueError("Parquet has an empty column name")
     if len(columns) != len(set(columns)):
         raise ValueError("table has duplicate column names")
-    return columns
+    return columns, is_empty
+
+
+def _is_canonical_empty_lagged_table(
+    path: Path, columns: list[str], is_empty: bool,
+) -> bool:
+    """Recognize only the named, canonical, zero-row lagged result exports."""
+    if path.name not in {"lagged_associations.csv", "lagged_associations.parquet"}:
+        return False
+    return is_empty and tuple(columns) == LAGGED_ASSOCIATIONS_COLUMNS
 
 
 def _file_sha256(path: Path) -> str:
@@ -392,9 +406,11 @@ def _package_digest(root: Path, paths: list[Path]) -> str:
 
 def _audit_file(root: Path, path: Path) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
-    columns = _table_columns(path)
+    columns, is_empty = _table_schema(path)
     scope = _scope_for(path, columns)
     metadata = _publication_metadata(path, columns)
+    if _is_canonical_empty_lagged_table(path, columns, is_empty):
+        metadata.update(columns)
     columns_by_source: dict[str, list[dict[str, Any]]] = defaultdict(list)
     unmapped: list[str] = []
     structural: list[str] = []

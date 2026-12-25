@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import statistics
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from hhplab.results.figures import (
     FigureError,
     _render_estimate_svg,
+    render_aggregate_figure,
     render_interval_svg,
     render_research_assets,
 )
@@ -167,3 +169,139 @@ def test_publication_callback_errors_keep_their_original_type():
             unit_for=lambda _field, _key, _term: None,
             escape_text=lambda value: value,
         )
+
+
+def _aggregate_rows(count=20):
+    return [
+        {"geo": f"G{index:02d}", "year": 2024, "x": float(index), "y": float(index * 2)}
+        for index in range(count)
+    ]
+
+
+def _render_scatter(rows):
+    return render_aggregate_figure(
+        kind="binned_scatter",
+        finding="shelter-effect",
+        analysis="base-model",
+        panel="metro-panel",
+        x="beds",
+        y="unsheltered",
+        group=None,
+        rows=rows,
+        units={"beds": "beds per 1,000", "unsheltered": "people"},
+        ci_level=0.95,
+    )
+
+
+def test_aggregate_scatter_is_repeatable_and_contains_only_supported_cells():
+    first, disclosure = _render_scatter(_aggregate_rows())
+    second, _ = _render_scatter(list(reversed(_aggregate_rows())))
+
+    assert first.assets == second.assets
+    csv_path = next(path for path in first.assets if path.startswith("data/"))
+    svg_path = next(path for path in first.assets if path.startswith("figures/"))
+    csv_rows = list(csv.DictReader(io.StringIO(first.assets[csv_path].decode())))
+    assert len(csv_rows) == 2
+    assert [row["n_geographies"] for row in csv_rows] == ["10", "10"]
+    assert all(
+        row["cell_address"].startswith("samples/base-model@base.parquet?")
+        for row in csv_rows
+    )
+    assert len(disclosure) == 4
+    assert all(len(record["members"]) == 10 for record in disclosure)
+    assert all(set(record) == {"measure", "members", "statistics"} for record in disclosure)
+    assert "[Download figure data](<" + csv_path + ">)" in first.figures_markdown
+    root = ET.fromstring(first.assets[svg_path])
+    assert root.attrib["role"] == "img"
+    assert "Student-t interval" in root[1].text
+    assert all("G" not in (element.text or "") for element in root.iter())
+
+
+def test_aggregate_scatter_merges_small_tied_bucket_forward_without_boundaries():
+    rows = []
+    for x_value, start, stop in ((0.0, 0, 8), (1.0, 8, 20), (2.0, 20, 30), (3.0, 30, 40)):
+        for index in range(start, stop):
+            rows.append({"geo": f"G{index:02d}", "year": 2024, "x": x_value, "y": float(index)})
+
+    assets, _ = _render_scatter(rows)
+    csv_content = next(
+        content for path, content in assets.assets.items() if path.startswith("data/")
+    )
+    csv_rows = list(csv.DictReader(io.StringIO(csv_content.decode())))
+
+    assert len(csv_rows) == 3
+    assert all(int(row["n_geographies"]) >= 10 for row in csv_rows)
+    assert all("x_min" not in row and "x_max" not in row for row in csv_rows)
+
+
+def test_scatter_weights_geographies_equally_and_uses_their_degrees_of_freedom():
+    rows = _aggregate_rows()
+    # Two x ties make the boundary independent of the extra observation.
+    for row in rows:
+        row["x"] = float(row["x"] >= 10)
+    extra = {**rows[0], "year": 2023, "y": 100.0}
+    assets, _ = _render_scatter([*rows, extra])
+    csv_bytes = next(value for path, value in assets.assets.items() if path.endswith(".csv"))
+    first = next(csv.DictReader(io.StringIO(csv_bytes.decode())))
+    means = [statistics.mean([extra["y"], rows[0]["y"]]), *(r["y"] for r in rows[1:10])]
+    expected = statistics.mean(means)
+    critical_t_95_df9 = 2.2621571628540993
+    margin = critical_t_95_df9 * statistics.stdev(means) / len(means) ** 0.5
+    assert int(first["n_geographies"]) == len(means)
+    assert float(first["mean_y"]) == pytest.approx(expected)
+    assert float(first["ci_lo"]) == pytest.approx(expected - margin)
+    assert float(first["ci_hi"]) == pytest.approx(expected + margin)
+
+
+def test_aggregate_scatter_suppresses_five_repeated_geographies_across_years():
+    rows = [
+        {"geo": f"G{index:02d}", "year": year, "x": 1.0, "y": float(index + year)}
+        for index in range(5)
+        for year in (2023, 2024)
+    ]
+
+    with pytest.raises(FigureError, match="Fewer than two supported scatter bins"):
+        _render_scatter(rows)
+
+
+def test_aggregate_rejects_duplicate_geo_year_and_missing_values():
+    rows = _aggregate_rows()
+    with pytest.raises(FigureError, match="duplicate geography-year"):
+        _render_scatter([*rows, rows[0]])
+    with pytest.raises(FigureError, match="missing or invalid"):
+        _render_scatter([
+            {**row, "y": None} if index == 0 else row
+            for index, row in enumerate(rows)
+        ])
+
+
+def test_aggregate_trend_suppresses_unsupported_year_and_breaks_line_gap():
+    rows = []
+    for year, count in ((2020, 10), (2021, 9), (2022, 10)):
+        rows.extend(
+            {"geo": f"G{index:02d}", "year": year, "group": "A", "y": float(index + year)}
+            for index in range(count)
+        )
+    assets, disclosure = render_aggregate_figure(
+        kind="group_trend",
+        finding="shelter-effect",
+        analysis="base-model",
+        panel="metro-panel",
+        x=None,
+        y="unsheltered",
+        group="state",
+        rows=rows,
+        units={"unsheltered": "people"},
+        ci_level=0.95,
+    )
+
+    csv_content = next(
+        content for path, content in assets.assets.items() if path.startswith("data/")
+    )
+    csv_rows = list(csv.DictReader(io.StringIO(csv_content.decode())))
+    svg_content = next(
+        content for path, content in assets.assets.items() if path.startswith("figures/")
+    )
+    assert [row["year"] for row in csv_rows] == ["2020", "2022"]
+    assert "2021" not in ET.fromstring(svg_content)[1].text
+    assert all(record["statistics"][-1] == 10.0 for record in disclosure)

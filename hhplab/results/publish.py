@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import fcntl
 import hashlib
+import io
 import json
 import os
 import stat
@@ -24,6 +25,7 @@ from hhplab.results.verdicts import PublishedFinding, VerdictResolutionError, re
 from hhplab.results.verify import verify_bundle
 from hhplab.schema.publication import (
     SLUG_PATTERN,
+    PublicationFigure,
     PublicationIndexEntry,
     PublicationPage,
     PublicationProvenance,
@@ -374,6 +376,83 @@ def prepare_publication_bundle(
     return bundle
 
 
+def _paired_identity_matches(
+    private: BundleContents, public: BundleContents
+) -> bool:
+    """Require the private run and public counterpart to describe identical inputs."""
+    private_manifest = private.manifest
+    public_manifest = public.manifest
+    return (
+        private_manifest.private
+        and not public_manifest.private
+        and bool(private_manifest.input_identities)
+        and private_manifest.recipe_id == public_manifest.recipe_id
+        and private_manifest.spec_hash == public_manifest.spec_hash
+        and dict(private_manifest.component_hashes) == dict(public_manifest.component_hashes)
+        and canonical_bytes(private.resolved_spec) == canonical_bytes(public.resolved_spec)
+        and private_manifest.input_identities == public_manifest.input_identities
+    )
+
+
+def _paired_result_projection(
+    contents: BundleContents, public_data: PublicationBundle
+) -> bytes:
+    """Compare complete evaluations and all cited rows, including research downloads."""
+    records = _unique_records(contents.documents["findings.json"]["findings"], "id")
+    findings = {key: records[key] for key in public_data.findings}
+    table_projection = {}
+    for table_name, rows in contents.result_tables.items():
+        selected = [
+            row for row in rows if _row_result_key(row) in public_data.result_keys
+        ]
+        if selected:
+            table_projection[table_name] = sorted(selected, key=canonical_bytes)
+    return canonical_bytes({"findings": findings, "tables": table_projection})
+
+
+def _sample_projection(contents: BundleContents) -> dict[str, list[dict[str, Any]]]:
+    """Read sample membership internally for pair verification, never publication."""
+    frames = contents.load_artifact_frames("samples")
+    return {
+        name: sorted(frame.to_dict(orient="records"), key=canonical_bytes)
+        for name, frame in frames.items()
+    }
+
+
+def _verify_private_pair(
+    private_path: Path,
+    public_data: PublicationBundle,
+) -> None:
+    """Require full replay and exact result, sample and public-caveat agreement."""
+    try:
+        private = read_bundle(private_path)
+        if not _paired_identity_matches(private, public_data.contents):
+            raise ValueError("identity mismatch")
+        private_repro, _ = _reproducibility(
+            private_path, skip=False, allow_failure=False
+        )
+        if private_repro != "pass" or public_data.reproducibility != "pass":
+            raise ValueError("replay incomplete")
+        if _paired_result_projection(private, public_data) != _paired_result_projection(
+            public_data.contents, public_data
+        ):
+            raise ValueError("result mismatch")
+        private_samples = _sample_projection(private)
+        public_samples = _sample_projection(public_data.contents)
+        if not private_samples or canonical_bytes(private_samples) != canonical_bytes(
+            public_samples
+        ):
+            raise ValueError("sample mismatch")
+        private_caveats = _public_caveats(private.annotations, public_data.result_keys)
+        if canonical_bytes(private_caveats) != canonical_bytes(public_data.caveats):
+            raise ValueError("caveat mismatch")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, BundleError) as exc:
+        raise PublicationError(
+            "public_counterpart_mismatch",
+            "The paired computation does not match a fully verified public counterpart.",
+        ) from exc
+
+
 _INDEX_FILE = "findings-index.json"
 _PAGE_FILE = "index.md"
 _RENDERER_RESERVED_PREFIX = "<!-- hhplab:renderer-"
@@ -604,7 +683,7 @@ def _validate_package_documents(page: dict[str, Any], provenance: dict[str, Any]
     if latest["status"] != page["status"]:
         raise ValueError("publication state differs from its history")
     if page["status"] == "retracted":
-        safe_history_fields = {"published_at", "status", "change_note"}
+        safe_history_fields = {"published_at", "status", "change_note", "disclosure_receipt"}
         if "bundle" in provenance or set(provenance["asset_sha256"]) != {_PAGE_FILE} or any(
             set(entry) - safe_history_fields for entry in history
         ):
@@ -786,6 +865,64 @@ def _destination_lock(dest: Path, *, preview: bool):
         os.close(fd)
 
 
+def _disclosure_reservation(
+    private: Path,
+    releases: Mapping[str, Mapping[str, Any]],
+    proposed: list[dict[str, Any]],
+) -> tuple[str, bytes]:
+    """Check all prior partitions, including withdrawals, under the destination lock.
+
+    Only receipts referenced by activated pages count. A failed activation
+    cannot turn its unreferenced private reservation into a disclosure.
+    """
+    seen: dict[tuple[str, str], str] = {}
+
+    def register(cell: dict[str, Any]) -> bool:
+        signature = hashlib.sha256(canonical_bytes(cell)).hexdigest()
+        duplicate = True
+        for member in cell["members"]:
+            key = (cell["measure"], member)
+            if key not in seen:
+                duplicate = False
+                seen[key] = signature
+            elif seen[key] != signature:
+                raise PublicationError(
+                    "disclosure_overlap",
+                    "An aggregate overlaps another release or changes a previously released value.",
+                )
+        return not duplicate
+
+    for page in releases.values():
+        for entry in page["history"]:
+            token = entry.get("disclosure_receipt")
+            if not token:
+                continue
+            try:
+                path = _absolute_path(private / f"disclosure-{token}.json")
+                raw = path.read_bytes()
+                if hashlib.sha256(raw).hexdigest() != token:
+                    raise ValueError("receipt mismatch")
+                for cell in json.loads(raw)["cells"]:
+                    register(cell)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise PublicationError(
+                    "disclosure_history",
+                    "Restore this destination's private disclosure receipts before publishing.",
+                ) from exc
+
+    cells = []
+    for record in proposed:
+        # Keep even the membership fingerprints outside the public package.
+        members = sorted(
+            hashlib.sha256(canonical_bytes(pair)).hexdigest() for pair in record["members"]
+        )
+        cell = {**record, "members": members}
+        if register(cell):
+            cells.append(cell)
+    raw = canonical_bytes({"nonce": os.urandom(16).hex(), "cells": cells})
+    return hashlib.sha256(raw).hexdigest(), raw
+
+
 def _sync_directory(directory: Path) -> None:
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -942,7 +1079,8 @@ def _history(
     retracted = source.status == "retracted"
     if retracted:
         previous = [
-            {name: entry[name] for name in ("published_at", "status")}
+            {name: entry[name] for name in ("published_at", "status", "disclosure_receipt")
+             if name in entry}
             for entry in previous
         ]
         current = {
@@ -1178,14 +1316,95 @@ def _validate_renderer_body(body: str, metadata: str) -> None:
         )
 
 
+def _figure_frame(data: PublicationBundle, path: str):
+    """Authorize and consume exactly the bytes inventoried by the public run."""
+    import pandas as pd
+
+    contents = data.contents
+    decision = _permission_decision(contents, path, allow_row_level=True)
+    if not decision["sources"]:
+        raise PublicationError("permission_denied", "Figure inputs need source evidence.")
+    data.permission_decisions[path] = decision
+    expected = next(item["sha256"] for item in contents.manifest.files if item["path"] == path)
+    raw = _absolute_path(contents.bundle_dir / path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise PublicationError("integrity_failed", "An aggregate input changed after verification.")
+    return pd.read_parquet(io.BytesIO(raw))
+
+
+def _aggregate_figure(data: PublicationBundle, figure: PublicationFigure):
+    """Bind a request to its finding and to the exact included base geography-years."""
+    from hhplab.results.figures import render_aggregate_figure
+
+    if data.reproducibility != "pass":
+        raise PublicationError("replay_required", "Aggregate figures require full public replay.")
+    try:
+        ref, = [
+            r for r in data.references if r["owner_id"] == figure.finding
+            and r["term"] is not None and r["result_key"].endswith("@base")
+        ]
+        key = ref["result_key"]
+        plan = data.analyses[key]
+        if plan["method"] != "regression":
+            raise ValueError("expected a base regression")
+        estimate, = [
+            row for row in data.rows("regression_estimates")
+            if _row_result_key(row) == key and row["term"] == ref["term"]
+        ]
+        panel, geo, year = plan["panel_name"], plan["geo_key"], plan["time_key"]
+        execution = data.contents.execution
+        panel_path = execution["panels"][panel]
+        sample_path = execution["samples"][key]
+        if (panel_path != f"panels/{panel}.parquet" or sample_path != f"samples/{key}.parquet"
+                or data.contents.permissions.small_group_threshold != 10):
+            raise ValueError("unexpected replay input")
+        columns = {"y": figure.y}
+        if figure.kind == "binned_scatter":
+            columns["x"] = figure.x
+        else:
+            columns["group"] = figure.group
+        if {geo, year}.intersection(columns.values()):
+            raise ValueError("unit keys are not measures")
+        units = {
+            column: _measure_unit(data.contents, panel, column)
+            for role, column in columns.items() if role != "group"
+        }
+        if not all(units.values()):
+            raise ValueError("missing units")
+        frame = _figure_frame(data, panel_path).set_index([geo, year], verify_integrity=True)
+        sample = _figure_frame(data, sample_path).set_index([geo, year], verify_integrity=True)
+        if sample["included"].isna().any() or sample["included"].dtype.kind != "b":
+            raise ValueError("invalid membership")
+        selected = sample.index[sample["included"]]
+        subset = frame.loc[selected, list(columns.values())].reset_index()
+        if subset.isna().any().any() or subset[year].dtype.kind not in "iu":
+            raise ValueError("missing value or invalid year")
+        rows = [
+            {"geo": str(row[geo]), "year": row[year],
+             **{role: row[column] for role, column in columns.items()}}
+            for row in subset.to_dict(orient="records")
+        ]
+    except (KeyError, ValueError, TypeError, OSError, AttributeError) as exc:
+        raise PublicationError(
+            "invalid_aggregate_input",
+            "Check the finding, base sample, panel columns and measure units.",
+        ) from exc
+    return render_aggregate_figure(
+        kind=figure.kind, finding=figure.finding, analysis=plan["analysis_id"], panel=panel,
+        x=figure.x, y=figure.y, group=figure.group, rows=rows, units=units,
+        ci_level=estimate["ci_level"],
+    )
+
+
 def _results_body(
     source: PublicationSource,
     data: PublicationBundle,
     narrative: str,
     *,
     strict: bool,
+    disclosures: list[dict[str, Any]],
 ) -> tuple[str, dict[str, bytes], dict[str, Any], tuple[str, ...]]:
-    from hhplab.results.figures import FigureError, render_research_assets
+    from hhplab.results.figures import FigureError, ResearchAssets, render_research_assets
     from hhplab.results.placeholders import (
         PlaceholderError,
         escape_markdown_text,
@@ -1215,7 +1434,7 @@ def _results_body(
     except PlaceholderError as exc:
         raise PublicationError("placeholder_failed", str(exc)) from exc
 
-    figure_findings = tuple(figure.finding for figure in source.figures)
+    figure_findings = tuple(f.finding for f in source.figures if f.kind == "estimate_plot")
     if "figures" not in source.model_fields_set:
         estimate_findings = {
             ref["owner_id"] for ref in data.references
@@ -1237,8 +1456,30 @@ def _results_body(
             unit_for=lambda field, key, term: _field_unit(data, field, key, term),
             escape_text=escape_markdown_text,
         )
+        for figure in source.figures:
+            if figure.kind == "estimate_plot":
+                continue
+            extra, cells = _aggregate_figure(data, figure)
+            if research.assets.keys() & extra.assets.keys():
+                raise PublicationError("figure_collision", "Figure filenames must be distinct.")
+            disclosures.extend(cells)
+            research = ResearchAssets(
+                assets=research.assets | extra.assets,
+                figures_markdown="\n\n".join(filter(None, (
+                    research.figures_markdown, extra.figures_markdown,
+                ))),
+                research_markdown=research.research_markdown,
+                result_values=research.result_values + extra.result_values,
+                artifacts=research.artifacts + extra.artifacts,
+            )
     except FigureError as exc:
         raise PublicationError("figure_failed", str(exc)) from exc
+    except (ArithmeticError, ImportError, ValueError) as exc:
+        if isinstance(exc, PublicationError):
+            raise
+        raise PublicationError(
+            "figure_failed", "Check figure values, labels and installed analysis dependencies."
+        ) from exc
     primary = data.findings[source.primary_finding]
     for finding in data.findings.values():
         for variant in finding.variants:
@@ -1309,21 +1550,40 @@ def publish(
     note_assets, note_source_digests, note_records = _backing_note_assets(source, publication)
     source_digests.update(note_source_digests)
     dest = _absolute_path(dest)
-    if public_bundle is not None:
-        raise PublicationError(
-            "public_counterpart_unavailable", "Public counterparts require Phase B."
-        )
     data = None
     if source.status != "retracted":
         bundle_path = _absolute_or_none(bundle)
         if bundle_path is None:
             raise PublicationError("bundle_required", "Publishing a finding requires --bundle.")
-        data = prepare_publication_bundle(
-            source,
-            bundle_path,
-            skip_reproduce=skip_reproduce,
-            allow_reproducibility_failure=allow_reproducibility_failure,
-        )
+        if public_bundle is not None:
+            public_path = _absolute_or_none(public_bundle)
+            if public_path is None:
+                raise PublicationError(
+                    "public_counterpart_mismatch",
+                    "The paired computation does not match a fully verified public counterpart.",
+                )
+            try:
+                data = prepare_publication_bundle(
+                    source,
+                    public_path,
+                    skip_reproduce=False,
+                    allow_reproducibility_failure=False,
+                )
+                _verify_private_pair(bundle_path, data)
+            except PublicationError as exc:
+                if exc.code == "public_counterpart_mismatch":
+                    raise
+                raise PublicationError(
+                    "public_counterpart_mismatch",
+                    "The paired computation does not match a fully verified public counterpart.",
+                ) from exc
+        else:
+            data = prepare_publication_bundle(
+                source,
+                bundle_path,
+                skip_reproduce=skip_reproduce,
+                allow_reproducibility_failure=allow_reproducibility_failure,
+            )
         _verify_backing_note_results(data, note_records)
 
     with _destination_lock(dest, preview=dry_run) as private:
@@ -1334,6 +1594,7 @@ def publish(
         page = _base_page(source, published_at, history)
         if source.change_note:
             page["change_note"] = source.change_note
+        disclosures = []
         if data is None:
             page["retraction_note"] = source.retraction_note
             body = escape_markdown_text(source.retraction_note)
@@ -1341,11 +1602,16 @@ def publish(
             provenance = {"publication_format_version": 1}
         else:
             page = _result_page(source, data, page)
-            body, assets, records, warnings = _results_body(source, data, narrative, strict=strict)
+            body, assets, records, warnings = _results_body(
+                source, data, narrative, strict=strict, disclosures=disclosures,
+            )
             provenance = _result_provenance(source, data, published_at, source_digests) | records
         assets.update(note_assets)
         if note_records:
             provenance["backing_notes"] = note_records
+        if disclosures:
+            token, reservation = _disclosure_reservation(private, releases, disclosures)
+            page["history"][-1]["disclosure_receipt"] = token
         assets[_PAGE_FILE] = _page_bytes(page, body)
         provenance["asset_sha256"] = {
             name: hashlib.sha256(contents).hexdigest() for name, contents in sorted(assets.items())
@@ -1358,6 +1624,9 @@ def publish(
             ) from exc
         assets[_PROVENANCE_FILE] = canonical_bytes(provenance)
         if not dry_run:
+            if disclosures:
+                _write_stage_file(private / f"disclosure-{token}.json", reservation)
+                _sync_directory(private)
             _activate_release(dest, source.slug, assets, private)
     return {
         "status": "ok",

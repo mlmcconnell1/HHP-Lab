@@ -453,9 +453,10 @@ the source bundle:
   component and panel identities. Those identities establish matching
   inputs. Check the actual published rows, findings and caveats against
   the public counterpart as well. Every number needs a matching public
-  value or a deterministic derivation from eligible public inputs. When
-  replay data are withheld, provide an authorized aggregate companion in
-  the public bundle or refuse the figure. Public links and provenance
+  value or a deterministic derivation from eligible public inputs. Phase B
+  figures use only verified, public row-level inputs in that counterpart. If
+  those inputs are withheld, absent, or unsupported, refuse the figure.
+  Aggregate companions are not accepted. Public links and provenance
   identify the verified public counterpart by its own manifest digest.
 - Each emitted artifact's decision and source lineage go in `provenance.json`.
 
@@ -464,8 +465,8 @@ the source bundle:
 | kind | Phase | Inputs | Notes |
 | --- | --- | --- | --- |
 | `estimate_plot` | A | regression_estimates, findings.json, resolved parameters | Point and CI for the base and each evaluated, comparable variant. Show unavailable checks in the table. Available by default for findings with an estimate criterion. Applies the redistribution gate. |
-| `binned_scatter` | B | a derived/panel column pair from the bundle | Bin means with CIs. Declare the sample, observational unit, deterministic merge order and disclosure threshold before enabling this kind. |
-| `group_trend` | B | panel column, group column, year | Group-year means. Declare the sample and suppression rules before enabling this kind. |
+| `binned_scatter` | B | public panel columns `x` and `y` | At most ten deterministic x-ordered bins; geography means and CIs. |
+| `group_trend` | B | public panel columns `group` and `y`, with the panel year | Group-year geography means and CIs. |
 | `variant_table` | A | findings.json | Not a figure. A rendered table of each check, its plain description, its verdict, and whether it agrees. |
 
 Use the stored confidence level and measure units. Draw reference lines and
@@ -473,8 +474,129 @@ interval boundaries that can be represented on the coefficient axis. If a band
 also depends on a fit statistic or another criterion, label any shaded region
 as the interval condition and describe the full rule in the research details.
 Keep effect scales separate when variants use different units or estimands.
-Phase B needs a disclosure rule for distinct contributing units and overlapping
-releases. Ten rows alone cannot establish the safety of a group or bin.
+
+#### Phase B declaration and sample
+
+Phase B figure requests are closed records. A `binned_scatter` request has
+exactly `kind`, `finding`, `x` and `y`. A `group_trend` request has exactly
+`kind`, `finding`, `group` and `y`. `finding` must be cited by the publication.
+The panel sample is the exact base regression sample identified by that
+finding's sole base estimate. Refuse if the finding does not resolve to one
+base estimate and one unambiguous panel/sample. The geography identifier and
+year come from that panel's declared observational unit and year columns.
+There are no author-set sample filters, unit columns, bin counts, thresholds,
+confidence levels, or merge options. A missing or ambiguous required column
+is an error.
+
+The YAML `bundle` block always identifies the public run. For a paired
+publication, pass the private run via `--bundle` and its non-private
+counterpart via `--public-bundle`. Both runs must fully replay even when
+replay overrides were requested. Their recipes, resolved specifications,
+component hashes, panel identities, sample memberships, cited result rows,
+finding evaluations and public caveats must match. Public links and provenance
+use only the public counterpart. For a public-only run, pass that run via
+`--bundle`. Aggregate figures require a full public replay in either mode.
+
+These examples illustrate alternative requests. Only request both together
+when their published cells meet the overlap rules below.
+
+```yaml
+figures:
+  - kind: binned_scatter
+    finding: substitution
+    x: shelter_beds
+    y: unsheltered_count
+  - kind: group_trend
+    finding: substitution
+    group: state
+    y: unsheltered_count
+```
+
+Use only rows from the verified public bundle. Every input artifact must have
+`strict_disposition: included`, and every contributing source must have
+explicit, evidenced `row_level: allowed` and `aggregate: allowed` terms in
+`permissions.json`. Private or withheld rows, missing permission evidence,
+unknown terms, and aggregate companions refuse the figure. The bundle's
+recorded `small_group_threshold` must equal 10. Each displayed cell must also
+contain at least 10 distinct geography identifiers. Repeated annual rows for
+one geography count once within a cell. If suppression leaves fewer than two
+drawable scatter bins, or no drawable trend cells, refuse the figure.
+
+#### Deterministic aggregation and intervals
+
+Canonicalize eligible observations by geography identifier, year, then the
+bundle's stable row address. Refuse duplicate `(geography identifier, year)`
+keys, missing or non-finite numbers and blank group labels. Use named
+numeric measures with units and a text grouping column. For a cell,
+first average observations within each geography,
+then compute the cell statistic as the unweighted mean of those geography
+means. This gives each geography one vote regardless of how many years it
+contributes to the cell. CIs use the confidence
+level recorded for the finding's base estimate and the two-sided Student-t
+interval over the distinct geography means (`mean ± t * sample SD / sqrt(n)`,
+with `n - 1` degrees of freedom). Sort before every reduction and use a fixed
+floating-point reduction order. Serialize cells in ascending address order.
+
+For `binned_scatter`, sort complete geography-year observations by `x`, then
+geography and year. Equal `x` values are indivisible and are never split
+across buckets. Assign each tie block to bucket
+`floor(10 * zero_based_first_rank_of_tie / total_rows)`. Drop empty bucket
+numbers. Scan the remaining buckets from low to high. Merge the first bucket
+with fewer than 10 distinct geographies into its following bucket and
+re-evaluate from low to high. If the only under-threshold bucket is trailing,
+merge it backward into the preceding bucket. Repeat until all bins pass or
+one bin remains. Fewer than two eligible bins is an error. Omit no individual
+row to tune a bucket. Each bin plots mean x and mean y over its equally
+weighted geography means and the specified y interval. `group_trend` emits
+one cell per observed group and year, with the same geography weighting and
+interval rule.
+
+When auditing a directory of exported tables with `results audit-package`,
+use a reviewed `--column-map` for aggregate CSVs where that option is
+available. Otherwise leave unmapped exports pending review. Bind the map to the audited
+table digest and include the inputs that determine sample membership as well
+as the plotted measures. Column names such as `mean_y` alone cannot establish
+that lineage.
+
+#### Overlapping releases
+
+Under the destination's existing publication lock, compare each proposed
+figure cell with the private destination ledger for every committed release,
+across all slugs, figure kinds, findings, and release history, including
+retracted releases. A disclosed measure is each plotted numeric column,
+including both `x` and `y` in a scatter. For each measure, compare exact
+contributing `(geography identifier, year)` membership sets across every cell
+address, including bins, groups, years, findings, figure kinds, and slugs.
+Thus a different group label or bin does not bypass the comparison. Disjoint
+sets are allowed. An identical set is allowed only when the released
+statistic and interval are identical, in which case the duplicate is
+deduplicated. A partial intersection or changed statistic for identical
+membership refuses the proposed release. Different measures do not conflict.
+Keep the private sibling directory `.<destination>.hhplab-publications`
+with the destination, including after retraction. A history entry's
+`disclosure_receipt` identifies an immutable private record by SHA-256.
+The record contains membership fingerprints and statistics. Only an
+activated page commits its receipt, so a failed activation cannot create a
+published comparison. Missing or altered receipts block new aggregates.
+Use consistent measure names and geography identifiers across studies.
+The check cannot identify renamed measures or releases to a different
+destination.
+
+The following fixtures are normative (`G01` etc. are geography identifiers):
+
+| Case | Proposed cell | Existing destination ledger | Result |
+| --- | --- | --- | --- |
+| Single supported cell | 10 distinct geographies in one group-year | none | allow; emit mean and Student-t interval |
+| Repeated annual geography | 5 geographies, each in two different years in one scatter bin | none | suppress; 10 rows are only 5 distinct units |
+| Supported scatter | 20 distinct geographies, no x ties across the split, yielding two bins of 10 | none | allow both bins |
+| Tie-preserving merge | an x tie block makes a candidate bin contain 8 geographies; adjacent bin has 12 | none | merge forward, recheck and emit only if merged cell has at least 10 |
+| Small trend cell | 9 distinct geographies in a group-year | none | suppress cell and all its values, count, and interval |
+| Exact duplicate release | measure M, year 2024, `G01`–`G10`, same statistic and interval | same address and exact membership/statistics | allow and deduplicate |
+| Partial overlap | measure M, year 2024, `G01`–`G10` | same address, `G06`–`G15` | refuse; the overlap can reveal a small difference |
+| Changed aggregate | measure M, year 2024, `G01`–`G10`, changed value | same address and membership | refuse |
+| Different years | measure M, year 2025, `G01`–`G10` | measure M, year 2024, `G01`–`G10` | allow; `(geography, year)` memberships are disjoint |
+| Disjoint group cells | measure M, group A/year 2024, `G01`–`G10` | group B/year 2024, `G11`–`G20` | allow; memberships are disjoint |
+| Different group label | measure M, group B/year 2024, `G06`–`G15` | group A/year 2024, `G01`–`G10` | refuse; the partial overlap is checked across group labels |
 
 Figures are SVG. They are rendered with the `analysis` extra's plotting stack
 and come from the same CSV written to `data/`. Styling is minimal and neutral,

@@ -250,7 +250,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:sources:cde_hse_contract" = []
 "intent:sources:cde_hse" = ["hhplab.sources.cde.homeless_enrollment_contract"]
 "intent:sources:hud_retrieval" = []
-"intent:release:package_audit" = ["hhplab.results.lineage", "hhplab.schema.measures", "hhplab.schema.redistribution"]
+"intent:release:package_audit" = ["hhplab.results.lineage", "hhplab.schema.measures", "hhplab.schema.redistribution", "hhplab.schema.results"]
 "intent:release:source_records" = ["hhplab.registry.source_registry", "hhplab.results.lineage", "hhplab.schema.redistribution", "hhplab.schema.results"]
 "intent:release:cli_sources" = ["hhplab.results.source_records"]
 "intent:augmented-msa:geography" = ["hhplab.geographies.coc.coc_io", "hhplab.geographies.msa.coverage", "hhplab.geographies.xwalks.county", "hhplab.sources.augmented_msa_controls", "hhplab.storage.provenance"]
@@ -376,7 +376,7 @@ bead_export = ".beads/issues.jsonl"
 [results_publication]
 plan = "results-publication"
 reconcile_request = ".elements/plans/results-publication.reconcile.json"
-final_pin = ".elements/plans/study-atlas.pin-receipt.json"
+final_pin = ".elements/plans/results-publication-b.pin-receipt.json"
 
 [results_publication.elements]
 "intent:results-publication:publication_schema" = { path = "hhplab/schema/publication.py", kind = "semantic/module", parent = "intent:results-v2:schema", layer = "contracts", change = "new", bead = "coclab-results-publication-qwqse.3" }
@@ -407,5 +407,5 @@ final_pin = ".elements/plans/study-atlas.pin-receipt.json"
 "intent:results-publication:publication_schema" = "Define strict source and package wire contracts for publication metadata, findings selection, figure choices, lifecycle/history, provenance and publish outcomes. Validate permanent slugs, closed vocabularies, and safe relative artifact names without I/O or bundle policy decisions."
 "intent:results-publication:verdicts" = "Map verified base finding evaluations and declared robustness variants to the closed public verdict vocabulary and display state, including mixed, inconclusive compatibility references, and unavailable-check explanations. Never infer verdicts from missing or ambiguous evaluations."
 "intent:results-publication:placeholders" = "Resolve only exact, cited finding and dependency result addresses from verified bundle documents and tables; apply the closed formatting vocabulary, context escaping, malformed-token errors, number lint and provenance recording. No filesystem writes or policy overrides."
-"intent:results-publication:figures" = "Render the Phase A estimate_plot SVG/CSV and variant_table from verified regression and finding records, with comparable scales, confidence intervals, alt text and redistribution decisions supplied by the publication gate. Reject unsupported figure kinds; no row-level plots or estimations."
-"intent:results-publication:publish" = "Orchestrate Phase A publication validation, verified BundleContents and permissions access, reproduction status, redistribution gate, lifecycle/history graph validation, package rendering and atomic destination activation; provide read-only publish-check/dry-run and deterministic publish-index. Fail closed before modifying the destination on any invalid source, bundle, permission, placeholder, path or transition."
+"intent:results-publication:figures" = "Render estimate plots, variant tables and deterministic aggregate scatter and trend figures from authorized public inputs. Apply unit thresholds, merging and interval rules, produce accessible SVG and CSV, and return private cell memberships for disclosure checks."
+"intent:results-publication:publish" = "Verify public bundles and optional private counterparts, authorize figures and enforce destination disclosure history. Preserve reproducibility, permission checks, lifecycle validation, atomic activation, read-only previews and deterministic indexing. Publish only public evidence."

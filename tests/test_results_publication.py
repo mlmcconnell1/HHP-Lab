@@ -727,6 +727,301 @@ def test_invalid_publication_preconditions_leave_destination_untouched(tmp_path,
     assert not dest.exists()
 
 
+def test_private_pair_publishes_only_the_verified_public_counterpart(tmp_path):
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(tmp_path / "public", "supports_claim")
+    source = _source(tmp_path, public_bundle)
+    private_contents = read_bundle(private_bundle)
+    public_contents = read_bundle(public_bundle)
+    assert private_contents.manifest.input_identities == public_contents.manifest.input_identities
+    dest = tmp_path / "published"
+
+    result = publisher.publish(
+        source,
+        dest,
+        bundle=private_bundle,
+        public_bundle=public_bundle,
+        skip_reproduce=True,
+    )
+
+    assert result["status"] == "ok"
+    package = dest / "study"
+    page_text = (package / "index.md").read_text()
+    provenance = json.loads((package / "provenance.json").read_bytes())
+    private_identity = private_contents.manifest.run_id
+    private_digest = private_contents.manifest_sha256
+    public_identity = public_contents.manifest.run_id
+    public_digest = public_contents.manifest_sha256
+    assert public_identity in page_text
+    assert public_digest in page_text
+    assert private_identity not in page_text
+    assert private_digest not in page_text
+    assert provenance["bundle"]["run_id"] == public_identity
+    assert provenance["bundle"]["manifest_sha256"] == public_digest
+    assert str(private_bundle).encode() not in (package / "provenance.json").read_bytes()
+
+
+def test_private_pair_rejects_input_identity_mismatch_without_private_details(tmp_path):
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(
+        tmp_path / "public",
+        "supports_claim",
+        alternate_year=True,
+    )
+    source = _source(tmp_path, public_bundle)
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=private_bundle,
+            public_bundle=public_bundle,
+            skip_reproduce=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert "private" not in str(caught.value).lower()
+    assert str(private_bundle) not in str(caught.value)
+    assert not dest.exists()
+
+
+def test_private_pair_rejects_equal_input_identity_with_different_result_rows(
+    tmp_path,
+    monkeypatch,
+):
+    from dataclasses import replace
+
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(tmp_path / "public", "supports_claim")
+    source = _source(tmp_path, public_bundle)
+    private_contents = read_bundle(private_bundle)
+    public_contents = read_bundle(public_bundle)
+    assert private_contents.manifest.input_identities == public_contents.manifest.input_identities
+    changed_tables = {
+        name: [dict(row) for row in rows] for name, rows in private_contents.result_tables.items()
+    }
+    changed = changed_tables["regression_estimates"][0]
+    changed["estimate"] = float(changed["estimate"]) + 0.25
+    altered_private = replace(private_contents, result_tables=changed_tables)
+    read_original = publisher.read_bundle
+
+    def read_with_adversarial_result(path, *, verify=True):
+        if Path(path) == private_bundle:
+            return altered_private
+        return read_original(path, verify=verify)
+
+    monkeypatch.setattr(publisher, "read_bundle", read_with_adversarial_result)
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=private_bundle,
+            public_bundle=public_bundle,
+            skip_reproduce=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert not dest.exists()
+
+
+def test_private_pair_rejects_caveat_mismatch_without_exposing_private_text(
+    tmp_path,
+    monkeypatch,
+):
+    from dataclasses import replace
+
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(tmp_path / "public", "supports_claim")
+    source = _source(tmp_path, public_bundle)
+    private_contents = read_bundle(private_bundle)
+    public_contents = read_bundle(public_bundle)
+    assert private_contents.manifest.input_identities == public_contents.manifest.input_identities
+    private_annotations = {
+        **private_contents.annotations,
+        "distribution_status": "withheld",
+        "public_notes": [{"id": "private-note", "text": "sensitive caveat text"}],
+    }
+    altered_private = replace(private_contents, annotations=private_annotations)
+    read_original = publisher.read_bundle
+
+    def read_with_private_caveat(path, *, verify=True):
+        if Path(path) == private_bundle:
+            return altered_private
+        return read_original(path, verify=verify)
+
+    monkeypatch.setattr(publisher, "read_bundle", read_with_private_caveat)
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=private_bundle,
+            public_bundle=public_bundle,
+            skip_reproduce=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert "sensitive caveat text" not in str(caught.value)
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize(
+    "bundle_is_private", [False, True], ids=["public-computation", "private-counterpart"]
+)
+def test_private_pair_rejects_nonprivate_computation_or_private_counterpart(
+    tmp_path,
+    bundle_is_private,
+):
+    computation_bundle = _run_bundle(
+        tmp_path / "computation",
+        "supports_claim",
+        private=bundle_is_private,
+    )
+    if bundle_is_private:
+        public_counterpart = _run_bundle(
+            tmp_path / "counterpart",
+            "supports_claim",
+            private=True,
+        )
+    else:
+        public_counterpart = _run_bundle(
+            tmp_path / "counterpart",
+            "supports_claim",
+        )
+    source = _source(tmp_path, public_counterpart)
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=computation_bundle,
+            public_bundle=public_counterpart,
+            skip_reproduce=True,
+            allow_reproducibility_failure=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert str(computation_bundle) not in str(caught.value)
+    assert str(public_counterpart) not in str(caught.value)
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize("reproducibility", ["fail", "partial", "not_run"])
+def test_private_pair_requires_full_reproduction_even_with_skip_and_allow_flags(
+    tmp_path,
+    monkeypatch,
+    reproducibility,
+):
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(tmp_path / "public", "supports_claim")
+    source = _source(tmp_path, public_bundle)
+    sensitive = "/private/replay/secret-detail"
+    report = VerificationReport(
+        "pass",
+        reproducibility,
+        partial_reasons=(sensitive,),
+        errors=(sensitive,),
+    )
+    monkeypatch.setattr(publisher, "verify_bundle", lambda _: report)
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=private_bundle,
+            public_bundle=public_bundle,
+            skip_reproduce=True,
+            allow_reproducibility_failure=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert sensitive not in str(caught.value)
+    assert str(private_bundle) not in str(caught.value)
+    assert not dest.exists()
+
+
+def test_private_pair_rejects_sample_membership_mismatch(tmp_path, monkeypatch):
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(tmp_path / "public", "supports_claim")
+    source = _source(tmp_path, public_bundle)
+    original_loader = publisher.BundleContents.load_artifact_frames
+
+    def load_altered_private_samples(contents, category):
+        frames = original_loader(contents, category)
+        if contents.bundle_dir == private_bundle and category == "samples":
+            first = next(iter(frames))
+            frames[first] = frames[first].copy()
+            column = frames[first].columns[0]
+            frames[first].iloc[0, frames[first].columns.get_loc(column)] = "different-member"
+        return frames
+
+    monkeypatch.setattr(
+        publisher.BundleContents, "load_artifact_frames", load_altered_private_samples
+    )
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=private_bundle,
+            public_bundle=public_bundle,
+            skip_reproduce=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert str(private_bundle) not in str(caught.value)
+    assert not dest.exists()
+
+
+def test_private_pair_rejects_equal_inputs_with_different_finding_values(
+    tmp_path,
+    monkeypatch,
+):
+    from dataclasses import replace
+
+    private_bundle = _run_bundle(tmp_path / "private", "supports_claim", private=True)
+    public_bundle = _run_bundle(tmp_path / "public", "supports_claim")
+    source = _source(tmp_path, public_bundle)
+    private_contents = read_bundle(private_bundle)
+    public_contents = read_bundle(public_bundle)
+    assert private_contents.manifest.input_identities == public_contents.manifest.input_identities
+    changed_documents = {
+        **private_contents.documents,
+        "findings.json": json.loads(json.dumps(private_contents.documents["findings.json"])),
+    }
+    changed_documents["findings.json"]["findings"][0]["base"]["compatible_with"] = [0]
+    altered_private = replace(private_contents, documents=changed_documents)
+    read_original = publisher.read_bundle
+
+    def read_with_altered_finding(path, *, verify=True):
+        if Path(path) == private_bundle:
+            return altered_private
+        return read_original(path, verify=verify)
+
+    monkeypatch.setattr(publisher, "read_bundle", read_with_altered_finding)
+    dest = tmp_path / "published"
+
+    with pytest.raises(publisher.PublicationError) as caught:
+        publisher.publish(
+            source,
+            dest,
+            bundle=private_bundle,
+            public_bundle=public_bundle,
+            skip_reproduce=True,
+        )
+
+    assert caught.value.code == "public_counterpart_mismatch"
+    assert str(private_bundle) not in str(caught.value)
+    assert not dest.exists()
+
+
 @pytest.mark.parametrize("terms_origin", [PermissionTermsOrigin.CATALOG, "default_unknown"])
 def test_allowed_terms_require_reviewed_evidence(tmp_path, monkeypatch, terms_origin):
     def no_evidence(source_ids):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import math
 import re
@@ -36,6 +37,225 @@ class FigureError(ValueError):
     def __init__(self, code: str, message: str) -> None:
         self.code = code
         super().__init__(message)
+
+
+def render_aggregate_figure(
+    *,
+    kind: str,
+    finding: str,
+    analysis: str,
+    panel: str,
+    x: str | None,
+    y: str,
+    group: str | None,
+    rows: Sequence[Mapping[str, Any]],
+    units: Mapping[str, str],
+    ci_level: float,
+) -> tuple[ResearchAssets, list[dict[str, Any]]]:
+    """Render one deterministic Phase B aggregate figure from verified rows.
+
+    The rows are already selected from the public analysis sample. The second
+    return value is an internal disclosure record and must never be packaged.
+    It intentionally contains membership identities only for the caller's
+    private destination ledger.
+    """
+    if kind not in {"binned_scatter", "group_trend"}:
+        raise FigureError("invalid_figure_request", "The aggregate figure kind is invalid.")
+    identifiers = (finding, analysis, panel, y)
+    if not all(isinstance(value, str) and value.strip() for value in identifiers):
+        raise FigureError("invalid_figure_request", "Aggregate figure identifiers are invalid.")
+    if kind == "binned_scatter":
+        if not isinstance(x, str) or not x.strip() or group is not None or x == y:
+            raise FigureError("invalid_figure_request", "Scatter columns are invalid.")
+    elif x is not None or not isinstance(group, str) or not group.strip():
+        raise FigureError("invalid_figure_request", "Trend columns are invalid.")
+    if not isinstance(rows, Sequence) or isinstance(rows, str | bytes) or not rows:
+        raise FigureError("empty_aggregate", "The public analysis sample has no eligible rows.")
+    if not isinstance(units, Mapping):
+        raise FigureError("invalid_unit", "Aggregate figure units are invalid.")
+    if not _is_finite(ci_level) or not 0 < ci_level < 1:
+        raise FigureError("invalid_interval", "The recorded confidence level is invalid.")
+
+    normalized_rows: list[dict[str, Any]] = []
+    seen_geo_year: set[tuple[str, int]] = set()
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise FigureError("invalid_aggregate_row", "A public analysis row is invalid.")
+        geo = row.get("geo")
+        year = row.get("year")
+        y_value = row.get("y")
+        if not isinstance(geo, str) or not geo.strip() or type(year) is not int:
+            raise FigureError("invalid_aggregate_row", "A geography or year is invalid.")
+        if not _is_finite(y_value):
+            raise FigureError(
+                "invalid_aggregate_row",
+                "A public measure value is missing or invalid.",
+            )
+        row_key = (geo, year)
+        if row_key in seen_geo_year:
+            raise FigureError(
+                "duplicate_geo_year",
+                "The public panel has duplicate geography-year rows.",
+            )
+        seen_geo_year.add(row_key)
+        normalized = {"geo": geo, "year": year, "y": float(y_value)}
+        if kind == "binned_scatter":
+            x_value = row.get("x")
+            if not _is_finite(x_value):
+                raise FigureError(
+                    "invalid_aggregate_row",
+                    "A public measure value is missing or invalid.",
+                )
+            normalized["x"] = float(x_value)
+        else:
+            group_value = row.get("group")
+            if not isinstance(group_value, str) or not group_value.strip():
+                raise FigureError(
+                    "invalid_aggregate_row",
+                    "A public group value is missing or invalid.",
+                )
+            normalized["group"] = group_value
+        normalized_rows.append(normalized)
+
+    normalized_rows.sort(
+        key=lambda row: (
+            row["geo"], row["year"],
+            row.get("x", 0.0), row.get("group", ""), row["y"],
+        )
+    )
+    x_unit = _aggregate_unit(units, x) if x is not None else None
+    y_unit = _aggregate_unit(units, y)
+    if kind == "binned_scatter":
+        cells = _aggregate_scatter_cells(normalized_rows, ci_level)
+        if len(cells) < 2:
+            raise FigureError(
+                "insufficient_aggregate_cells",
+                "Fewer than two supported scatter bins remain.",
+            )
+    else:
+        cells = _aggregate_trend_cells(normalized_rows, ci_level)
+        if not cells:
+            raise FigureError("insufficient_aggregate_cells", "No supported trend cells remain.")
+
+    safe_parts = (_asset_id(finding), _asset_id(analysis), _asset_id(panel), kind)
+    identity = "\0".join((finding, analysis, panel, kind))
+    identity_digest = hashlib.sha256(identity.encode()).hexdigest()[:12]
+    asset_id = "aggregate-" + "-".join(safe_parts) + "-" + identity_digest
+    csv_path = f"data/{asset_id}.csv"
+    svg_path = f"figures/{asset_id}.svg"
+    sample_path = f"samples/{analysis}@base.parquet"
+    disclosure_records: list[dict[str, Any]] = []
+    result_values: list[Mapping[str, Any]] = []
+    cell_data: list[dict[str, Any]] = []
+
+    for cell in cells:
+        cell_id = cell["cell_id"]
+        address = _aggregate_cell_address(
+            sample_path, finding=finding, kind=kind, x=x, y=y, group=group, cell_id=cell_id
+        )
+        members = sorted(
+            ([geo, year] for geo, year in cell["members"]),
+            key=lambda item: (item[0], item[1]),
+        )
+        public_cell = {
+            "cell_address": address,
+            "cell_id": cell_id,
+            "n_geographies": cell["n_geographies"],
+            "mean_y": cell["mean_y"],
+            "ci_lo": cell["ci_lo"],
+            "ci_hi": cell["ci_hi"],
+            "ci_level": float(ci_level),
+            "y_units": y_unit,
+        }
+        if kind == "binned_scatter":
+            public_cell.update({
+                "mean_x": cell["mean_x"],
+                "x_units": x_unit,
+            })
+            disclosure_records.append({
+                "measure": x,
+                "members": members,
+                "statistics": [cell["mean_x"], float(cell["n_geographies"])],
+            })
+            result_values.append({"address": address + "&measure=x", "raw_value": cell["mean_x"]})
+        else:
+            public_cell["group_value"] = cell["group_value"]
+            public_cell["year"] = cell["year"]
+        disclosure_records.append({
+            "measure": y,
+            "members": members,
+            "statistics": [
+                cell["mean_y"], cell["ci_lo"], cell["ci_hi"],
+                float(ci_level), float(cell["n_geographies"]),
+            ],
+        })
+        result_values.append({
+            "address": address + "&measure=y",
+            "raw_value": {
+                "mean": cell["mean_y"], "ci_lo": cell["ci_lo"],
+                "ci_hi": cell["ci_hi"], "ci_level": float(ci_level),
+                "n_geographies": cell["n_geographies"],
+            },
+        })
+        cell_data.append(public_cell)
+
+    fields = (
+        (
+            "cell_address", "cell_id", "mean_x", "mean_y", "ci_lo", "ci_hi",
+            "ci_level", "n_geographies", "x_units", "y_units",
+        )
+        if kind == "binned_scatter"
+        else (
+            "cell_address", "cell_id", "group_value", "year", "mean_y", "ci_lo",
+            "ci_hi", "ci_level", "n_geographies", "y_units",
+        )
+    )
+    csv_bytes = _records_csv(cell_data, fields)
+    title = (
+        f"Binned relationship for {finding}"
+        if kind == "binned_scatter"
+        else f"Group trend for {finding}"
+    )
+    svg_bytes = _render_aggregate_svg(
+        kind=kind, title=title, x=x, y=y, group=group, cells=cell_data,
+        x_units=x_unit, y_units=y_unit, ci_level=float(ci_level),
+    )
+    assets = {csv_path: csv_bytes, svg_path: svg_bytes}
+    row_filter = {
+        "finding_id": finding,
+        "analysis_id": analysis,
+        "panel": panel,
+        "kind": kind,
+        "x": x,
+        "y": y,
+        "group": group,
+    }
+    derivation = {
+        "source_table": sample_path,
+        "source_panel": f"panels/{panel}.parquet",
+        "row_filter": row_filter,
+        "aggregation_method": "hhplab-publication-aggregate-v1",
+        "interval_method": "student_t",
+        "ci_level": float(ci_level),
+        "strict_disposition": "included",
+    }
+    artifacts = (
+        {"path": csv_path, **derivation},
+        {"path": svg_path, "csv_path": csv_path, **derivation},
+    )
+    link = (
+        f"![{kind.replace('_', ' ').capitalize()} for {_asset_id(finding)}](<{svg_path}>)"
+        "\n\nEach point averages at least ten geographies with equal weight. "
+        f"Bars show {ci_level * 100:g}% Student-t intervals across geography means."
+        f"\n\n[Download figure data](<{csv_path}>)"
+    )
+    return ResearchAssets(
+        assets=assets,
+        figures_markdown=link,
+        research_markdown="",
+        result_values=tuple(result_values),
+        artifacts=artifacts,
+    ), disclosure_records
 
 
 def render_research_assets(
@@ -717,6 +937,267 @@ def render_interval_svg(
         output = io.BytesIO()
         fig.savefig(output, format="svg", metadata={"Date": None, "Creator": "HHP-Lab"})
         return _accessible_static_svg(output.getvalue(), title, description)
+
+
+def _aggregate_unit(units: Mapping[str, str], column: str | None) -> str | None:
+    if column is None:
+        return None
+    value = units.get(column, "units not declared")
+    if not isinstance(value, str) or not value.strip() or any(ord(char) < 32 for char in value):
+        raise FigureError("invalid_unit", "An aggregate measure unit is invalid.")
+    return value.strip()
+
+
+def _aggregate_cell_address(
+    sample_path: str,
+    *,
+    finding: str,
+    kind: str,
+    x: str | None,
+    y: str,
+    group: str | None,
+    cell_id: str,
+) -> str:
+    query = {
+        "finding": finding,
+        "kind": kind,
+        "x": x or "",
+        "y": y,
+        "group": group or "",
+        "cell": cell_id,
+    }
+    return f"{sample_path}?{urlencode(query)}"
+
+
+def _aggregate_scatter_cells(
+    rows: Sequence[Mapping[str, Any]], ci_level: float
+) -> list[dict[str, Any]]:
+    ordered = sorted(rows, key=lambda row: (row["x"], row["geo"], row["year"]))
+    total_rows = len(ordered)
+    buckets: dict[int, list[Mapping[str, Any]]] = {}
+    rank = 0
+    while rank < total_rows:
+        end = rank + 1
+        x_value = ordered[rank]["x"]
+        while end < total_rows and ordered[end]["x"] == x_value:
+            end += 1
+        bucket_id = 10 * rank // total_rows
+        buckets.setdefault(bucket_id, []).extend(ordered[rank:end])
+        rank = end
+    bucket_rows = [buckets[key] for key in sorted(buckets)]
+
+    index = 0
+    while index < len(bucket_rows):
+        if len({row["geo"] for row in bucket_rows[index]}) >= 10:
+            index += 1
+            continue
+        if index + 1 < len(bucket_rows):
+            bucket_rows[index + 1] = [*bucket_rows[index], *bucket_rows[index + 1]]
+            del bucket_rows[index]
+            index = 0
+        elif index > 0:
+            bucket_rows[index - 1] = [*bucket_rows[index - 1], *bucket_rows[index]]
+            del bucket_rows[index]
+            index = 0
+        else:
+            break
+
+    cells = []
+    for bucket_index, bucket in enumerate(bucket_rows, start=1):
+        geo_values: dict[str, list[tuple[float, float]]] = {}
+        for row in bucket:
+            geo_values.setdefault(row["geo"], []).append((row["x"], row["y"]))
+        if len(geo_values) < 10:
+            continue
+        geo_means = [
+            (
+                _stable_mean([value[0] for value in values]),
+                _stable_mean([value[1] for value in values]),
+            )
+            for _geo, values in sorted(geo_values.items())
+        ]
+        x_values = [pair[0] for pair in geo_means]
+        y_values = [pair[1] for pair in geo_means]
+        mean_y, ci_lo, ci_hi = _student_interval(y_values, ci_level)
+        cells.append({
+            "cell_id": f"bin-{bucket_index:02d}",
+            "members": {(row["geo"], row["year"]) for row in bucket},
+            "n_geographies": len(geo_values),
+            "mean_x": _stable_mean(x_values),
+            "mean_y": mean_y,
+            "ci_lo": ci_lo,
+            "ci_hi": ci_hi,
+        })
+    return cells
+
+
+def _aggregate_trend_cells(
+    rows: Sequence[Mapping[str, Any]], ci_level: float
+) -> list[dict[str, Any]]:
+    grouped: dict[tuple[str, int], list[Mapping[str, Any]]] = {}
+    for row in rows:
+        grouped.setdefault((row["group"], row["year"]), []).append(row)
+    cells = []
+    for group_value, year in sorted(grouped, key=lambda key: (key[0], key[1])):
+        group_rows = sorted(grouped[(group_value, year)], key=lambda row: row["geo"])
+        if len({row["geo"] for row in group_rows}) < 10:
+            continue
+        values = [float(row["y"]) for row in group_rows]
+        mean_y, ci_lo, ci_hi = _student_interval(values, ci_level)
+        group_digest = hashlib.sha256(group_value.encode("utf-8")).hexdigest()[:12]
+        cells.append({
+            "cell_id": f"group-{_asset_id(group_value)}-{group_digest}-year-{year}",
+            "group_value": group_value,
+            "year": year,
+            "members": {(row["geo"], row["year"]) for row in group_rows},
+            "n_geographies": len(group_rows),
+            "mean_y": mean_y,
+            "ci_lo": ci_lo,
+            "ci_hi": ci_hi,
+        })
+    return cells
+
+
+def _stable_mean(values: Sequence[float]) -> float:
+    if not values:
+        raise FigureError("invalid_aggregate_row", "A public aggregate cell is empty.")
+    value = math.fsum(sorted(float(item) for item in values)) / len(values)
+    if not math.isfinite(value):
+        raise FigureError("invalid_aggregate_row", "A public aggregate statistic is invalid.")
+    return value
+
+
+def _student_interval(
+    values: Sequence[float], ci_level: float
+) -> tuple[float, float, float]:
+    if len(values) < 10:
+        raise FigureError(
+            "insufficient_aggregate_units",
+            "An aggregate cell has fewer than 10 geographies.",
+        )
+    try:
+        from scipy.stats import t as student_t
+    except ImportError as exc:  # pragma: no cover - analysis dependency is required for Phase B
+        raise FigureError(
+            "analysis_dependency_missing",
+            "Install the analysis extra to render aggregate figures.",
+        ) from exc
+    ordered = sorted(float(value) for value in values)
+    mean = _stable_mean(ordered)
+    centered = [value - mean for value in ordered]
+    variance = math.fsum(value * value for value in centered) / (len(ordered) - 1)
+    critical = float(student_t.ppf((1.0 + ci_level) / 2.0, len(ordered) - 1))
+    margin = critical * math.sqrt(max(0.0, variance) / len(ordered))
+    low, high = mean - margin, mean + margin
+    if not all(math.isfinite(value) for value in (mean, low, high)):
+        raise FigureError("invalid_interval", "An aggregate confidence interval is invalid.")
+    return mean, low, high
+
+
+def _render_aggregate_svg(
+    *,
+    kind: str,
+    title: str,
+    x: str | None,
+    y: str,
+    group: str | None,
+    cells: Sequence[Mapping[str, Any]],
+    x_units: str | None,
+    y_units: str,
+    ci_level: float,
+) -> bytes:
+    from matplotlib import rc_context
+    from matplotlib.backends.backend_svg import FigureCanvasSVG
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import MaxNLocator
+
+    confidence = f"{ci_level * 100:g}%"
+    if kind == "binned_scatter":
+        description_lines = [
+            f"Bin {index} includes {cell['n_geographies']} geographies. "
+            f"Mean {x} {_format(float(cell['mean_x']))} {x_units}, "
+            f"mean {y} {_format(float(cell['mean_y']))} {y_units}, "
+            f"{confidence} Student-t interval {_format(float(cell['ci_lo']))} to "
+            f"{_format(float(cell['ci_hi']))}."
+            for index, cell in enumerate(cells, start=1)
+        ]
+        figure = Figure(figsize=(8.2, 5), layout="constrained")
+        FigureCanvasSVG(figure)
+        axis = figure.subplots(1, 1)
+        axis.errorbar(
+            [cell["mean_x"] for cell in cells],
+            [cell["mean_y"] for cell in cells],
+            yerr=[
+                [cell["mean_y"] - cell["ci_lo"] for cell in cells],
+                [cell["ci_hi"] - cell["mean_y"] for cell in cells],
+            ],
+            fmt="o", color="#176b61", ecolor="#51677a", capsize=3,
+        )
+        axis.set_xlabel(f"{x} ({x_units})")
+        axis.set_ylabel(f"{y} ({y_units})")
+        axis.set_title(title)
+        axis.grid(color="#e5ebef", linewidth=0.6)
+    else:
+        description_lines = [
+            f"{cell['group_value']} in {cell['year']} had mean {y} "
+            f"{_format(float(cell['mean_y']))} {y_units}, {confidence} Student-t "
+            f"interval {_format(float(cell['ci_lo']))} to {_format(float(cell['ci_hi']))} over "
+            f"{cell['n_geographies']} geographies."
+            for cell in cells
+        ]
+        group_values = sorted({str(cell["group_value"]) for cell in cells})
+        height = max(4.5, 2.6 + len(group_values) * 0.38)
+        figure = Figure(figsize=(8.2, height), layout="constrained")
+        FigureCanvasSVG(figure)
+        axis = figure.subplots(1, 1)
+        palette = ("#176b61", "#416b91", "#a36537", "#805a8f", "#587b3c", "#9a4b52")
+        for group_index, group_value in enumerate(group_values):
+            group_cells = sorted(
+                (cell for cell in cells if cell["group_value"] == group_value),
+                key=lambda cell: cell["year"],
+            )
+            color = palette[group_index % len(palette)]
+            axis.errorbar(
+                [cell["year"] for cell in group_cells],
+                [cell["mean_y"] for cell in group_cells],
+                yerr=[
+                    [cell["mean_y"] - cell["ci_lo"] for cell in group_cells],
+                    [cell["ci_hi"] - cell["mean_y"] for cell in group_cells],
+                ],
+                fmt="o", color=color, ecolor=color, capsize=3, label=group_value,
+            )
+            for left, right in zip(group_cells, group_cells[1:], strict=False):
+                if right["year"] == left["year"] + 1:
+                    axis.plot(
+                        [left["year"], right["year"]],
+                        [left["mean_y"], right["mean_y"]],
+                        color=color, linewidth=1,
+                    )
+        years = sorted({cell["year"] for cell in cells})
+        if len(years) <= 10:
+            axis.set_xticks(years)
+        else:
+            axis.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=10))
+        axis.ticklabel_format(axis="x", useOffset=False, style="plain")
+        axis.set_xlabel("Year")
+        axis.set_ylabel(f"{y} ({y_units})")
+        axis.set_title(title)
+        axis.grid(axis="y", color="#e5ebef", linewidth=0.6)
+        axis.legend(title=group or "Group", frameon=False)
+    description = " ".join(description_lines)
+    output = io.BytesIO()
+    try:
+        with rc_context({
+            "svg.hashsalt": "hhplab-publication-aggregate-v1",
+            "text.parse_math": False,
+            "text.usetex": False,
+            "font.family": "DejaVu Sans",
+        }):
+            figure.savefig(output, format="svg", metadata={"Date": None, "Creator": "HHP-Lab"})
+        raw_svg = output.getvalue()
+    finally:
+        figure.clear()
+    return _accessible_static_svg(raw_svg, title, description)
 
 
 def _accessible_static_svg(raw_svg: bytes, title: str, description: str) -> bytes:

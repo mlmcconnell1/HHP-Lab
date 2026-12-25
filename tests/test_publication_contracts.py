@@ -272,7 +272,7 @@ def test_standard_verdict_sentence_is_rejected_case_insensitively() -> None:
         "slug-uppercase", "slug-traversal", "unsupported-version", "bad-manifest-digest",
         "url-credentials", "url-scheme", "url-whitespace", "url-angle-brackets",
         "duplicate-findings", "primary-not-cited",
-        "duplicate-tags", "multiline-variant-description", "phase-b-figure", "missing-replacement",
+        "duplicate-tags", "multiline-variant-description", "missing-axes", "missing-replacement",
     ],
 )
 def test_publication_source_rejects_invalid_schema_and_lifecycle(
@@ -282,6 +282,29 @@ def test_publication_source_rejects_invalid_schema_and_lifecycle(
     source[field] = value
     with pytest.raises(ValidationError, match=match):
         PublicationSource.model_validate(source)
+
+
+@pytest.mark.parametrize("request_fields", [
+    pytest.param({"kind": "binned_scatter", "x": "beds", "y": "count"}, id="scatter"),
+    pytest.param({"kind": "group_trend", "group": "state", "y": "count"}, id="trend"),
+])
+def test_aggregate_figure_contract(request_fields):
+    figure = {"finding": "finding-a", **request_fields}
+    source = PublicationSource.model_validate({**ACTIVE_SOURCE, "figures": [figure]})
+    assert source.figures[0].model_dump(exclude_none=True) == figure
+
+
+@pytest.mark.parametrize("request_fields", [
+    pytest.param({"kind": "estimate_plot", "y": "x"}, id="estimate-extra-axis"),
+    pytest.param({"kind": "binned_scatter", "x": "beds", "y": "beds"}, id="duplicate-axis"),
+    pytest.param({"kind": "group_trend", "y": "count", "group": "../x"}, id="invalid-column"),
+    pytest.param({"kind": "group_trend", "y": "count", "group": "state", "n": 1}, id="threshold"),
+    pytest.param({"kind": "group_trend", "y": "count", "group": None}, id="null-group"),
+])
+def test_aggregate_figure_rejects_invalid_requests(request_fields):
+    figure = {"finding": "finding-a", **request_fields}
+    with pytest.raises(ValidationError):
+        PublicationSource.model_validate({**ACTIVE_SOURCE, "figures": [figure]})
 
 
 @pytest.mark.parametrize(
@@ -496,7 +519,9 @@ def test_resolver_maps_declared_band_and_preserves_lock_independent_base_text() 
     assert result.headline_verdict is HeadlineVerdict.SUPPORTS_CLAIM
     assert result.base.verdict_text == "The evidence supports this."
     assert result.verdict_text == "The evidence supports this."
-    assert result.robustness_text == "The original model specification listed no alternative analyses for this finding."
+    assert result.robustness_text == (
+        "The original model specification listed no alternative analyses for this finding."
+    )
 
 
 @pytest.mark.parametrize(
@@ -708,4 +733,6 @@ def test_ambiguous_variant_and_variant_set_mismatch_refuse_publication() -> None
 
 def test_no_declared_variants_uses_no_check_text_even_if_uninformative() -> None:
     result = _resolve(record=_record(robustness=RobustnessStatus.UNINFORMATIVE))
-    assert result.robustness_text == "The original model specification listed no alternative analyses for this finding."
+    assert result.robustness_text == (
+        "The original model specification listed no alternative analyses for this finding."
+    )
