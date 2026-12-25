@@ -61,11 +61,18 @@ of the source gaps above. The frozen 99% recipe remains a historical
 example for testing. This resolves HF-Analysis `hfa-4h2` and ends the
 conditional panel work in `coclab-82m6w`.
 
-For [publication case 11](results-publication-spec.md), the augmented
-same-year and lag studies have a separately approved zero-reference rule.
-Their existing previews are unlocked. If one is selected, disclose prior
-results, lock the chosen specification for a new run, compare it with
-the earlier analysis, and verify permissions, public bundle identity,
-replay and scratch pages against that exact candidate. An after-rise
-comparison answers a different question. Keep `coclab-results-publication-qwqse.9`
-open until the agreed real case passes.
+For [publication case 11](results-publication-spec.md#13-phasing), Matt
+selected the same-year augmented-MSA study and its approved zero-reference
+rule. The analysis and reporting decisions preceded the verification lock.
+Run `64ddfc60f4f64da29ccca8ae91cfb497` matched that lock and reproduced
+the frozen panel, sample, estimates and model fit. The finding remained
+inconclusive. The tested alternative geography preserved all 197 service-area
+assignments and 996 control crosswalk rows. All 3,608 model values matched
+the preserved annual inputs and pair ledger.
+
+The archive passed independent replay from the prepared panel. Both strict
+scratch renders and indexes passed, with the original model figure tested
+separately from the Backing Notes. The reviewed table audit passed all 33
+files. The owner accepted this evidence for Phase A. The receipt locations,
+archive and manifest hashes are recorded in `coclab-results-publication-qwqse.9`.
+HF-Publish retains the release checks and the separate approval process.

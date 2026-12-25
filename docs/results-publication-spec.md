@@ -793,15 +793,22 @@ measure and annotation records publication needs.
 - **Phase C:** legacy tier (§10); `attest-permissions` sidecar only if a
   bundle that can't be re-run needs to be published (§6.4).
 
-Synthetic fixtures can validate the publishing mechanics. Public Phase A
-acceptance depends on Phase-1 results acceptance (`coclab-ff6fp.25`) and one
+Phase A technical acceptance requires the synthetic cases, Phase-1
+results acceptance (`coclab-ff6fp.25`) and one
 real bundle with nonempty `findings`, resolved parameters and portable
 permission evidence. Use an augmented-MSA shelter study for case 11.
 The frozen 99% example remains a test fixture because of the source gaps
-recorded in `coclab-ff6fp.24` and HF-Analysis `hfa-4h2`. Case 11 stays open under
-`coclab-results-publication-qwqse.9` until an approved finding and verdict
-mapping, a locked recipe and a verified public bundle support a scratch
-render. Software acceptance grants no permission to publish.
+recorded in `coclab-ff6fp.24` and HF-Analysis `hfa-4h2`.
+
+Case 11 passed under `coclab-results-publication-qwqse.9`. The approved
+same-year finding and verdict mapping were rendered from a verified
+bundle with a matching recipe lock. The scratch site used a loopback URL.
+See the [acceptance record](results-phase-1-acceptance.md#decisions-before-publication).
+
+The owner accepted this local verification for Phase A. HF-Publish retains
+responsibility for permanent evidence links, final rights review and
+verification of the exact distribution package under `hfpub-pqe`.
+Publication and deployment require separate owner approval.
 
 ## 14. Non-goals
 
