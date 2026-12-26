@@ -44,6 +44,18 @@ FOREST = dict(title="Annual changes", units="People", method="WCR-C", level=.95,
               rows=[("First & second", 1, -2, 3), ("Later", -1, -3, 2)], ticks=[-4, 0, 4])
 
 
+def test_forest_directional_scale():
+    svg = render_forest_svg(**(FOREST | dict(ticks=list(range(-100, 101, 25)))),
+                            directions=("Fewer", "More"), references=(-100, -50))
+    root = ET.fromstring(svg)
+    lines = root.findall("{*}line")
+    assert len(lines) == 9
+    assert [i for i, line in enumerate(lines) if line.get("stroke-width") == "2"] == [0, 2, 4]
+    assert float(lines[4].get("x1")) == 444
+    assert "Left: Fewer. Right: More." in root[1].text
+    assert "+100" in [node.text for node in root.findall("{*}text")]
+
+
 def test_forest_shared_axis_and_accessible_values():
     svg = render_forest_svg(**FOREST)
     assert svg == render_forest_svg(**FOREST)

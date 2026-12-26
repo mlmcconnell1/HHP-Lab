@@ -951,6 +951,7 @@ def render_interval_svg(
 def render_forest_svg(
     *, title: str, units: str, method: str, level: float,
     rows: Sequence[tuple[str, float, float, float]], ticks: Sequence[int],
+    directions: tuple[str, str] | None = None, references: Sequence[int] = (),
 ) -> bytes:
     """Plot reviewed (label, estimate, lower, upper) rows on one linear scale.
 
@@ -964,6 +965,12 @@ def render_forest_svg(
         raise FigureError(
             "invalid_axis", "Use increasing integer ticks including an interior zero."
         )
+    if any(t not in ticks or t == 0 for t in references):
+        raise FigureError("invalid_axis", "Use nonzero ticks as reference lines.")
+    if directions is not None and (len(directions) != 2 or isinstance(directions, str)
+                                   or any(not isinstance(s, str) or not s.strip()
+                                          or not s.isprintable() for s in directions)):
+        raise FigureError("invalid_label", "Provide two printable direction labels.")
     labels = [row[0] for row in rows]
     if (any(not isinstance(s, str) or not s.strip() or not s.isprintable()
             for s in [title, units, method, *labels]) or len(set(labels)) != len(labels)):
@@ -973,15 +980,19 @@ def render_forest_svg(
                 or not ticks[0] <= lo <= point <= hi <= ticks[-1] or lo == hi):
             raise FigureError("invalid_interval", "Check the interval, point and axis limits.")
 
+    span = 408 if directions else 256
+    top = 111 if directions else 84
+
     def x(value: float) -> str:
-        return f"{240 + 256 * (value-ticks[0]) / (ticks[-1]-ticks[0]):.4f}"
+        return f"{240 + span * (value-ticks[0]) / (ticks[-1]-ticks[0]):.4f}"
 
     def number(value: float) -> str:
         return f"{value:+.2f}".replace("-", "−")
 
     ink, muted, teal = "#182f43", "#52677a", "#09665d"
-    bottom = 84 + len(rows)*66
-    svg = ET.Element("svg", xmlns=_SVG_NS, viewBox=f"0 0 520 {bottom+42}",
+    bottom = top + len(rows)*66
+    width = 680 if directions else 520
+    svg = ET.Element("svg", xmlns=_SVG_NS, viewBox=f"0 0 {width} {bottom+42}",
                      attrib={"font-family": "Arial, sans-serif"})
 
     def text(left: str, y: int, content: str, size: int, color: str, *,
@@ -996,23 +1007,31 @@ def render_forest_svg(
     confidence = f"{level*100:g}% confidence intervals"
     text("18", 71, f"{confidence} · {method}", 15, muted)
     description = [units, confidence, method, "Dashed reference at zero."]
+    if directions:
+        text(x(ticks[0]), 99, "← " + directions[0], 16, ink, weight="700")
+        text(x(ticks[-1]), 99, directions[1] + " →", 16, ink, anchor="end", weight="700")
+        description.extend([f"Left: {directions[0]}.", f"Right: {directions[1]}."])
     for tick in ticks:
-        ET.SubElement(svg, "line", x1=x(tick), x2=x(tick), y1="84", y2=str(bottom),
-                      stroke=ink if tick == 0 else "#dce6eb",
-                      attrib={"stroke-dasharray": "5 4"} if tick == 0 else {})
-        text(x(tick), bottom+23, str(tick).replace("-", "−"), 15, ink, anchor="middle")
+        attrs = {"stroke-dasharray": "5 4"} if tick == 0 else {}
+        if tick in references or (directions and tick == 0):
+            attrs["stroke-width"] = "2"
+        color = ink if tick == 0 else "#9ab8be" if tick in references else "#dce6eb"
+        ET.SubElement(svg, "line", x1=x(tick), x2=x(tick), y1=str(top), y2=str(bottom),
+                      stroke=color, attrib=attrs)
+        label = f"+{tick}" if directions and tick > 0 else str(tick).replace("-", "−")
+        text(x(tick), bottom+23, label, 15, ink, anchor="middle")
     for i, (label, point, lo, hi) in enumerate(rows):
-        y = 117 + i*66
+        y = top + 33 + i*66
         if i:
-            ET.SubElement(svg, "path", d=f"M18 {y-33} H504", stroke="#e4ecef")
+            ET.SubElement(svg, "path", d=f"M18 {y-33} H{width-16}", stroke="#e4ecef")
         text("18", y-4, label, 16, ink, weight="700")
         values = f"{number(point)}  [{number(lo)}, {number(hi)}]"
         text("18", y+18, values, 16, teal)
         description.append(f"{label} {values}.")
         ET.SubElement(svg, "path", stroke=teal, fill="none", attrib={"stroke-width": "3"},
                       d=f"M{x(lo)} {y} H{x(hi)} M{x(lo)} {y-7} v14 M{x(hi)} {y-7} v14")
-        ET.SubElement(svg, "circle", cx=x(point), cy=str(y), r="6.5", fill=teal,
-                      stroke="white", attrib={"stroke-width": "2"})
+        ET.SubElement(svg, "circle", cx=x(point), cy=str(y), r="4.5" if directions else "6.5",
+                      fill=teal, stroke="white", attrib={"stroke-width": "1" if directions else "2"})
     return _accessible_static_svg(ET.tostring(svg), title, " ".join(description))
 
 
