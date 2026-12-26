@@ -104,6 +104,9 @@ def run_cmd(
     outputs_root: RootOption = None,
     private: Annotated[bool, typer.Option("--private")] = False,
     allow_unknown_aggregates: Annotated[bool, typer.Option("--allow-unknown-aggregates")] = False,
+    license_rules: Annotated[Path | None, typer.Option(
+        "--license-rules", help="Explicit reviewed license policy JSON for this run."
+    )] = None,
     non_interactive: NonInteractive = False,
 ) -> None:
     from hhplab.results.runner import run_results
@@ -117,6 +120,7 @@ def run_cmd(
             project_root=Path.cwd(),
             private=private,
             allow_unknown_aggregates=allow_unknown_aggregates,
+            license_rules_path=license_rules,
         )
     except Exception as exc:
         _error(exc, use_json)
@@ -186,13 +190,16 @@ def verify_cmd(
 @results_app.command("audit-package")
 def audit_package_cmd(
     package: Annotated[Path, typer.Argument(help="Release package directory to audit.")],
+    column_map: Annotated[Path | None, typer.Option(
+        "--column-map", help="Reviewer-supplied source dependencies for these exact tables."
+    )] = None,
     use_json: JsonOption = False,
     non_interactive: NonInteractive = False,
 ) -> None:
     from hhplab.results.package_audit import audit_package
 
     try:
-        report = audit_package(package)
+        report = audit_package(package, column_map=column_map)
     except Exception as exc:
         _error(exc, use_json)
     _emit(report.to_dict(), use_json)

@@ -117,6 +117,29 @@ def _find_estimate(
     return matches[0], None
 
 
+def _confidence_interval_failure(
+    result: Mapping[str, Any], result_key: str, term: str, row: Mapping[str, Any]
+) -> str | None:
+    if row.get("ci_lo") is not None and row.get("ci_hi") is not None:
+        return None
+    evidence = result.get("bootstrap")
+    if not isinstance(evidence, Mapping):
+        summary = result.get("summary")
+        evidence = summary.get("bootstrap") if isinstance(summary, Mapping) else None
+    grid = evidence.get("grid") if isinstance(evidence, Mapping) else None
+    term_evidence = grid.get(term) if isinstance(grid, Mapping) else None
+    pointer = f"results/bootstrap.json#{result_key}&term={term}"
+    if isinstance(term_evidence, Mapping) and term_evidence.get("status") == "disconnected":
+        components = term_evidence.get("components")
+        if isinstance(components, list) and components:
+            return (
+                f"{result_key}:disconnected_confidence_set:{components}; "
+                f"a single interval is unavailable; inspect {pointer}"
+            )
+        return f"{result_key}:disconnected_confidence_set; inspect {pointer}"
+    return f"{result_key}:confidence_interval_unavailable; inspect {pointer}"
+
+
 def _read_stat(result: Mapping[str, Any], stat: str) -> tuple[Any, str | None]:
     fit_rows = result.get("regression_fit")
     if isinstance(fit_rows, Mapping):
@@ -135,6 +158,7 @@ def _read_stat(result: Mapping[str, Any], stat: str) -> tuple[Any, str | None]:
     for collection, value_key in (
         (result.get("descriptive_stats"), "value"),
         (result.get("correlations"), "r" if stat == "r" else stat),
+        (result.get("lagged_associations"), stat),
     ):
         if not isinstance(collection, list):
             continue
@@ -193,8 +217,14 @@ def _criteria_for_instance(
             if row is not None:
                 for key in ("estimate", "ci_lo", "ci_hi"):
                     criteria[key] = _finite_or_none(row.get(key))
-                    if criteria[key] is None:
+                    if key == "estimate" and criteria[key] is None:
                         failures.append(f"{result_key}:undefined_{key}")
+                if _bands_rely_on_interval(declaration.get("bands", ())):
+                    interval_failure = _confidence_interval_failure(
+                        result, result_key, str(row.get("term", estimate_source["term"])), row
+                    )
+                    if interval_failure:
+                        failures.append(interval_failure)
 
     for name, source in sources.get("stats", {}).items():
         if not isinstance(source, Mapping):
@@ -222,6 +252,16 @@ def _criteria_for_instance(
         if reason:
             failures.append(f"{result_key}:{reason}")
     return criteria, (failures[0] if failures else None)
+
+
+def _bands_rely_on_interval(bands: Any) -> bool:
+    if not isinstance(bands, list):
+        return False
+    interval_criteria = {"equivalent_to", "ci_above", "ci_below", "ci_excludes"}
+    return any(
+        isinstance(band, Mapping) and bool(interval_criteria.intersection(band))
+        for band in bands
+    )
 
 
 def _evaluate_instance(

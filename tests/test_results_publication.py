@@ -22,6 +22,7 @@ from hhplab.recipe.results_plan import plan_results
 from hhplab.results import publish as publisher
 from hhplab.results.bundle import BundleArtifact, read_bundle, write_bundle
 from hhplab.results.lineage import ArtifactLineage
+from hhplab.results.package_audit import _audit_source_credits
 from hhplab.results.runner import run_results
 from hhplab.results.verify import VerificationReport
 from hhplab.schema.publication import BackingNote
@@ -113,7 +114,7 @@ RECIPE_CONFIGURATION = {
 
 def _run_bundle(
     root, verdict, *, configuration=None, expected_execution="complete", alternate_year=False,
-    extra_panels=None,
+    extra_panels=None, input_product=None,
     **options,
 ) -> Path:
     slope = SYNTHETIC_SLOPES[verdict]
@@ -131,6 +132,10 @@ def _run_bundle(
             })
     panel = pd.DataFrame(records)
     panel.attrs["measures"] = {"x": {"unit": "beds"}, "y": {"unit": "people"}}
+    if input_product:
+        panel.attrs["results_source_lineage_by_column"] = {
+            column: [input_product if column == "x" else "hud/pit"] for column in panel
+        }
     configuration = configuration or RECIPE_CONFIGURATION
     original = yaml.safe_dump(configuration).encode()
     recipe = load_recipe(configuration)
@@ -215,6 +220,36 @@ def test_membership_permission_only_applies_to_reviewed_sample_counts(tmp_path):
         publisher._permission_decision(contents, sample)
     with pytest.raises(publisher.PublicationError, match="strict permission"):
         publisher._permission_decision(contents, "recipe/original.yaml", membership_count=True)
+
+
+@pytest.mark.parametrize(("product", "kind"), [
+    ("mpi_unauthorized_immigrants", "required"),
+    ("vera/incarceration_trends_jail", "courtesy"),
+    ("vera_prison_incarceration", "courtesy"),
+])
+def test_research_product_publishes_statistics_and_preserves_row_limits(tmp_path, product, kind):
+    bundle = _run_bundle(tmp_path, "supports_claim", input_product=product)
+    assert not (bundle / "panels/panel.parquet").exists()
+    source = _source(tmp_path, bundle)
+    dest = tmp_path / "export"
+    publisher.publish(source, dest, bundle=bundle, skip_reproduce=True)
+    finding = dest / "study"
+    decisions = json.loads((finding / "provenance.json").read_text())["permission_decisions"]
+    assert any(
+        use["source_id"] == product and use["use"] == "model_outputs"
+        and use["action"] == "allow" and use["assumed"]
+        for item in decisions for use in item.get("source_uses", [])
+    )
+    credit, = [c for c in decisions[0]["source_credits"]["sources"] if c["source_id"] == product]
+    assert credit["credit_type"] == kind
+    assert credit["redistribution"] == {"row_level": "restricted", "aggregate": "unknown"}
+    assert credit["source_url"] != credit["license_url"]
+    body = (finding / "index.md").read_text()
+    assert credit["credit"] in body and credit["use_notice"] in body
+    assert not _audit_source_credits(finding, [])[2]
+    next(item for item in decisions if product in item["sources"]).pop("source_uses")
+    (finding / "provenance.json").write_text(json.dumps({"permission_decisions": decisions}))
+    assert any("missing public use" in error for error in _audit_source_credits(finding, [])[2])
 
 
 @pytest.mark.parametrize("verdict", SYNTHETIC_SLOPES)
@@ -667,7 +702,7 @@ def test_publication_rejects_renderer_marker_in_variant_description(tmp_path):
         publisher.publish(source, tmp_path / "published", bundle=bundle, skip_reproduce=True)
 
 
-def test_unknown_aggregate_override_does_not_grant_publication(tmp_path, monkeypatch):
+def test_unknown_aggregate_is_published_with_a_recorded_assumption(tmp_path, monkeypatch):
     def unknown(source_ids):
         return {
             source: PermissionSource(
@@ -681,9 +716,21 @@ def test_unknown_aggregate_override_does_not_grant_publication(tmp_path, monkeyp
     bundle = _run_bundle(tmp_path, "supports_claim", allow_unknown_aggregates=True)
     source = _source(tmp_path, bundle)
     dest = tmp_path / "published"
-    with pytest.raises(publisher.PublicationError, match="strict permission"):
-        publisher.publish(source, dest, bundle=bundle, skip_reproduce=True)
-    assert not dest.exists()
+    publisher.publish(source, dest, bundle=bundle, skip_reproduce=True)
+    assert dest.exists()
+    provenance = json.loads((dest / "study" / "provenance.json").read_bytes())
+    assumptions = {
+        source_id
+        for decision in provenance["permission_decisions"]
+        for source_id in decision.get("assumed_sources", [])
+    }
+    assert assumptions
+    credits = next(
+        decision["source_credits"]
+        for decision in provenance["permission_decisions"]
+        if "source_credits" in decision
+    )
+    assert any(source.get("permission_assumption") for source in credits["sources"])
 
 
 @pytest.mark.parametrize(
@@ -1023,7 +1070,9 @@ def test_private_pair_rejects_equal_inputs_with_different_finding_values(
 
 
 @pytest.mark.parametrize("terms_origin", [PermissionTermsOrigin.CATALOG, "default_unknown"])
-def test_allowed_terms_require_reviewed_evidence(tmp_path, monkeypatch, terms_origin):
+def test_allowed_terms_without_evidence_do_not_block_unknown_assumption(
+    tmp_path, monkeypatch, terms_origin
+):
     def no_evidence(source_ids):
         return {
             source: PermissionSource("allowed", "allowed", terms_origin)
@@ -1033,8 +1082,8 @@ def test_allowed_terms_require_reviewed_evidence(tmp_path, monkeypatch, terms_or
     monkeypatch.setattr("hhplab.results.runner.resolve_permission_sources", no_evidence)
     bundle = _run_bundle(tmp_path, "supports_claim")
     source, _, _ = publisher._read_source(_source(tmp_path, bundle))
-    with pytest.raises(publisher.PublicationError, match="reviewed public permission"):
-        publisher.prepare_publication_bundle(source, bundle, skip_reproduce=True)
+    prepared = publisher.prepare_publication_bundle(source, bundle, skip_reproduce=True)
+    assert prepared.permission_decisions["findings.json"]["sources"]
 
 
 def _variant_configuration(override):
@@ -1307,6 +1356,21 @@ def test_public_assets_exclude_restricted_values_and_annotation_details(tmp_path
         )
         return write_bundle(path, replace(payload, artifacts=(*payload.artifacts, artifact)))
 
+    original_resolver = __import__(
+        "hhplab.results.runner", fromlist=["resolve_permission_sources"]
+    ).resolve_permission_sources
+
+    def mark_unreviewed_source_restricted(source_ids):
+        permissions = original_resolver(source_ids)
+        if unknown_source in permissions:
+            permissions[unknown_source] = PermissionSource(
+                "restricted", "restricted", PermissionTermsOrigin.REGISTRY,
+            )
+        return permissions
+
+    monkeypatch.setattr(
+        "hhplab.results.runner.resolve_permission_sources", mark_unreviewed_source_restricted,
+    )
     monkeypatch.setattr("hhplab.results.runner.write_bundle", include_unreviewed_aggregate)
     configuration = {
         **RECIPE_CONFIGURATION,
@@ -1353,13 +1417,13 @@ def test_public_assets_exclude_restricted_values_and_annotation_details(tmp_path
         )},
     )
     contents = read_bundle(bundle)
-    assert contents.annotations["distribution_status"] == "withheld"
+    assert "distribution_note" in contents.annotations
     assert not (bundle / "panels/other.parquet").exists()
-    assert (bundle / unmatched_aggregate).is_file()
+    assert not (bundle / unmatched_aggregate).exists()
     recorded, = contents.permissions.parents_for_path(unmatched_aggregate)
-    assert recorded.written_disposition.value == "included"
+    assert recorded.written_disposition.value == "withheld"
     assert recorded.strict_disposition.value == "withheld"
-    with pytest.raises(publisher.PublicationError, match="strict permission"):
+    with pytest.raises(publisher.PublicationError, match="required public artifact is unavailable"):
         publisher._permission_decision(contents, unmatched_aggregate)
     source = _source(tmp_path, bundle, figures=[{"kind": "estimate_plot", "finding": "effect"}])
     dest = tmp_path / "published"

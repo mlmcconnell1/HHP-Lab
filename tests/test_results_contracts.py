@@ -760,7 +760,7 @@ def test_redistribution_lineage_uses_most_restrictive_source_term():
     assert combined.row_level is RedistributionStatus.RESTRICTED
     assert combined.aggregate is RedistributionStatus.UNKNOWN
     assert artifact_disposition(combined, scope=ArtifactScope.ROW_LEVEL) == "withheld"
-    assert artifact_disposition(combined, scope=ArtifactScope.AGGREGATE) == "withheld"
+    assert artifact_disposition(combined, scope=ArtifactScope.AGGREGATE) == "included"
 
 
 @pytest.mark.parametrize(
@@ -775,13 +775,13 @@ def test_source_redistribution_direct_constructor_rejects_unknown_statuses(row_l
         SourceRedistribution(row_level=row_level, aggregate=aggregate)
 
 
-def test_private_and_unknown_aggregate_overrides_are_explicit():
+def test_unknown_aggregate_is_included_with_or_without_legacy_flag():
     unknown = SourceRedistribution(
         row_level=RedistributionStatus.ALLOWED,
         aggregate=RedistributionStatus.UNKNOWN,
     )
 
-    assert artifact_disposition(unknown, scope=ArtifactScope.AGGREGATE) == "withheld"
+    assert artifact_disposition(unknown, scope=ArtifactScope.AGGREGATE) == "included"
     assert (
         artifact_disposition(
             unknown,

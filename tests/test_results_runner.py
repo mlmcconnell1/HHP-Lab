@@ -395,6 +395,134 @@ def test_run_packages_bundle_and_terminal_ledger_event(tmp_path):
     assert events[-1]["run_id"] == result["run_id"]
 
 
+def _bootstrap_panel(copies: int) -> pd.DataFrame:
+    # Two clusters yield an unbounded set, four a disconnected one and six a
+    # bounded single interval for the fixed 99-draw Webb fixture below.
+    return pd.concat(
+        [
+            PANEL.assign(geo_id=PANEL.geo_id + str(i), y=PANEL.y + i * PANEL.x * 0.16)
+            for i in range(copies)
+        ],
+        ignore_index=True,
+    )
+
+
+def test_phase_two_bundle_replays_weighted_lagged_and_bootstrap_results(tmp_path):
+    import json
+
+    from hhplab.results.verify import verify_bundle
+
+    recipe = _recipe().model_dump(mode="json", by_alias=True, exclude_none=True)
+    recipe["variants"] = []
+    recipe["analyses"][0]["inference"] = {
+        "method": "wild_cluster_bootstrap", "cluster_by": "geo_id", "seed": 17, "reps": 99,
+    }
+    recipe["analyses"].extend([
+        {"id": "weighted", "method": "descriptive", "input": "panels.panel", "sample": {},
+         "columns": ["y"], "stats": ["mean"], "weights": "x"},
+        {"id": "lag", "method": "lagged_association", "input": "panels.panel", "sample": {},
+         "outcome": "y", "predictors": ["x"], "years": 1},
+    ])
+    recipe["figures"] = [{"id": "slopes", "kind": "estimate_plot", "analysis": "fit"}]
+    panel = _bootstrap_panel(3)
+    result = run_results(
+        load_recipe(recipe), original_recipe_bytes=json.dumps(recipe).encode(),
+        outputs_root=tmp_path, panel_frames={"panel": panel}, private=True,
+    )
+    assert result["statuses"]["execution_status"] == "complete", result
+    root = tmp_path / "results" / recipe["id"] / result["run_id"]
+    assert (root / "figures/slopes.svg").is_file()
+    assert (root / "figures/slopes.json").is_file()
+    evidence = json.loads((root / "results/bootstrap.json").read_bytes())["fit@base"]
+    assert evidence["seed"] == 17
+    assert evidence["weight_type"] == "webb"
+    tables = json.loads((root / "results/results.json").read_bytes())
+    assert tables["lagged_associations"][0]["n"] == len(panel) - panel.geo_id.nunique()
+    assert tables["descriptive_stats"][0]["value"] == pytest.approx(
+        (panel.y * panel.x).sum() / panel.x.sum()
+    )
+    verified = verify_bundle(root)
+    assert verified.reproducibility == "pass", verified
+    changed = verify_bundle(root, current_environment={"python": "different"})
+    assert changed.reproducibility == "partial", changed
+    assert "environment_differs" in changed.partial_reasons
+
+
+def test_disconnected_set_survives_bootstrap_bundle_and_replay(tmp_path):
+    import json
+
+    from hhplab.results.verify import verify_bundle
+
+    panel = _bootstrap_panel(2)
+    recipe = _recipe().model_dump(mode="json", by_alias=True, exclude_none=True)
+    recipe["variants"] = []
+    roster = [hashlib.sha256(value.encode()).hexdigest() for value in panel.geo_id.unique()]
+    recipe["analyses"][0]["inference"] = {
+        "method": "wild_cluster_bootstrap", "cluster_by": "geo_id",
+        "seed": 17, "reps": 99, "cluster_roster": roster,
+    }
+    result = run_results(
+        load_recipe(recipe), original_recipe_bytes=json.dumps(recipe).encode(),
+        outputs_root=tmp_path, panel_frames={"panel": panel}, private=True,
+    )
+    root = tmp_path / "results" / recipe["id"] / result["run_id"]
+    evidence = json.loads((root / "results/bootstrap.json").read_bytes())["fit@base"]
+    assert evidence["roster_size"] == len(roster)
+    assert evidence["grid"]["x"]["status"] == "disconnected"
+    left, right = evidence["grid"]["x"]["components"]
+    assert left[1] < right[0]
+    tables = json.loads((root / "results/results.json").read_bytes())
+    row = next(row for row in tables["regression_estimates"] if row["term"] == "x")
+    assert row["ci_lo"] is row["ci_hi"] is None
+    assert "results/bootstrap.json" in (root / "report/index.html").read_text()
+    assert verify_bundle(root).reproducibility == "pass"
+
+
+def test_research_checks_share_frozen_rows_and_replay(tmp_path):
+    import json
+
+    from hhplab.results.verify import verify_bundle
+
+    panel = _bootstrap_panel(4)
+    panel["lower"] = (panel.x > 3).astype(int)
+    panel["upper"] = (panel.x >= 3).astype(int)
+    raw = _recipe().model_dump(mode="json", by_alias=True, exclude_none=True)
+    raw["variants"] = []
+    fit = raw["analyses"][0]
+    fit["inference"] = {"method": "clustered", "cluster_by": "geography"}
+    fit["checks"] = [
+        {"kind": "contrast", "coefficients": {"x": 2}},
+        {"kind": "sensitivity", "term": "x", "ranking": "absolute_exposure", "counts": [1]},
+        {"kind": "experiment", "term": "x", "draws": 31, "law": "normal",
+         "alternatives": [0, -1], "seed": 82},
+        {"kind": "threshold_scan", "term": "x", "thresholds": [3, 10], "min_geographies": 2},
+    ]
+    raw["analyses"].append({
+        "id": "history", "method": "descriptive", "input": "panels.panel", "sample": {},
+        "columns": ["lower", "upper"], "stats": ["mean"], "weights": "x",
+        "checks": [{"kind": "coding_bounds", "lower": "lower", "upper": "upper"}],
+    })
+    result = run_results(
+        load_recipe(raw), original_recipe_bytes=json.dumps(raw).encode(),
+        outputs_root=tmp_path, panel_frames={"panel": panel}, private=True,
+    )
+    root = Path(result["bundle_path"])
+    assert result["statuses"]["execution_status"] == "complete", result
+    records = json.loads((root / "results/research.json").read_bytes())
+    contrast, deletion, experiment, scan = [entry["result"] for entry in records["fit@base"]]
+    assert contrast["estimate"] == pytest.approx(2 * deletion["baseline"]["estimate"])
+    assert deletion["omissions"][0]["n"] == len(panel) - 1
+    assert experiment["results"][0]["draws"] == 31
+    candidate, unsupported = scan["candidates"]
+    assert candidate["adjusted_p"] == pytest.approx(min(1, 2 * candidate["p"]))
+    assert unsupported["status"] == "insufficient_support"
+    bounds = records["history@base"][0]["result"]
+    assert bounds["lower_share"] == pytest.approx((panel.lower * panel.x).sum() / panel.x.sum())
+    assert bounds["upper_share"] == pytest.approx((panel.upper * panel.x).sum() / panel.x.sum())
+    assert bounds["unresolved"] == (panel.x == 3).sum()
+    assert verify_bundle(root).reproducibility == "pass"
+
+
 def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
     import json
 
@@ -407,8 +535,15 @@ def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
         "x": ("hud/pit",),
         "y": ("hud/hic",),
     }
+    from hhplab.recipe.schema_results import ResultFigure
+
+    recipe = _recipe().model_copy(update={
+        "figures": [ResultFigure.model_validate({
+            "id": "private-estimates", "kind": "estimate_plot", "analysis": "fit",
+        })]
+    })
     result = run_results(
-        _recipe(),
+        recipe,
         original_recipe_bytes=b"strict public per-column lineage",
         outputs_root=tmp_path,
         panel_frames={"panel": panel},
@@ -431,7 +566,61 @@ def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
     withheld = json.loads((bundle_path / "withheld.json").read_text())["withheld"]
     assert "samples/fit@base.parquet" in {item["path"] for item in withheld}
     assert "hhplab/shelter_pilot_panel" not in permissions["sources"]
-    assert verify_bundle(bundle_path).integrity == "pass"
+    verification = verify_bundle(bundle_path)
+    assert verification.integrity == "pass"
+    assert verification.reproducibility == "partial", verification.to_dict()
+    assert verification.differences == ()
+    assert {
+        "figures/private-estimates.svg",
+        "figures/private-estimates.json",
+    } <= {item["path"] for item in withheld}
+
+
+@pytest.mark.parametrize(("included", "withheld"), [
+    (set(), set()),
+    ({"figures/estimate-x.svg"}, {"figures/estimate-x.json"}),
+    ({"figures/estimate-x.svg", "figures/estimate-x.json"}, {"figures/estimate-x.json"}),
+], ids=["unexplained", "split-pair", "contradictory"])
+def test_replay_rejects_inconsistent_figure_inventory(tmp_path, included, withheld):
+    from hhplab.results.verify import _compare_figures
+
+    differences = []
+    _compare_figures(
+        tmp_path,
+        {"recipe": {"figures": [{
+            "id": "estimate-x", "kind": "estimate_plot", "analysis": "fit",
+        }]}},
+        {"regression_estimates": []},
+        set(),
+        included,
+        withheld,
+        differences,
+    )
+
+    assert differences == [{
+        "path": "figures/estimate-x",
+        "reason": "figure_disposition_incomplete",
+        "missing_or_mixed": ["figures/estimate-x.json", "figures/estimate-x.svg"],
+    }]
+
+
+def test_replay_accepts_figures_with_explicit_withheld_disposition(tmp_path):
+    from hhplab.results.verify import _compare_figures
+
+    differences = []
+    _compare_figures(
+        tmp_path,
+        {"recipe": {"figures": [{
+            "id": "estimate-x", "kind": "estimate_plot", "analysis": "fit",
+        }]}},
+        {"regression_estimates": []},
+        set(),
+        set(),
+        {"figures/estimate-x.svg", "figures/estimate-x.json"},
+        differences,
+    )
+
+    assert differences == []
 
 
 def test_per_capita_zori_denominator_is_a_derived_lineage_input():
@@ -575,7 +764,7 @@ def test_executor_built_panel_bytes_verify_after_bundle_move(tmp_path, monkeypat
     assert report.partial_reasons == ("unavailable_inputs",)
     assert report.differences == ()
     assert report.errors == ()
-    assert report.unavailable[0]["path"] == "panels/panel.parquet"
+    assert "panels/panel.parquet" in {item["path"] for item in report.unavailable}
 
 
 def test_executor_failure_does_not_certify_existing_panel_output(tmp_path, monkeypatch):

@@ -6,6 +6,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -26,6 +27,7 @@ from hhplab.results.lineage import (
 from hhplab.schema.redistribution import (
     ArtifactDisposition,
     ArtifactScope,
+    LicensePolicy,
     PermissionRecord,
     PermissionSource,
     SourceRedistribution,
@@ -51,19 +53,25 @@ RESULT_TABLE_NAMES = (
     "regression_fit",
     "descriptive_stats",
     "correlations",
+    "lagged_associations",
 )
 RESULT_TABLE_PATHS = {
     "regression_estimates": "results/regression_estimates.parquet",
     "regression_fit": "results/regression_fit.parquet",
     "descriptive_stats": "results/descriptive_stats.parquet",
     "correlations": "results/correlations.parquet",
+    "lagged_associations": "results/lagged_associations.parquet",
 }
 REPORT_TABLE_BASENAMES = {
     "regression_estimates": "coefficients",
     "regression_fit": "fit",
     "descriptive_stats": "descriptive",
     "correlations": "correlations",
+    "lagged_associations": "lagged_associations",
 }
+REQUIRED_RESULT_TABLE_NAMES = tuple(
+    name for name in RESULT_TABLE_NAMES if name != "lagged_associations"
+)
 RESERVED_PATHS = {
     "README.md",
     "manifest.json",
@@ -138,6 +146,9 @@ class BundlePayload:
     allow_unknown_aggregates: bool = False
     site_universes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     annotations: Mapping[str, Any] = field(default_factory=dict)
+    figures: tuple[Mapping[str, Any], ...] = ()
+    figure_lineage: Mapping[str, ArtifactLineage] = field(default_factory=dict)
+    license_policy: LicensePolicy | None = None
 
 
 @dataclass(frozen=True)
@@ -263,7 +274,8 @@ class BundleWriter:
         )
         report_table_paths = tuple(
             f"tables/{basename}.{extension}"
-            for basename in REPORT_TABLE_BASENAMES.values()
+            for name, basename in REPORT_TABLE_BASENAMES.items()
+            if name in payload.result_tables
             for extension in ("csv", "html")
         )
         report_lineage = ArtifactLineage(
@@ -272,7 +284,9 @@ class BundleWriter:
             scope=report_lineage.scope,
             replay_dependencies=report_lineage.replay_dependencies,
             companions=tuple(
-                dict.fromkeys((*report_lineage.companions, *report_table_paths, "README.md"))
+                dict.fromkeys(
+                    (*report_lineage.companions, *report_table_paths, "README.md")
+                )
             ),
         )
         policy_artifacts = [item["lineage"] for item in files]
@@ -282,6 +296,7 @@ class BundleWriter:
             source_terms,
             private=payload.private,
             allow_unknown_aggregates=payload.allow_unknown_aggregates,
+            license_policy=payload.license_policy,
         )
         initial_included = set(initial_plan["included"])
         table_lineages = _result_table_lineages(payload)
@@ -304,10 +319,21 @@ class BundleWriter:
             source_terms,
             private=payload.private,
             allow_unknown_aggregates=payload.allow_unknown_aggregates,
+            license_policy=payload.license_policy,
         )
         included = set(plan["included"])
         withheld = list(plan["withheld"])
         report_allowed = "report/index.html" in included
+        figure_lineages = {item.path: item for item in policy_artifacts}
+        for figure in payload.figures:
+            pair = _figure_paths(figure)
+            if report_allowed and included.issuperset(pair):
+                continue
+            lineage = figure_lineages[pair[0]]
+            for path in pair:
+                _add_withheld_record(
+                    withheld, path, lineage.sources, lineage.replay_dependencies
+                )
         # Record the distribution decision for the full report and its
         # companions. When denied, their status-only replacements carry no
         # result values and the permission record grants no reuse of them.
@@ -317,6 +343,7 @@ class BundleWriter:
             private=payload.private,
             allow_unknown_aggregates=payload.allow_unknown_aggregates,
             fallback_terms=source_terms,
+            license_policy=payload.license_policy,
         )
         safe_annotations = _distribution_safe_annotations(
             payload.annotations, private=payload.private, withheld=withheld
@@ -338,6 +365,18 @@ class BundleWriter:
             written.append(path)
             allowed_table_rows[name] = rows
 
+        allowed_figures = []
+        for figure in payload.figures:
+            paths = _figure_paths(figure)
+            if not all(path in included for path in paths):
+                continue
+            rows = [
+                row for row in payload.result_tables["regression_estimates"]
+                if row["analysis"] == figure["analysis"]
+                and row["variant"] == figure.get("variant", "base")
+            ]
+            allowed_figures.append({**dict(figure), "rows": rows})
+
         results_json_path = "results/results.json"
         if results_json_path in included:
             results_json = {name: list(rows) for name, rows in allowed_table_rows.items()}
@@ -355,17 +394,43 @@ class BundleWriter:
 
         if report_allowed:
             report_payload = _full_report_payload(payload, withheld)
+            report_payload["figures"] = [
+                {
+                    "id": figure["id"],
+                    "title": figure.get("title") or f"Estimates: {figure['analysis']}",
+                    "path": _figure_paths(figure)[0],
+                }
+                for figure in allowed_figures
+            ]
+            report_payload["figures"].extend(
+                {
+                    "id": figure["id"],
+                    "title": figure.get("title") or f"Estimates: {figure['analysis']}",
+                    "withheld": True,
+                }
+                for figure in payload.figures
+                if not all(path in included for path in _figure_paths(figure))
+            )
             from hhplab.results.report import render_readme, render_report, render_tables
 
             report_html = render_report(report_payload).encode("utf-8")
-            rendered_tables = render_tables(
-                {name: rows for name, rows in allowed_table_rows.items()}
-            )
+            rendered_tables = render_tables(allowed_table_rows)
+            from hhplab.results.report import render_estimate_figure
+
+            rendered_figures = {}
+            for figure in allowed_figures:
+                for relative_name, contents in render_estimate_figure(figure).items():
+                    rendered_figures[f"figures/{relative_name}"] = contents
             _validate_report_table_paths(rendered_tables)
             for relative_name, contents in rendered_tables.items():
                 path = f"tables/{relative_name}"
                 if path not in included:
                     raise BundleError(f"rendered report artifact was not pre-authorized: {path!r}")
+                _write_new_file(self.bundle_dir, path, contents)
+                written.append(path)
+            for path, contents in rendered_figures.items():
+                if path not in included:
+                    raise BundleError(f"rendered figure artifact was not pre-authorized: {path!r}")
                 _write_new_file(self.bundle_dir, path, contents)
                 written.append(path)
             _write_new_file(self.bundle_dir, "report/index.html", report_html)
@@ -658,7 +723,7 @@ def _planned_files(payload: BundlePayload) -> list[dict[str, Any]]:
         if (
             artifact.path in RESERVED_PATHS
             or artifact.path in paths
-            or artifact.path.startswith(("report/", "tables/"))
+            or artifact.path.startswith(("report/", "tables/", "figures/"))
         ):
             raise BundleError(f"artifact path is reserved by bundle format: {artifact.path!r}")
         if artifact.path in paths:
@@ -668,6 +733,7 @@ def _planned_files(payload: BundlePayload) -> list[dict[str, Any]]:
         raise BundleError("bundle artifact paths must be unique")
 
     artifacts.extend(_result_table_lineages(payload).values())
+    artifacts.extend(_figure_lineages(payload))
     artifacts.extend(
         (
             ArtifactLineage(
@@ -698,9 +764,87 @@ def _planned_files(payload: BundlePayload) -> list[dict[str, Any]]:
     return [{"lineage": lineage} for lineage in artifacts]
 
 
+def _figure_paths(figure: Mapping[str, Any]) -> tuple[str, str]:
+    figure_id = figure["id"]
+    return (f"figures/{figure_id}.svg", f"figures/{figure_id}.json")
+
+
+def _figure_lineages(payload: BundlePayload) -> list[ArtifactLineage]:
+    table_lineage = _result_table_lineages(payload)["regression_estimates"]
+    result = []
+    for figure in payload.figures:
+        svg_path, data_path = _figure_paths(figure)
+        supplied = payload.figure_lineage.get(figure["id"])
+        if supplied is not None and supplied.path != svg_path:
+            raise BundleError(f"figure lineage path mismatch for {figure['id']!r}")
+        basis = supplied or table_lineage
+        sources = tuple(sorted(set(table_lineage.sources) | set(basis.sources)))
+        scope = (
+            ArtifactScope.ROW_LEVEL
+            if ArtifactScope.ROW_LEVEL in {table_lineage.scope, basis.scope}
+            else ArtifactScope.AGGREGATE
+            if ArtifactScope.AGGREGATE in {table_lineage.scope, basis.scope}
+            else ArtifactScope.SAMPLE
+        )
+        result.append(
+            ArtifactLineage(
+                svg_path,
+                sources,
+                scope,
+                replay_dependencies=tuple(sorted(set(table_lineage.replay_dependencies)
+                                                 | set(basis.replay_dependencies))),
+                companions=tuple(dict.fromkeys(
+                    (*table_lineage.companions, *basis.companions, data_path)
+                )),
+            )
+        )
+    return result
+
+
+def _validate_figures(payload: BundlePayload) -> None:
+    if not isinstance(payload.figures, (tuple, list)):
+        raise BundleError("figures must be a sequence of figure declarations")
+    if not isinstance(payload.figure_lineage, Mapping):
+        raise BundleError("figure_lineage must be a mapping")
+    seen = set()
+    for figure in payload.figures:
+        if not isinstance(figure, Mapping) or set(figure) - {
+            "id",
+            "kind",
+            "analysis",
+            "variant",
+            "title",
+        }:
+            raise BundleError("figure declarations must use the closed result figure fields")
+        figure_id = figure.get("id")
+        if not isinstance(figure_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9_.-]*", figure_id
+        ):
+            raise BundleError("figure id must be a portable filename component")
+        if figure_id in seen:
+            raise BundleError("figure ids must be unique")
+        seen.add(figure_id)
+        if figure.get("kind") != "estimate_plot":
+            raise BundleError(f"unsupported result figure kind: {figure.get('kind')!r}")
+        if not isinstance(figure.get("analysis"), str) or not figure["analysis"].strip():
+            raise BundleError("figure analysis must be a non-empty string")
+        if not isinstance(figure.get("variant", "base"), str) or not figure.get(
+            "variant", "base"
+        ).strip():
+            raise BundleError("figure variant must be a non-empty string")
+        if figure.get("title") is not None and not isinstance(figure["title"], str):
+            raise BundleError("figure title must be a string when supplied")
+    if set(payload.figure_lineage) - seen:
+        raise BundleError("figure lineage supplied for an undeclared figure")
+    if any(not isinstance(lineage, ArtifactLineage) for lineage in payload.figure_lineage.values()):
+        raise BundleError("figure_lineage values must be ArtifactLineage records")
+
+
 def _result_table_lineages(payload: BundlePayload) -> dict[str, ArtifactLineage]:
     resolved = {}
     for table_name in RESULT_TABLE_NAMES:
+        if table_name not in payload.result_tables:
+            continue
         path = RESULT_TABLE_PATHS[table_name]
         lineage = payload.result_table_lineage.get(table_name)
         if lineage is None:
@@ -720,6 +864,7 @@ def _validate_payload(payload: BundlePayload) -> None:
         raise TypeError("payload must be BundlePayload")
     if not isinstance(payload.original_recipe, bytes):
         raise BundleError("original recipe must be its submitted bytes")
+    _validate_figures(payload)
     if not isinstance(payload.private, bool) or not isinstance(
         payload.allow_unknown_aggregates, bool
     ):
@@ -748,11 +893,12 @@ def _validate_payload(payload: BundlePayload) -> None:
             and payload.source_terms[source_id] != permission.terms
         ):
             raise BundleError(f"source term mismatch for {source_id!r}")
-    missing_tables = set(RESULT_TABLE_NAMES) - set(payload.result_tables)
+    missing_tables = set(REQUIRED_RESULT_TABLE_NAMES) - set(payload.result_tables)
     unknown_tables = set(payload.result_tables) - set(RESULT_TABLE_NAMES)
     if missing_tables or unknown_tables:
         raise BundleError(
-            "result_tables must include exactly the four canonical tables; "
+            "result_tables must include the four required result tables and may include "
+            "lagged_associations; "
             f"missing={sorted(missing_tables)}, unknown={sorted(unknown_tables)}"
         )
     if set(payload.result_table_lineage) - set(RESULT_TABLE_NAMES):
@@ -767,8 +913,8 @@ def _validate_payload(payload: BundlePayload) -> None:
         raise BundleError("report_payload must be a mapping")
     if not isinstance(payload.report_tables, Mapping):
         raise BundleError("report_tables must be a mapping")
-    if set(payload.report_tables) != set(RESULT_TABLE_NAMES):
-        raise BundleError("report_tables must include exactly the four canonical result tables")
+    if set(payload.report_tables) != set(payload.result_tables):
+        raise BundleError("report_tables must match the supplied result table set")
     # Fail before creating the output directory if caller metadata cannot be
     # represented in the portable JSON contract.
     for label, value in (
@@ -789,6 +935,7 @@ def _validate_payload(payload: BundlePayload) -> None:
         validate_result_rows(name, rows)
         if canonical_bytes(list(rows)) != canonical_bytes(list(payload.result_tables[name])):
             raise BundleError(f"report table rows must match authorized result table: {name}")
+    _validate_figures(payload)
     if not isinstance(payload.tolerance, Tolerance):
         raise BundleError("tolerance must be a Tolerance value")
     _validate_relative_path("recipe/original.yaml")
@@ -1030,6 +1177,8 @@ def _role_for_path(path: str) -> str:
         return "report"
     if path.startswith("tables/"):
         return "table"
+    if path.startswith("figures/"):
+        return "figure"
     if path.startswith("recipe/"):
         return "recipe"
     if path in {

@@ -219,6 +219,29 @@ def test_fit_statistics_are_resolved_by_declared_stat_and_nonfinite_values_are_n
     }
 
 
+@pytest.mark.parametrize(
+    ("predictors", "expected"),
+    [(("beds",), "high"), (("beds", "rent"), "not_evaluated")],
+    ids=["single-lagged-statistic", "ambiguous-predictors"],
+)
+def test_lagged_statistic_requires_one_matching_row(predictors, expected):
+    declaration = {
+        "id": "lag", "claim": "Lagged association exceeds the threshold.",
+        "criteria_source": {"stats": {"r": {"analysis": "model", "stat": "correlation"}}},
+        "bands": [{"label": "high", "stat_gte": {"stat": "r", "value": 0.5}}],
+        "otherwise": "inconclusive",
+    }
+    result = {
+        "status": "complete",
+        "lagged_associations": [
+            {"predictor": predictor, "correlation": 0.75, "status": "evaluated"}
+            for predictor in predictors
+        ],
+    }
+    record = evaluate_finding(declaration, {"model@base": result})
+    assert record.base["status"] == expected
+
+
 def test_legacy_covariate_finding_factory_remains_available() -> None:
     result = {
         "regressions": [

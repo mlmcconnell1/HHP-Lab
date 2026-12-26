@@ -43,9 +43,15 @@ from hhplab.recipe.schema_results import RecipeV2, _validate_annotation_supersed
 from hhplab.results.bundle import BundleArtifact, BundlePayload, write_bundle
 from hhplab.results.diagnostics import column_identity, linear_identity
 from hhplab.results.lineage import (
+    RESEARCH_IDS,
+    RESEARCH_MEASURES,
     ArtifactLineage,
+    derivation_disclosures,
     derive_lineage,
     descriptive_scope,
+    distribution_plan,
+    mpi_count_fields,
+    policy_rules_for_sources,
     resolve_permission_sources,
     sample_lineage_sources,
     union_lineage,
@@ -58,7 +64,13 @@ from hhplab.schema.contracts import (
     project_annotation_contract,
 )
 from hhplab.schema.measures import analysis_measure_metadata
-from hhplab.schema.redistribution import ArtifactScope
+from hhplab.schema.redistribution import (
+    ArtifactScope,
+    LicensePolicy,
+    UseCategory,
+    evaluate_use,
+    load_license_rules,
+)
 from hhplab.schema.results import (
     BUNDLE_FORMAT_VERSION,
     AnalysisStatus,
@@ -79,6 +91,7 @@ from hhplab.schema.results import (
     aggregate_distribution_status,
     canonical_bytes,
     canonical_json,
+    iv_evidence_record,
 )
 from hhplab.storage.provenance import PROVENANCE_KEY, ProvenanceBlock, read_provenance
 from hhplab.storage.run_ledger import RunLedger
@@ -220,8 +233,12 @@ def replay_results(
         evidence.pop("path", None)
         site_hash_data["boundary_evidence"] = evidence
         plan_hash_payload["site_universe"] = site_hash_data
-    plan_hash = hashlib.sha256(canonical_bytes(plan_hash_payload)).hexdigest()
     expected_hash_keys = 10 if expected_plan.get("site_universe") is not None else 9
+    if rebuilt.variant_expansions:
+        plan_hash_payload["variant_expansions"] = expected_plan.get("variant_expansions")
+        plan_hash_payload["grid_counts"] = expected_plan.get("grid_counts")
+        expected_hash_keys += 2
+    plan_hash = hashlib.sha256(canonical_bytes(plan_hash_payload)).hexdigest()
     if len(plan_hash_payload) != expected_hash_keys or execution.get("spec_hash") != plan_hash:
         raise ValueError(
             "execution spec_hash does not match the canonical resolved plan"
@@ -242,7 +259,7 @@ def replay_results(
         for analysis in recipe.analyses
         for variant in [
             "base",
-            *[item.id for item in recipe.variants if analysis.id in item.applies_to],
+            *[item.id for item in recipe.expanded_variants() if analysis.id in item.applies_to],
         ]
     }
     if {
@@ -449,6 +466,18 @@ def replay_results(
     groups = {context.key: context for context in plan.group_contexts}
     for analysis_plan in plan.analyses:
         key = analysis_plan.result_key
+        upstream_keys = analysis_plan.effective_spec.get("sample_from", ())
+        unavailable = [
+            parent for parent in upstream_keys
+            if analyses.get(parent, {}).get("status") != "complete" or parent not in sample_results
+        ]
+        if unavailable:
+            analyses[key] = _failed_analysis(
+                analysis_plan,
+                "upstream_analysis_failed",
+                f"Check the upstream results before rerunning {key}: {', '.join(unavailable)}",
+            )
+            continue
         if analysis_plan.panel_name in panel_errors:
             missing_code = (
                 "missing_panel"
@@ -506,6 +535,7 @@ def replay_results(
                 mask_provenance=state["mask_provenance"],
                 annotation_provenance=state.get("annotation_provenance"),
                 base_membership=base,
+                upstream_memberships={parent: sample_results[parent] for parent in upstream_keys},
             )
             sample_results[key] = resolved
             annotations_by_key[key] = {
@@ -522,6 +552,8 @@ def replay_results(
                 annotations_by_key[analysis_plan.group_context_key] = annotations_by_key[key]
             samples[key] = resolved["membership"]
             outcome = execute_analysis(analysis_plan.to_dict(), resolved["resolved"])
+            if "iv" in outcome:
+                outcome["iv"] = iv_evidence_record(key, analysis_plan.effective_spec, outcome["iv"])
         except Exception as exc:
             outcome = _failed_analysis(
                 analysis_plan, "readiness_error", f"{type(exc).__name__}: {exc}"
@@ -964,6 +996,7 @@ def run_results(
     project_root: Path | None = None,
     private: bool = False,
     allow_unknown_aggregates: bool = False,
+    license_rules_path: Path | None = None,
     panel_frames: Mapping[str, pd.DataFrame] | None = None,
     build_callable=None,
 ) -> dict[str, Any]:
@@ -976,6 +1009,10 @@ def run_results(
     """
     if not isinstance(outputs_root, Path):
         outputs_root = Path(outputs_root)
+    configured_license_rules = license_rules_path or os.environ.get("HHPLAB_LICENSE_RULES")
+    license_policy = (
+        load_license_rules(configured_license_rules) if configured_license_rules else None
+    )
     checked = check_results(recipe, original_recipe_bytes=original_recipe_bytes)
     if checked["status"] != "ready":
         raise ResultsRunError(
@@ -984,6 +1021,26 @@ def run_results(
             code="static_preflight_failed",
         )
     plan = plan_results(recipe, original_recipe_bytes=original_recipe_bytes)
+    if license_policy is not None:
+        research_sources = {source_id for panel in plan.panels for source_id in panel.source_ids}
+        if plan.site_universe is not None:
+            research_sources.add(str(plan.site_universe["artifact_id"]))
+        if research_sources:
+            internal_decision = evaluate_use(
+                LicensePolicy(
+                    license_policy.policy_version,
+                    policy_rules_for_sources(license_policy, research_sources),
+                ),
+                research_sources, UseCategory.INTERNAL_RESEARCH,
+            )
+            if internal_decision.effective_action == "withhold":
+                blocked = [item.source_id for item in internal_decision.findings
+                           if item.status == "restricted"]
+                raise ResultsRunError(
+                    "results run refused: internal research use is restricted for "
+                    + ", ".join(blocked),
+                    code="internal_use_restricted",
+                )
     run_id = uuid.uuid4().hex
     ledger = RunLedger(outputs_root)
     lease = ledger.start(
@@ -1055,6 +1112,7 @@ def run_results(
             lock_status=run_lock_status,
             private=private,
             allow_unknown_aggregates=allow_unknown_aggregates,
+            license_policy=license_policy,
         )
         write_result = write_bundle(bundle_dir, payload)
         statuses = StatusFields(
@@ -1093,6 +1151,7 @@ def run_results(
             lock_status=run_lock_status,
             private=private,
             allow_unknown_aggregates=allow_unknown_aggregates,
+            license_policy=license_policy,
             error=exc,
         )
         if not terminal_attempted:
@@ -1115,7 +1174,7 @@ def _evaluate_diagnostics(recipe, plan, states, analyses, sample_results):
         data = declaration.model_dump(mode="python", by_alias=True, exclude_none=True)
         if data["op"] == "linear_identity":
             variants = (
-                ["base", *[variant.id for variant in recipe.variants]]
+                ["base", *[variant.id for variant in recipe.expanded_variants()]]
                 if data.get("variants", "all") == "all"
                 else data["variants"]
             )
@@ -1206,6 +1265,7 @@ def _collect_tables(analyses):
         "regression_fit",
         "descriptive_stats",
         "correlations",
+        "lagged_associations",
     )
     tables = {name: [] for name in names}
     for result in analyses.values():
@@ -1253,6 +1313,7 @@ def _write_failure_bundle(
     private,
     allow_unknown_aggregates,
     error,
+    license_policy=None,
 ):
     """Best-effort separate package preserving partial evidence after failure."""
     failure_dir = outputs_root / "failures" / recipe.id / run_id
@@ -1323,6 +1384,7 @@ def _write_failure_bundle(
             lock_status=lock_status,
             private=private,
             allow_unknown_aggregates=allow_unknown_aggregates,
+            license_policy=license_policy,
         )
         write_bundle(failure_dir, payload)
         return str(failure_dir)
@@ -1702,6 +1764,14 @@ def _panel_value_frame(frame: pd.DataFrame) -> pd.DataFrame:
         values = pd.read_parquet(BytesIO(source), dtype_backend="pyarrow")
         values.attrs.clear()
         return values
+    # Injected panels have no physical source yet. Apply the same null bitmap
+    # used by _parquet_bytes before classifying missing vs nonfinite rows.
+    if frame.isna().any(axis=None):
+        import pyarrow as pa
+
+        return pa.Table.from_pandas(frame, preserve_index=False).to_pandas(
+            types_mapper=pd.ArrowDtype, ignore_metadata=True
+        )
     return pd.DataFrame(frame, copy=False)
 
 
@@ -2063,7 +2133,7 @@ def _validated_panel_source_lineage(panel_name, frame, fallback_sources, model_v
     declared_lineage = frame.attrs.get("results_source_lineage_by_column")
     if declared_lineage is None:
         sources = tuple(fallback_sources) or (f"unknown-panel:{panel_name}",)
-        return {column: sources for column in frame.columns}, sources
+        declared_lineage = dict.fromkeys(frame.columns, sources)
     if not isinstance(declared_lineage, Mapping):
         raise ValueError(
             f"panel {panel_name!r} results_source_lineage_by_column must be a mapping"
@@ -2092,7 +2162,11 @@ def _validated_panel_source_lineage(panel_name, frame, fallback_sources, model_v
                 f"panel {panel_name!r} source lineage for {column!r} "
                 "contains an invalid source ID"
             )
-        column_sources = tuple(sorted(set(declared_sources)))
+        contributors = set(declared_sources)
+        product = RESEARCH_MEASURES.get(column)
+        if product and not any(RESEARCH_IDS.get(s) == product for s in contributors):
+            contributors.add(product)
+        column_sources = tuple(sorted(contributors))
         if column in model_value_columns and not column_sources:
             raise ValueError(
                 f"panel {panel_name!r} model value column {column!r} "
@@ -2115,6 +2189,7 @@ def _bundle_payload(
     lock_status,
     private,
     allow_unknown_aggregates,
+    license_policy=None,
 ):
     from hhplab.results.bundle import RESULT_TABLE_NAMES
 
@@ -2131,7 +2206,7 @@ def _bundle_payload(
             column
             for analysis in plan.analyses
             if analysis.panel_name == panel_plan.name
-            for column in analysis.required_columns
+            for column in (*analysis.required_columns, *analysis.predicate_columns)
         }
         resolved_lineage, panel_sources = _validated_panel_source_lineage(
             panel_plan.name, frame, panel_plan.source_ids, model_value_columns
@@ -2198,6 +2273,13 @@ def _bundle_payload(
         )
         if panel_plan.name in recipe.results.include_panels or panel_plan.name in site_source_names:
             path = f"panels/{panel_plan.name}.parquet"
+            disclosures = tuple(
+                f"single_source:{name}" for name, count in mpi_count_fields(frame).items()
+                if frame[count].eq(1).any()
+            )
+            if ("mpi_msa_source_row_count" in frame
+                    and frame["mpi_msa_source_row_count"].gt(0).any()):
+                disclosures += ("direct_msa:mpi_unauthorized_immigrants",)
             artifacts.append(
                 BundleArtifact(
                     path,
@@ -2207,6 +2289,8 @@ def _bundle_payload(
                         path,
                         tuple(sources) or ("unknown-artifact",),
                         ArtifactScope.ROW_LEVEL,
+                        transformations=disclosures,
+                        use_category=UseCategory.ORIGINAL_REDISTRIBUTION,
                     ),
                 )
             )
@@ -2241,6 +2325,43 @@ def _bundle_payload(
         output = frame[[panel_plan.geo_key, panel_plan.time_key, *derived_names]].copy()
         path = f"derived/{panel_plan.name}.parquet"
         sources = union_lineage(derived_names, lineage)
+
+        active_derivations = [
+            spec.model_dump(mode="python", exclude_none=True)
+            for spec in recipe.derive
+            if spec.id in derived_names
+        ]
+        site_source_names = {
+            source_binding.panel
+            for panel_binding in recipe.panels.values()
+            if panel_binding.site_year is not None
+            for source_binding in (
+                panel_binding.site_year.outcomes.pit,
+                panel_binding.site_year.outcomes.hic,
+            )
+        }
+        site_source_names.update(
+            binding.panel
+            for panel_binding in recipe.panels.values()
+            if panel_binding.site_year is not None
+            for binding in panel_binding.site_year.covariates
+        )
+        public_panel_columns: tuple[str, ...] = ()
+        if panel_plan.name in recipe.results.include_panels or panel_plan.name in site_source_names:
+            panel_path = f"panels/{panel_plan.name}.parquet"
+            panel_decision = distribution_plan(
+                [ArtifactLineage(panel_path, panel_artifact_sources[panel_plan.name],
+                                 ArtifactScope.ROW_LEVEL)],
+                source_terms, private=private,
+                allow_unknown_aggregates=allow_unknown_aggregates,
+                license_policy=license_policy,
+            )
+            if panel_path in panel_decision["included"]:
+                public_panel_columns = tuple(input_map)
+        disclosures = derivation_disclosures(
+            active_derivations, input_map,
+            released_columns=(*derived_names, *public_panel_columns),
+        )
         base_contract = replay.get("effective_annotations", {}).get(panel_plan.name)
         if isinstance(base_contract, Mapping):
             derived_contract = project_annotation_contract(base_contract, output.columns.tolist())
@@ -2256,7 +2377,11 @@ def _bundle_payload(
                     provenance=provenance_extra,
                 ),
                 "derived",
-                ArtifactLineage(path, sources, ArtifactScope.ROW_LEVEL),
+                ArtifactLineage(
+                    path, sources, ArtifactScope.ROW_LEVEL,
+                    transformations=disclosures,
+                    use_category=UseCategory.TRANSFORMED_OBSERVATIONS,
+                ),
             )
         )
 
@@ -2284,10 +2409,12 @@ def _bundle_payload(
             **panel_lineage.get(analysis_plan.panel_name, {}),
             **derived_lineage.get(analysis_plan.panel_name, {}),
         }
-        base_sources = sample_sources_by_key.get(analysis_plan.base_membership_key, ())
+        base_sources = set(sample_sources_by_key.get(analysis_plan.base_membership_key, ()))
+        for parent in analysis_plan.effective_spec.get("sample_from", ()):
+            base_sources.update(sample_sources_by_key[parent])
         sources = sample_lineage_sources(
             input_lineage,
-            analysis_plan.required_columns,
+            (*analysis_plan.required_columns, *analysis_plan.predicate_columns),
             geo_key=analysis_plan.geo_key,
             time_key=analysis_plan.time_key,
             base_membership_sources=base_sources,
@@ -2326,7 +2453,11 @@ def _bundle_payload(
     table_sources: set[str] = set()
     for item in plan.analyses:
         lineage = all_lineage.get(item.panel_name, {})
-        table_sources.update(union_lineage(item.required_columns, lineage))
+        table_sources.update(
+            union_lineage((*item.required_columns, *item.predicate_columns), lineage)
+        )
+        if item.effective_spec.get("sample_from"):
+            table_sources.update(sample_sources_by_key.get(item.result_key, ()))
     result_tables = replay["tables"]
     descriptive_result_scope = _descriptive_result_scope(replay, plan)
     result_table_lineage = {
@@ -2365,13 +2496,38 @@ def _bundle_payload(
                 ),
             )
     report_analyses = {}
+    for kind in ("bootstrap", "iv", "research"):
+        evidence = {key: result[kind] for key, result in result_map.items() if kind in result}
+        if not evidence:
+            continue
+        path = f"results/{kind}.json"
+        # Deletion diagnostics and small matched groups can expose individual
+        # contributions. Apply row-level terms to the complete research file.
+        scope = ArtifactScope.ROW_LEVEL if kind == "research" else ArtifactScope.AGGREGATE
+        artifacts.append(
+            BundleArtifact(
+                path,
+                canonical_bytes(evidence),
+                kind,
+                ArtifactLineage(path, tuple(sorted(table_sources)), scope),
+            )
+        )
     for key, result in result_map.items():
         summary = {
             name: result.get(name, [])
-            for name in ("regression_estimates", "descriptive_stats", "correlations")
+            for name in (
+                "regression_estimates",
+                "descriptive_stats",
+                "correlations",
+                "lagged_associations",
+            )
         }
         summary["status"] = result.get("status")
         summary["regression_fit"] = result.get("regression_fit")
+        if "bootstrap" in result:
+            summary["bootstrap"] = result["bootstrap"]
+        if "iv" in result:
+            summary["iv"] = result["iv"]
         if "error" in result:
             summary["error"] = result["error"]
         report_analyses[key] = summary
@@ -2466,6 +2622,7 @@ def _bundle_payload(
         source_terms=source_terms,
         source_permissions=source_permissions,
         report_payload=report_payload,
+        figures=tuple(figure.model_dump(exclude_none=True) for figure in recipe.figures),
         report_tables=result_tables,
         report_lineage=ArtifactLineage(
             "report/index.html", tuple(sorted(table_sources)), ArtifactScope.AGGREGATE
@@ -2477,6 +2634,7 @@ def _bundle_payload(
         allow_unknown_aggregates=allow_unknown_aggregates,
         site_universes=site_universes,
         annotations=replay.get("annotations", {}),
+        license_policy=license_policy,
     )
     return payload, content_hashes
 

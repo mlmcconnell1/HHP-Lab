@@ -45,6 +45,7 @@ _RESULT_TABLES = (
     "regression_fit",
     "descriptive_stats",
     "correlations",
+    "lagged_associations",
 )
 
 
@@ -291,6 +292,47 @@ def _permission_review(
     review = []
     for item in permissions.artifacts:
         if item.path not in inventory:
+            continue
+        decisions = tuple(
+            decision for decision in (
+                item.use_decision,
+                *item.additional_use_decisions,
+            ) if decision is not None
+        )
+        if decisions and any(
+            decision.effective_action == "private_only" for decision in decisions
+        ):
+            review.append(
+                {
+                    "path": item.path,
+                    "action": "This artifact is private only; do not distribute it.",
+                }
+            )
+            continue
+        assumptions = sorted({
+            finding.source_id
+            for decision in decisions
+            for finding in decision.findings
+            if finding.assumed
+        })
+        if assumptions:
+            review.append({
+                "path": item.path,
+                "action": "Permission was assumed for unknown terms from: "
+                + ", ".join(assumptions)
+                + ". Recheck the source rules before redistribution.",
+            })
+            continue
+        obligations = sorted({
+            obligation
+            for decision in decisions
+            for finding in decision.findings
+            for obligation in finding.obligations
+        })
+        if obligations:
+            review.append(
+                {"path": item.path, "action": "Required conditions: " + "; ".join(obligations)}
+            )
             continue
         if item.scope is ArtifactScope.SAMPLE:
             action = (
@@ -849,11 +891,42 @@ def _compare_replay(
     tables = replayed.get("tables", {})
     if not isinstance(tables, Mapping):
         return [{"path": "results/results.json", "reason": "replay_tables_missing"}]
-    if set(tables) != set(_RESULT_TABLES):
+    unavailable_paths = {str(item.get("path")) for item in unavailable if item.get("path")}
+    # Phase 1 bundles have no lag table. A replay may supply an empty one,
+    # but a declared lag analysis always requires its own inventoried result.
+    table_names = _RESULT_TABLES
+    lag_path = "results/lagged_associations.parquet"
+    if (
+        lag_path not in unavailable_paths
+        and not (root / lag_path).exists()
+        and not tables.get("lagged_associations")
+        and not any(
+            item.get("method") == "lagged_association"
+            for item in resolved.get("recipe", {}).get("analyses", ())
+        )
+    ):
+        table_names = tuple(name for name in table_names if name != "lagged_associations")
+        tables = {name: rows for name, rows in tables.items() if name != "lagged_associations"}
+    if set(tables) != set(table_names):
         differences.append(
             {"path": "results/results.json", "reason": "replay_table_inventory_differs"}
         )
-    unavailable_paths = {str(item.get("path")) for item in unavailable if item.get("path")}
+    for kind in ("bootstrap", "iv", "research"):
+        evidence_path = f"results/{kind}.json"
+        if evidence_path in unavailable_paths:
+            continue
+        expected_evidence = {
+            key: result[kind]
+            for key, result in replayed.get("analyses", {}).items()
+            if key not in exclusions.analyses and kind in result
+        }
+        recorded = _read_optional_json(root / evidence_path)
+        if recorded is not None or expected_evidence:
+            available = {
+                key: value for key, value in (recorded or {}).items()
+                if key not in exclusions.analyses
+            }
+            _compare_at(expected_evidence, available, evidence_path, tolerance, differences)
     panel_errors = replayed.get("panel_errors", {})
     if isinstance(panel_errors, Mapping):
         for panel_name, message in panel_errors.items():
@@ -866,11 +939,26 @@ def _compare_replay(
                     }
                 )
     available_tables = {
-        name for name in _RESULT_TABLES if f"results/{name}.parquet" not in unavailable_paths
+        name for name in table_names if f"results/{name}.parquet" not in unavailable_paths
     }
     results_json_path = "results/results.json"
     results_json_present = (root / results_json_path).is_file()
     results_json = _read_json(root / results_json_path) if results_json_present else {}
+    _compare_figures(
+        root,
+        resolved,
+        results_json,
+        unavailable_paths,
+        {item["path"] for item in manifest.files},
+        {
+            item["path"]
+            for item in (_read_optional_json(root / "withheld.json") or {}).get(
+                "withheld", ()
+            )
+            if isinstance(item, Mapping) and isinstance(item.get("path"), str)
+        },
+        differences,
+    )
     if (
         results_json_present
         and results_json_path not in unavailable_paths
@@ -879,7 +967,7 @@ def _compare_replay(
         differences.append({"path": results_json_path, "reason": "table_inventory_differs"})
     if not results_json_present and results_json_path not in unavailable_paths:
         differences.append({"path": results_json_path, "reason": "missing_copy"})
-    for table_name in _RESULT_TABLES:
+    for table_name in table_names:
         expected = tables.get(table_name)
         if expected is None:
             differences.append({"path": f"results/{table_name}", "reason": "replay_table_missing"})
@@ -1226,6 +1314,59 @@ def _compare_json_artifact(
             expected = _without_findings(expected, exclusions.findings)
             actual = _without_findings(actual, exclusions.findings)
         _compare_at(expected, actual, path.name, tolerance, differences)
+
+
+def _compare_figures(
+    root,
+    resolved,
+    results_json,
+    unavailable_paths,
+    manifest_paths,
+    withheld_paths,
+    differences,
+):
+    """Regenerate each figure from the exact bundled rows checked by replay."""
+    from hhplab.results.report import render_estimate_figure
+
+    expected_paths = set()
+    for figure in resolved.get("recipe", {}).get("figures", ()):
+        variant = figure.get("variant", "base")
+        rows = [
+            row for row in results_json.get("regression_estimates", ())
+            if row["analysis"] == figure["analysis"] and row["variant"] == variant
+        ]
+        rendered = render_estimate_figure({**figure, "rows": rows})
+        rendered_paths = {f"figures/{name}": content for name, content in rendered.items()}
+        figure_paths = set(rendered_paths)
+        included = figure_paths & manifest_paths
+        withheld = figure_paths & withheld_paths
+        if included == figure_paths and not withheld:
+            for relative, content in rendered_paths.items():
+                if relative in unavailable_paths:
+                    continue
+                expected_paths.add(relative)
+                if _read_regular_file(root, relative) != content:
+                    differences.append(
+                        {"path": relative, "reason": "figure_differs_from_results"}
+                    )
+        elif withheld == figure_paths and not included:
+            # Only the frozen withheld inventory can explain absent figure
+            # assets. Bundle integrity validation already confirms they are
+            # absent from disk and records distribution status.
+            continue
+        else:
+            missing = sorted(figure_paths - included - withheld)
+            differences.append(
+                {
+                    "path": f"figures/{figure['id']}",
+                    "reason": "figure_disposition_incomplete",
+                    "missing_or_mixed": missing or sorted(included | withheld),
+                }
+            )
+    for path in (root / "figures").glob("**/*"):
+        relative = path.relative_to(root).as_posix()
+        if path.is_file() and relative not in expected_paths:
+            differences.append({"path": relative, "reason": "undeclared_figure"})
 
 
 def _without_analyses(rows: Any, unavailable: frozenset[str]) -> Any:

@@ -733,7 +733,9 @@ def test_generated_metadata_cannot_claim_reviewed_source_terms(tmp_path):
     bundle = Path(result["bundle_path"])
     permissions = bundle / "permissions.json"
     document = json.loads(permissions.read_bytes())
-    placeholder = document["sources"]["unknown-artifact"]
+    placeholder = document["sources"]["unknown-artifact"] = dict(
+        document["sources"]["bundle-metadata"]
+    )
     placeholder.update(terms_origin="catalog", row_level="allowed", aggregate="allowed")
     permissions.write_text(json.dumps(document))
     _refresh_inventory(bundle)
@@ -768,7 +770,7 @@ def test_row_permissions_reject_source_substitution_with_matching_terms(tmp_path
     _refresh_inventory(bundle)
     changed = verify_bundle(bundle)
     assert changed.integrity == "fail"
-    assert "sources differ" in changed.errors[0]
+    assert "sources do not match lineage" in changed.errors[0]
 
 
 def test_exclusion_caveat_is_reported_but_out_of_range_is_not():

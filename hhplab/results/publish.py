@@ -93,6 +93,8 @@ def _permission_decision(
     contents: BundleContents, path: str, *, membership_count: bool = False,
     allow_row_level: bool = False,
 ) -> dict[str, Any]:
+    from hhplab.results.source_records import requires_original_value_guard
+
     record = contents.permissions
     if path not in {file["path"] for file in contents.manifest.files}:
         raise PublicationError("artifact_unavailable", "A required public artifact is unavailable.")
@@ -109,28 +111,181 @@ def _permission_decision(
         raise PublicationError("permission_denied", "A required artifact has no strict permission.")
     lineage = {source for parent in parents for source in parent.sources}
     approved = {}
+    assumed = []
+    uses = []
     for source in sorted(lineage):
         terms = record.sources[source]
         requires_rows = any(
             parent.scope is ArtifactScope.ROW_LEVEL and source in parent.sources
             for parent in parents
         )
-        if (
+        policy_decisions = [
+            (parent.strict_use_decision or parent.use_decision) for parent in parents
+            if source in parent.sources
+            and (parent.strict_use_decision is not None or parent.use_decision is not None)
+        ]
+        policy_decisions.extend(
+            item for parent in parents for item in parent.strict_additional_use_decisions
+            if any(finding.source_id == source for finding in item.findings)
+        )
+        if requires_original_value_guard(source):
+            if (terms.row_level is not RedistributionStatus.RESTRICTED
+                    or not policy_decisions
+                    or any(item.use.value == "original_redistribution"
+                           for item in policy_decisions)):
+                raise PublicationError(
+                    "permission_denied",
+                    f"{source} requires current disclosure checks. Regenerate the bundle.",
+                )
+            for decision in policy_decisions:
+                finding = next(item for item in decision.findings if item.source_id == source)
+                uses.append({
+                    "source_id": source, "use": decision.use.value,
+                    "action": decision.effective_action, "assumed": finding.assumed,
+                    "policy_version": decision.policy_version,
+                })
+        policy_allows = bool(policy_decisions) and all(
+            item.effective_action == "allow" for item in policy_decisions
+        )
+        if policy_decisions and not policy_allows:
+            raise PublicationError(
+                "permission_denied",
+                "A contributing source has a known unmet distribution condition.",
+            )
+        if not policy_decisions and (
             terms.aggregate is not RedistributionStatus.ALLOWED
             or (requires_rows and terms.row_level is not RedistributionStatus.ALLOWED)
-            or terms.terms_origin == "default_unknown"
             or not terms.evidence
         ):
-            raise PublicationError(
-                "permission_denied", "A contributing source lacks reviewed public permission."
+            if terms.aggregate is RedistributionStatus.UNKNOWN and (
+                not requires_rows or terms.row_level is RedistributionStatus.UNKNOWN
+            ):
+                assumed.append(source)
+            else:
+                raise PublicationError(
+                    "permission_denied",
+                    "A contributing source has a known unmet distribution condition.",
+                )
+        if policy_allows:
+            assumed.extend(
+                finding.source_id for decision in policy_decisions
+                for finding in decision.findings if finding.source_id == source and finding.assumed
             )
-        approved[source] = terms.to_dict()
+        approved[source] = record.sources[source].to_dict()
     return {
         "path": path,
         "strict_disposition": "included",
         "parents": [parent.path for parent in parents],
         "sources": approved,
+        "assumed_sources": sorted(set(assumed)),
+        **({"source_uses": uses} if uses else {}),
     }
+
+
+def _publication_source_credits(
+    data: PublicationBundle, artifacts: list[Mapping[str, Any]],
+    note_records: list[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    """Build the portable credit record embedded in approved provenance."""
+    from hhplab.results.source_records import (
+        build_public_source_credits,
+    )
+
+    source_terms: dict[str, Mapping[str, Any]] = {}
+    artifacts_by_source: dict[str, list[dict[str, str]]] = {}
+    attribution_by_source: dict[str, dict[str, str]] = {}
+    for decision in data.permission_decisions.values():
+        for source_id, terms in decision.get("sources", {}).items():
+            source_terms[source_id] = terms
+    permission_record = data.contents.permissions
+    if permission_record is not None and permission_record.license_policy is not None:
+        rules = {rule.rule_id: rule for rule in permission_record.license_policy.rules}
+        for permission_artifact in permission_record.artifacts:
+            if not any(
+                permission_artifact.path in decision.get("parents", ())
+                for decision in data.permission_decisions.values()
+            ):
+                continue
+            use_decisions = (
+                permission_artifact.strict_use_decision,
+                *permission_artifact.additional_use_decisions,
+            )
+            for use_decision in use_decisions:
+                if use_decision is None:
+                    continue
+                for finding in use_decision.findings:
+                    for rule_id in finding.rule_ids:
+                        rule = rules.get(rule_id)
+                        attribution = getattr(rule, "attribution", None) if rule else None
+                        if not attribution:
+                            continue
+                        current = attribution_by_source.setdefault(finding.source_id, {})
+                        for key, value in attribution.items():
+                            previous = current.get(key)
+                            if previous is not None and previous != value:
+                                raise PublicationError(
+                                    "conflicting_source_credit",
+                                    "Applicable source rules require conflicting public "
+                                    "credit text.",
+                                )
+                            current[key] = value
+    for artifact in artifacts:
+        source_table = artifact.get("source_table")
+        for decision in data.permission_decisions.values():
+            if decision.get("path") != source_table:
+                continue
+            for source_id in decision.get("sources", {}):
+                reference = {"id": artifact["path"], "path": artifact["path"]}
+                if reference not in artifacts_by_source.setdefault(source_id, []):
+                    artifacts_by_source[source_id].append(reference)
+    for note in note_records:
+        note_result_paths = {
+            f"results/{result['table']}.parquet"
+            for investigation in note.get("investigation_records", ())
+            for result in investigation.get("results", ())
+            if isinstance(result, Mapping) and isinstance(result.get("table"), str)
+        }
+        note_sources = {
+            source_id
+            for decision in data.permission_decisions.values()
+            if decision.get("path") in note_result_paths
+            for source_id in decision.get("sources", {})
+        }
+        for source_id in sorted(note_sources):
+            paths = [note.get("path"), *note.get("assets", ())]
+            for path in paths:
+                if isinstance(path, str):
+                    reference = {"id": path, "path": path}
+                    if reference not in artifacts_by_source.setdefault(source_id, []):
+                        artifacts_by_source[source_id].append(reference)
+    for source_id in source_terms:
+        page_ref = {"id": "index.md", "path": "index.md"}
+        if page_ref not in artifacts_by_source.setdefault(source_id, []):
+            artifacts_by_source[source_id].append(page_ref)
+    if not source_terms:
+        return {"schema_version": "source-credits/1", "status": "partial",
+                "sources": [], "warnings": ["No contributing source terms were recorded."]}
+    return build_public_source_credits(
+        source_terms,
+        artifacts_by_source=artifacts_by_source,
+        terms_by_source=source_terms,
+        attribution_by_source=attribution_by_source,
+    )
+
+
+def _source_credits_markdown(credits: Mapping[str, Any]) -> str:
+    from hhplab.results.source_records import render_public_source_credits_markdown
+
+    return render_public_source_credits_markdown(credits, embedded=True)
+
+
+def _attach_source_credits(
+    provenance: dict[str, Any], credits: Mapping[str, Any],
+) -> None:
+    """Keep credit data inside an existing, HF-Site-approved provenance field."""
+    decisions = provenance.get("permission_decisions", [])
+    if decisions:
+        decisions[0]["source_credits"] = dict(credits)
 
 
 def _verified_public_bundle(
@@ -310,6 +465,14 @@ def _check_reference(bundle: PublicationBundle, reference: Mapping[str, Any]) ->
             if _row_result_key(row) == key and row.get("term") == term
         ]
         required = ("estimate", "ci_lo", "ci_hi")
+        if len(rows) == 1 and rows[0].get("inference_method") == "wild_cluster_bootstrap":
+            if rows[0].get("ci_lo") is None or rows[0].get("ci_hi") is None:
+                raise PublicationError(
+                    "confidence_interval_unavailable",
+                    "A cited wild cluster bootstrap result has no single confidence interval. "
+                    f"Inspect results/regression_estimates.parquet for {key} term {term!r} "
+                    "and results/bootstrap.json before publishing interval claims.",
+                )
     else:
         table = _STAT_TABLE.get(bundle.analyses[key]["method"])
         if table is None:
@@ -1606,6 +1769,17 @@ def publish(
                 source, data, narrative, strict=strict, disclosures=disclosures,
             )
             provenance = _result_provenance(source, data, published_at, source_digests) | records
+            credits = _publication_source_credits(
+                data, records.get("artifacts", []), note_records,
+            )
+            _attach_source_credits(provenance, credits)
+            credit_markdown = _source_credits_markdown(credits).split("\n", 2)
+            credit_body = credit_markdown[2] if len(credit_markdown) > 2 else ""
+            body += "\n\n## Dataset credits\n\n" + credit_body
+            warnings = tuple(warnings) + tuple(
+                f"Source credit details are incomplete: {item}"
+                for item in credits.get("warnings", [])
+            )
         assets.update(note_assets)
         if note_records:
             provenance["backing_notes"] = note_records

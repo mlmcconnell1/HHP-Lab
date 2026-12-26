@@ -4,7 +4,12 @@ from copy import deepcopy
 
 import pytest
 
-from hhplab.results.report import render_readme, render_report, render_tables
+from hhplab.results.report import (
+    render_estimate_figure,
+    render_readme,
+    render_report,
+    render_tables,
+)
 
 BASE = {
     "title": "Synthetic result",
@@ -91,6 +96,63 @@ def test_undefined_cells_remain_explicit_in_both_table_formats():
     )
     assert b"Not evaluated" in files["correlations.html"]
     assert b"constant_input" in files["correlations.html"]
+
+
+def test_lagged_associations_has_offline_csv_and_html_outputs():
+    files = render_tables({"lagged_associations": []})
+
+    assert files["lagged_associations.csv"].decode() == (
+        "analysis,variant,outcome,predictor,lag,n,correlation,status,reason\n"
+    )
+    assert b"<table>" in files["lagged_associations.html"]
+
+
+def test_estimate_figure_uses_structured_rows_and_is_offline():
+    figure = {
+        "id": "estimate-one",
+        "analysis": "fit",
+        "title": "<Estimated effects>",
+        "rows": [
+            {"term": "beds & baths", "estimate": 0.5, "ci_lo": 0.2, "ci_hi": 0.8},
+            {"term": "undefined", "estimate": None, "ci_lo": None, "ci_hi": None},
+        ],
+    }
+
+    assets = render_estimate_figure(figure)
+    svg = assets["estimate-one.svg"].decode()
+
+    assert set(assets) == {"estimate-one.svg", "estimate-one.json"}
+    assert "&lt;Estimated effects&gt;" in svg
+    assert "beds &amp; baths" in svg
+    assert "0.2" in svg and "0.8" in svg
+    assert '<text x="300" y="22" font-weight="bold">&lt;Estimated effects&gt;</text>' in svg
+    assert "undefined" not in svg
+    assert "<script" not in svg
+    assert b'"estimate":0.5' in assets["estimate-one.json"]
+
+
+def test_missing_interval_is_not_rendered_as_zero_width_ci_and_data_keeps_analysis_variant():
+    assets = render_estimate_figure({
+        "id": "missing-interval", "analysis": "rent-fit", "variant": "lagged",
+        "rows": [{"term": "rent", "estimate": 1.25, "ci_lo": None, "ci_hi": None}],
+    })
+    svg = assets["missing-interval.svg"].decode()
+    data = assets["missing-interval.json"].decode()
+
+    assert "class=\"ci\"" not in svg
+    assert "1.25" in svg
+    assert '"analysis":"rent-fit"' in data
+    assert '"variant":"lagged"' in data
+    assert '"ci_lo":null' in data and '"ci_hi":null' in data
+
+
+def test_empty_figure_has_title_ticks_and_no_estimate_message():
+    assets = render_estimate_figure({"id": "empty", "analysis": "failed", "rows": []})
+    svg = assets["empty.svg"].decode()
+
+    assert "Estimates: failed" in svg
+    assert "No publishable estimates" in svg
+    assert "-1" in svg and "1" in svg
 
 
 def test_evaluated_estimate_with_no_p_reason_keeps_reason_cell_empty():

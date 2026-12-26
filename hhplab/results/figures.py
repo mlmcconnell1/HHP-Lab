@@ -341,6 +341,15 @@ def render_research_assets(
             if unit is not None and (not isinstance(unit, str) or not unit.strip()):
                 raise FigureError("invalid_unit", "A measure unit is invalid.")
             estimate = _finite_number(row, "estimate")
+            if (
+                row.get("inference_method") == "wild_cluster_bootstrap"
+                and (row.get("ci_lo") is None or row.get("ci_hi") is None)
+            ):
+                raise FigureError(
+                    "confidence_interval_unavailable",
+                    "A wild cluster bootstrap confidence set cannot be shown as one interval. "
+                    f"Inspect results/bootstrap.json#{key}&term={row.get('term', base_term)}.",
+                )
             ci_lo = _finite_number(row, "ci_lo")
             ci_hi = _finite_number(row, "ci_hi")
             ci_level = _finite_number(row, "ci_level")

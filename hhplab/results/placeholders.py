@@ -294,8 +294,25 @@ def _resolve_placeholder(
         row = _one_row(matches, placeholder)
         if format_name == "ci":
             estimate = _number(_present_value(row, "estimate", None, placeholder), placeholder)
-            ci_lo = _number(_present_value(row, "ci_lo", None, placeholder), placeholder)
-            ci_hi = _number(_present_value(row, "ci_hi", None, placeholder), placeholder)
+            low_value = row.get("ci_lo")
+            high_value = row.get("ci_hi")
+            if low_value is None or high_value is None:
+                evidence_term = row.get("term", base_term)
+                evidence = (
+                    f"; inspect results/bootstrap.json#analysis={found.group('analysis')}"
+                    f"&variant={found.group('variant') or 'base'}&term={evidence_term}"
+                    if row.get("inference_method") == "wild_cluster_bootstrap"
+                    else ""
+                )
+                raise PlaceholderError(
+                    "confidence_interval_unavailable",
+                    placeholder,
+                    "a scalar confidence interval is unavailable; inspect "
+                    + _result_row_address("regression_estimates", result_key, base_term)
+                    + evidence,
+                )
+            ci_lo = _number(low_value, placeholder)
+            ci_hi = _number(high_value, placeholder)
             precision = 2
             if format_name is not None:
                 precision = _precision(format_name, placeholder)

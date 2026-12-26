@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import html
 import io
+import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -16,6 +17,7 @@ TABLE_NAMES = {
     "regression_fit": "fit",
     "descriptive_stats": "descriptive",
     "correlations": "correlations",
+    "lagged_associations": "lagged_associations",
 }
 STATUS_FIELDS = ("execution_status", "diagnostics_status", "findings_status", "distribution_status")
 STYLE = """body{font-family:system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;
@@ -86,6 +88,110 @@ def _document(title: str, body: str) -> str:
     )
 
 
+def render_estimate_figure(figure: Mapping[str, Any]) -> dict[str, bytes]:
+    """Render a deterministic, self-contained SVG and source-data JSON."""
+    figure_id = figure.get("id")
+    rows = figure.get("rows", ())
+    if not isinstance(figure_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]*", figure_id
+    ):
+        raise ValueError("figure id must be a portable filename component")
+    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)):
+        raise ValueError("figure rows must be a sequence")
+    selected = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError("figure rows must be mappings")
+        estimate = row.get("estimate")
+        if (
+            isinstance(estimate, bool)
+            or not isinstance(estimate, (int, float))
+            or not math.isfinite(estimate)
+        ):
+            continue
+        low, high = row.get("ci_lo"), row.get("ci_hi")
+        if (
+            row.get("inference_method") == "wild_cluster_bootstrap"
+            and (low is None or high is None)
+        ):
+            term = row.get("term", row.get("base_term", "estimate"))
+            raise ValueError(
+                "wild cluster bootstrap confidence set cannot be rendered as a single "
+                f"interval; inspect results/regression_estimates.parquet#{figure.get('analysis')}"
+                f"@{figure.get('variant', 'base')}&term={term} and its grid evidence"
+            )
+        has_interval = not (
+            isinstance(low, bool) or isinstance(high, bool)
+            or not isinstance(low, (int, float)) or not isinstance(high, (int, float))
+            or not math.isfinite(low) or not math.isfinite(high)
+        )
+        selected.append(
+            {
+                "term": str(row.get("term", row.get("base_term", "estimate"))),
+                "estimate": float(estimate),
+                "ci_lo": float(low) if has_interval else None,
+                "ci_hi": float(high) if has_interval else None,
+                "analysis": row.get("analysis", figure.get("analysis")),
+                "variant": row.get("variant", figure.get("variant", "base")),
+            }
+        )
+    title = str(figure.get("title") or f"Estimates: {figure.get('analysis', figure_id)}")
+    width, row_height = 760, 32
+    height = max(150, 84 + row_height * max(1, len(selected)))
+    values = [row["estimate"] for row in selected]
+    values.extend(value for row in selected for value in (row["ci_lo"], row["ci_hi"])
+                  if value is not None)
+    values = values or [-1.0, 1.0]
+    minimum, maximum = min(values), max(values)
+    if minimum == maximum:
+        padding = max(abs(minimum) * 0.1, 1.0)
+        minimum, maximum = minimum - padding, maximum + padding
+    left, right = 300, 730
+
+    def scale(value: float) -> float:
+        return left + (value - minimum) * (right - left) / (maximum - minimum)
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" '
+        f'width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        f'<title id="title">{html.escape(title)}</title>',
+        '<desc id="desc">Point estimates and available confidence intervals.</desc>',
+        "<style>text{font:13px system-ui,sans-serif;fill:#17212b}"
+        ".axis{stroke:#53616d}.ci{stroke:#245b86;stroke-width:2}"
+        ".point{fill:#245b86}</style>",
+    ]
+    parts.append(f'<text x="{left}" y="22" font-weight="bold">{html.escape(title)}</text>')
+    zero_x = scale(0.0) if minimum <= 0 <= maximum else None
+    if zero_x is not None:
+        parts.append(
+            f'<line class="axis" x1="{zero_x:.2f}" y1="48" '
+            f'x2="{zero_x:.2f}" y2="{height - 24}"/>'
+        )
+    tick_count = 5
+    for tick in range(tick_count):
+        value = minimum + (maximum - minimum) * tick / (tick_count - 1)
+        x = scale(value)
+        parts.append(f'<line class="axis" x1="{x:.2f}" y1="48" x2="{x:.2f}" y2="52"/>')
+        parts.append(f'<text x="{x:.2f}" y="44" text-anchor="middle">{value:.3g}</text>')
+    if not selected:
+        parts.append(f'<text x="{left}" y="90">No publishable estimates</text>')
+    for index, row in enumerate(selected):
+        y = 72 + row_height * index
+        parts.append(f'<text x="12" y="{y + 4}">{html.escape(row["term"])}</text>')
+        if row["ci_lo"] is not None and row["ci_hi"] is not None:
+            parts.append(
+                f'<line class="ci" x1="{scale(row["ci_lo"]):.2f}" y1="{y}" '
+                f'x2="{scale(row["ci_hi"]):.2f}" y2="{y}"/>'
+            )
+        parts.append(f'<circle class="point" cx="{scale(row["estimate"]):.2f}" cy="{y}" r="4"/>')
+    parts.append("</svg>")
+    data = canonical_json({"figure_id": figure_id, "rows": selected}).encode("utf-8")
+    return {
+        f"{figure_id}.svg": "".join(parts).encode("utf-8"),
+        f"{figure_id}.json": data,
+    }
+
+
 def render_report(payload: Mapping[str, Any]) -> str:
     """Render every variant and status before claims, without remote assets.
 
@@ -107,6 +213,20 @@ def render_report(payload: Mapping[str, Any]) -> str:
     )
     if payload.get("private"):
         body += "<p><strong>Private bundle: included data may not be redistributable.</strong></p>"
+    for figure in payload.get("figures", ()):
+        if figure.get("withheld"):
+            body += (
+                f'<p>{_escape(figure.get("title", figure.get("id", "Figure")))}: '
+                "withheld under source redistribution terms.</p>"
+            )
+            continue
+        path = figure.get("path")
+        if isinstance(path, str):
+            caption = _escape(figure.get("title", figure.get("id", "Figure")))
+            body += (
+                f'<figure><img src="../{_escape(path)}" alt="{caption}"/>'
+                f"<figcaption>{caption}</figcaption></figure>"
+            )
     body += "<h2>Analyses and variants</h2>"
     analyses = payload.get("analyses", {})
     for key, result in analyses.items():
@@ -126,6 +246,28 @@ def render_report(payload: Mapping[str, Any]) -> str:
                 rows = [rows]
             validate_result_rows(table_name, rows)
             body += _table(rows, RESULT_TABLE_SCHEMAS[table_name].column_names)
+            if table_name == "regression_estimates":
+                body += _wcr_confidence_set_notes(result, key, rows)
+        if "iv" in result:
+            iv = result["iv"]
+            ar = iv["anderson_rubin"]
+            first = iv["first_stage"]
+            body += (
+                "<h4>Instrumental-variable diagnostics</h4>"
+                f"<p>Endogenous predictor <strong>{_escape(iv['endogenous'][0])}</strong>. "
+                f"Excluded instruments {_escape(', '.join(iv['instruments']))}.</p>"
+                "<h5>First stage</h5>"
+                + _table([first], ("status", "reason", "coefficients", "f_statistic",
+                                   "numerator_df", "denominator_df", "p_value"))
+                + "<h5>Anderson–Rubin confidence set</h5>"
+                + _table([ar], ("status", "reason", "alpha", "confidence_set",
+                                "edge_censored", "grid", "bootstrap"))
+                + "<p>The set covers tested grid points only. An interval touching the "
+                "grid boundary may extend farther. See results/iv.json for individual tests.</p>"
+                "<p>Instrument strength alone cannot establish the exclusion restriction. "
+                "Check identification assumptions and the Anderson–Rubin confidence set "
+                "before interpreting the estimate.</p>"
+            )
         for warning in result.get("warnings", ()):
             body += f"<p>{_escape(warning)}</p>"
     for label, field in (
@@ -171,6 +313,39 @@ def render_report(payload: Mapping[str, Any]) -> str:
         "separately. Withheld replay inputs produce a partial result.</p>"
     )
     return _document(str(title), body)
+
+
+def _wcr_confidence_set_notes(
+    result: Mapping[str, Any], result_key: str, rows: Sequence[Mapping[str, Any]]
+) -> str:
+    missing = [
+        row for row in rows
+        if row.get("inference_method") == "wild_cluster_bootstrap"
+        and (row.get("ci_lo") is None or row.get("ci_hi") is None)
+    ]
+    if not missing:
+        return ""
+    evidence = result.get("bootstrap")
+    if not isinstance(evidence, Mapping):
+        summary = result.get("summary")
+        evidence = summary.get("bootstrap") if isinstance(summary, Mapping) else None
+    grid = evidence.get("grid") if isinstance(evidence, Mapping) else None
+    notes = ["<h4>Wild cluster bootstrap confidence-set evidence</h4><ul>"]
+    for row in missing:
+        term = row.get("term", row.get("base_term", "unknown"))
+        pointer = f"results/bootstrap.json#{result_key}&term={term}"
+        term_evidence = grid.get(term) if isinstance(grid, Mapping) else None
+        components = term_evidence.get("components") if isinstance(term_evidence, Mapping) else None
+        if isinstance(components, list) and components:
+            detail = (
+                f"tested confidence set components: {_escape(canonical_json(components))}. "
+                f"See {_escape(pointer)}."
+            )
+        else:
+            detail = f"components unavailable; inspect {_escape(pointer)}."
+        notes.append(f"<li>{_escape(term)}: no single interval is available; {detail}</li>")
+    notes.append("</ul>")
+    return "".join(notes)
 
 
 def render_readme(payload: Mapping[str, Any]) -> str:

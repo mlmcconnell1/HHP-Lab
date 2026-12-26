@@ -166,22 +166,13 @@ def test_descriptive_partial_null_does_not_estimate_on_a_subset() -> None:
     validate_result_rows("descriptive_stats", result.reset_index().to_dict(orient="records"))
 
 
-def test_descriptive_rejects_weights_and_nonfinite_without_mutating_sample() -> None:
+def test_descriptive_rejects_nonfinite_without_mutating_sample() -> None:
     sample = resolved(
         [
             {"geo_id": "A", "year": 2020, "value": 1.0},
             {"geo_id": "B", "year": 2020, "value": float("inf")},
         ]
     )
-    with pytest.raises(AnalysisError, match="weighted descriptive"):
-        describe_resolved_sample(
-            sample,
-            analysis_id="weighted",
-            variant_id="base",
-            columns=["value"],
-            stats=["mean"],
-            weights="weight",
-        )
     with pytest.raises(AnalysisError, match="nonfinite"):
         describe_resolved_sample(
             sample,
@@ -192,6 +183,37 @@ def test_descriptive_rejects_weights_and_nonfinite_without_mutating_sample() -> 
         )
     assert sample.row_keys == (("A", 2020), ("B", 2020))
     assert sample.frame["value"].iloc[1] == float("inf")
+
+
+@pytest.mark.parametrize(
+    ("bad_weight", "message"),
+    [
+        (pd.NA, "cannot contain missing values"),
+        (0.0, "strictly positive"),
+        (-1.0, "strictly positive"),
+        (float("inf"), "nonfinite"),
+    ],
+    ids=["missing", "zero", "negative", "nonfinite"],
+)
+def test_descriptive_rejects_invalid_analytic_weights(
+    bad_weight: object, message: str
+) -> None:
+    sample = resolved(
+        [
+            {"geo_id": "A", "year": 2020, "value": 1.0, "weight": 1.0},
+            {"geo_id": "B", "year": 2020, "value": 2.0, "weight": bad_weight},
+        ]
+    )
+
+    with pytest.raises(AnalysisError, match=message):
+        describe_resolved_sample(
+            sample,
+            analysis_id="invalid-weight",
+            variant_id="base",
+            columns=["value"],
+            stats=["mean"],
+            weights="weight",
+        )
 
 
 def test_correlation_uses_shared_listwise_membership_and_average_tie_ranks() -> None:

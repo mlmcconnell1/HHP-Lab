@@ -96,7 +96,12 @@ from hhplab.sources.census.acs.variables_acs1 import (
     acs1_variables_by_table_for_vintage,
 )
 from hhplab.sources.census.pep.ingest import PEP_COUNTY_OUTPUT_COLUMNS as PEP_INGEST_COLUMNS
-from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS
+from hhplab.sources.coverage import (
+    CORE_SOURCE_COVERAGE_SPECS,
+    STUDY_SOURCE_COVERAGE_SPECS,
+    source_credit,
+    source_policy_basis,
+)
 from hhplab.sources.hud.hic.parser import CANONICAL_COLUMNS as HIC_PARSER_COLUMNS
 from hhplab.sources.hud.pit.ingest.parser import CANONICAL_COLUMNS as PIT_PARSER_COLUMNS
 from hhplab.sources.zori.ingest import ZORI_INGEST_OUTPUT_COLUMNS as ZORI_INGEST_COLUMNS
@@ -994,6 +999,39 @@ def test_core_source_coverage_matches_panel_measure_dictionary(source_id: str) -
     assert native_entries
     assert {entry.first_year for entry in native_entries} == {spec.first_year}
     assert {entry.last_year for entry in native_entries} == {spec.last_year}
+
+
+@pytest.mark.parametrize(
+    "source_id", sorted(CORE_SOURCE_COVERAGE_SPECS | STUDY_SOURCE_COVERAGE_SPECS),
+)
+def test_credits_are_public_and_keep_dataset_and_license_distinct(source_id: str) -> None:
+    credit = source_credit(source_id)
+    assert credit["producer"] in credit["credit"]
+    assert credit["title"] in credit["credit"]
+    if "license_url" in credit:
+        assert credit["license_url"] != credit.get("source_url")
+    if source_id in CORE_SOURCE_COVERAGE_SPECS:
+        spec = CORE_SOURCE_COVERAGE_SPECS[source_id]
+        assert source_credit(f"{spec.provider}/{spec.product}") == credit
+
+
+@pytest.mark.parametrize(("source_id", "basis"), [
+    ("zillow/zori", "owner_restriction"),
+    ("hhplab/augmented_msa_roster", "owner_license"),
+    ("local/hha_pit_override", "unknown"),
+    ("bls/laus", "reviewed_evidence"),
+])
+def test_source_policy_basis(source_id: str, basis: str) -> None:
+    assert source_policy_basis(source_id) == basis
+
+
+def test_distributor_and_origin_are_credited_independently() -> None:
+    supplement = source_credit("fred/bls_laus_supplement")
+    assert supplement["producer"] == source_credit("bls/laus")["producer"]
+    assert "FRED" in supplement["distributor"]
+    assert supplement["distributor"] in supplement["credit"]
+    assert "license_url" not in source_credit("local/hha_pit_override")
+    assert source_credit("fred/unreviewed") == {}
 
 
 def test_acs1_imputation_output_columns_are_declared_from_specs() -> None:

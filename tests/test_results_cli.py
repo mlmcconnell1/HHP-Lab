@@ -404,14 +404,25 @@ def test_other_results_commands_keep_checkout_check(monkeypatch, tmp_path):
     assert checks == [False]
 
 
-def test_unsupported_capability_json(tmp_path):
+@pytest.mark.parametrize(
+    "roles,expected",
+    [
+        pytest.param({}, "exactly one endogenous predictor", id="missing-iv-roles"),
+        pytest.param(
+            {"endogenous": ["x"], "instruments": ["z"], "weights": "weight"},
+            "capability_unavailable",
+            id="unsupported-weighted-iv",
+        ),
+    ],
+)
+def test_invalid_iv_configuration_json(tmp_path, roles, expected):
     data = deepcopy(RECIPE)
-    data["analyses"][0]["estimator"] = "2sls"
+    data["analyses"][0].update(estimator="2sls", **roles)
     path = tmp_path / "unsupported.yaml"
     path.write_text(yaml.safe_dump(data))
     result = RUNNER.invoke(app, ["results", "check", "--recipe", str(path), "--json"])
     assert result.exit_code == 2
-    assert "capability_unavailable" in json.loads(result.output)["error"]
+    assert expected in json.loads(result.output)["error"]
 
 
 @pytest.mark.parametrize("execution,exit_code", [("complete", 0), ("partial", 1), ("failed", 1)])

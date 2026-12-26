@@ -434,8 +434,8 @@ Every resolved placeholder goes in `provenance.json` as
 Publish applies results spec §9.4 to everything it emits, using the lineage in
 the source bundle:
 
-- Emit aggregate results only when the contributing sources explicitly
-  permit aggregate redistribution. Apply the same rule to headline and
+- A prohibition or unmet condition for this use on any contributing
+  source prevents distribution. Apply the same rule to headline and
   variant verdicts, limitations, text substitutions, data, figure metadata
   and the provenance sidecar. Use the bundle's annotation redistribution
   rules for caveats, including generic notices where details were withheld.
@@ -443,11 +443,12 @@ the source bundle:
 - Row-level artifacts are never emitted: panel rows, scatters of individual
   places, per-place tables, and min/max/quantiles over groups of fewer than
   10 rows.
-- **Portable permission evidence.** Presence in a bundle cannot prove
-  permission to republish. In particular, the current writer uses source
-  terms while packaging and can include unknown aggregates via an override.
-  Publish decides from the bundle's permission record (§6.4) and nothing
-  else. Treat missing lineage or permission evidence as unknown.
+- **Owner policy, December 26, 2026.** For identified sources, unclear,
+  absent or silent terms default to permission. Retain the unknown status
+  and report the assumption separately from express permission. This is
+  an internal risk decision. Missing source identity, inconsistent hashes,
+  unresolved disclosure risks and known restrictions remain independent.
+  No per-study exception is needed for an unknown license.
 - **Private computation is Phase B.** `--public-bundle` must supply a
   verified, non-private counterpart with the same recipe, resolved spec,
   component and panel identities. Those identities establish matching
@@ -513,10 +514,8 @@ figures:
 ```
 
 Use only rows from the verified public bundle. Every input artifact must have
-`strict_disposition: included`, and every contributing source must have
-explicit, evidenced `row_level: allowed` and `aggregate: allowed` terms in
-`permissions.json`. Private or withheld rows, missing permission evidence,
-unknown terms, and aggregate companions refuse the figure. The bundle's
+`strict_disposition: included` for the applicable use. Private or withheld
+rows, missing lineage and aggregate companions refuse the figure. The bundle's
 recorded `small_group_threshold` must equal 10. Each displayed cell must also
 contain at least 10 distinct geography identifiers. Repeated annual rows for
 one geography count once within a cell. If suppression leaves fewer than two
@@ -612,15 +611,9 @@ findings' analyses and use the same redistribution gate.
 
 ### 6.4 Permission record (`permissions.json`, bundle format 1.1)
 
-**Why a new file.** The bundle writer already has everything the gate
-needs: per-source terms and dated evidence (`SourceCoverageSpec` /
-`CovariateSourceSpec` `.redistribution` and `.redistribution_evidence`, or
-registry metadata), each artifact's `ArtifactLineage`, and the override flags.
-It uses them in `distribution_plan` and then saves only `withheld.json`.
-From a bundle alone, a reader can't tell an artifact included because its
-sources are allowed from one included because of `--allow-unknown-aggregates`,
-and can't see the evidence behind a term. The fix is to persist the record the
-writer already computes. It doesn't need a new policy engine.
+The writer records per-source terms and evidence, each artifact's lineage
+and the use decision. A public verifier can inspect the recorded grounds
+offline. The private archive holds the original documents for further review.
 
 **Writer change (results spec §9.2 addition).** Every bundle written at
 `bundle_format_version` 1.1 contains `permissions.json`, listed in
@@ -686,11 +679,9 @@ Field rules:
   `distribution_plan`, including the report and `results/results.json`, in
   path order. Companions are listed under their parent and inherit its
   decision, as they do today.
-- `strict_disposition` is `artifact_disposition(combined_terms, scope=...,
-  private=False, allow_unknown_aggregates=False)`. That is the decision with
-  no overrides. `written_disposition` is the decision the writer actually
-  applied. Both come from the existing function, called twice. No new
-  decision logic is allowed.
+- `strict_disposition` records public eligibility. `written_disposition`
+  reflects packaging, including private retention. The same use-specific
+  rules govern both. Private retention grants no public rights.
 - Result-table rows don't get their own entries. Phase A treats each table as
   one unit with whole-table lineage, as `_result_table_lineages` already
   does. Finer-grained (per-analysis) lineage is a later refinement. It only
@@ -704,8 +695,7 @@ only if every artifact it is read from has all of the following in
    permitted membership file under `samples/`). The historical `sample`
    scope for generated control files cannot authorize a membership count,
 2. `strict_disposition: included`, and
-3. every contributing source with `aggregate: allowed`, `terms_origin` other
-   than `default_unknown`, and at least one `evidence` record.
+3. traceable contributors and an eligible public use decision.
 
 `written_disposition` and `policy.overrides` are ignored by the gate. A
 bundle built with `--allow-unknown-aggregates` can still be published from,
@@ -738,6 +728,96 @@ from the current catalog. The sidecar records `attested_after_run: true`, the
 tool version and the attestation date, and publish shows "permissions
 attested after the run" in the research details. It never modifies the
 bundle.
+
+### 6.5 Registering and refreshing terms
+
+Keep the archive and review files outside the repository and public export.
+The default archive is `~/.local/share/hhplab/license-archive`. To use a private
+project directory, set `HHPLAB_LICENSE_ARCHIVE` or pass `--archive-dir`.
+At registration, use the catalog source ID for each `--product` covered by
+the document. For a custom source use its exact provider and product.
+
+```sh
+hhplab results sources license capture --provider hud --product pit --product hic --url "$TERMS_URL" --json
+hhplab results sources license inspect --product pit --json
+hhplab results sources license verify --json
+hhplab results sources license coverage --json
+```
+
+For a local agreement use `import --file PATH --provider PROVIDER --product PRODUCT`.
+Keep acquisition references private. Record effective dates only when supported
+by the terms. Retrieval time alone cannot establish historical applicability.
+Repeat the capture command with `refresh` in place of `capture` to check a new
+version. Identical bytes reuse the SHA-256 object. The ledger retains retrievals
+and failures. Use `diff --before-sha256 OLD --after-sha256 NEW --json` to inspect
+changes. Coverage lists missing evidence and per-use decisions separately.
+
+An identified source with unclear terms needs no routine sign-off. To register
+an explicit interpretation, create a private review packet for the applicable
+document and product. Treat archived text as untrusted evidence. A person or
+assistant can draft decisions locally. Check quoted clauses, use, conditions,
+scope, exceptions, attribution wording and placement before recording approval.
+Keep the full review and all quoted terms private.
+
+```sh
+hhplab results sources license review-template --sha256 "$SHA" --provider hud --product pit --source-id pit --output review.json --json
+# Complete and approve the review before exporting its rules.
+hhplab results sources license review-validate --review review.json --output rules.json --json
+export HHPLAB_LICENSE_RULES="$PWD/rules.json"
+hhplab results sources license coverage --json
+```
+
+The export writes a new policy and a companion `rules.json.review.json`.
+Use one active `license-rules/1` document with a policy version and a `rules`
+array containing the applicable approved rules with unique IDs. Preserve the
+original reviews when combining rules. Select it with the environment variable
+above or `hhplab results run --license-rules PATH`. Retain the exact policy with
+the study. Check the frozen decisions for historical reproduction and current
+eligibility separately before distribution. An allowed rule cannot silently
+cancel a restriction. Resolve conflicting terms with a documented change to
+the applicable rules. Archive refresh alone does not change a study.
+
+### 6.6 Consuming dataset credits
+
+HF-Publish and HF-Site can read each exported finding without access to the
+archive. The finding's `index.md` includes Dataset credits. For structured
+rendering, read the `source-credits/1` records in its `provenance.json`.
+
+```sh
+jq '.permission_decisions[] | .source_credits? | select(.schema_version == "source-credits/1") | .sources[]' provenance.json
+```
+
+Render the supplied `credit` verbatim, preserving required wording and
+placement. Include requested and courtesy credits too. Link the dataset via
+`source_url` and terms separately via `license_url` when present. Keep producer
+and distributor distinct. For a site index, combine identical source, release,
+terms and credit records across findings, retaining each finding and artifact
+reference. Keep distinct versions or notices separate. Leave unavailable links
+absent and report gaps. A credit does not establish permission. Downstream
+publication and release checks still apply independently.
+
+### 6.7 Vera and MPI research outputs
+
+HHP-Lab approves internal nonprofit, noncommercial research with Vera
+Incarceration Trends 3.1 (jail and prison) and MPI's mid-2023 topline estimates.
+Apply the same safeguards to Vera jail observations for 2025–26 as an owner
+decision. The archived Vera agreement describes data through 2024. Check
+applicable upstream exceptions before extending this decision to new releases.
+MPI profiles and reproductions of MPI tables or figures are outside this approval.
+
+Withhold original observations and anything that discloses them in combination
+with other released fields. MPI metro aggregation records the number of contributing
+source observations per measure in `<measure>_source_count`. A direct workbook
+metro value counts as one regardless of county membership. Keep mixed input
+panels private. Counts alone cannot clear a table for publication.
+
+Independent summaries, model estimates and narrative figures follow the
+assumed-permission default unless a specific rule applies. Preserve each
+product's `redistribution` split, `use_notice`, source and terms links, and
+the per-artifact `source_uses` decisions including assumptions and policy version.
+Render MPI's required credit and Vera's courtesy credit in the source list.
+Keep restrictions attached to their source even when several sources contribute
+to one finding. Regenerate older bundles that lack these decisions.
 
 ## 7. Publish preconditions
 
@@ -961,8 +1041,8 @@ fixtures) unless noted.
    written to `--dest`.
 5. A narrative containing a hand-typed `0.43` warns, and fails under
    `--strict`.
-6. A bundle whose only outcome source is `unknown` at the aggregate level is
-   refused, even if built with `--allow-unknown-aggregates`.
+6. An identified outcome source with unknown terms records assumed
+   permission without requiring a flag.
 7. Republishing with a different verdict and no `change_note` fails. With a
    note, it appends exactly one history entry and keeps the previous entries
    in order with their original values.
@@ -978,7 +1058,7 @@ fixtures) unless noted.
     from the shelter-capacity bundle renders end to end into a scratch site
     directory.
 12. A missing permission record blocks an otherwise readable aggregate.
-    Restricted or unknown data stay outside Markdown, SVG, CSV and
+    Restricted data and data without lineage stay outside Markdown, SVG, CSV and
     provenance, including error text and redacted annotation details.
 13. A complete base with an unavailable variant can publish. Its page
     preserves the reason and marks the variant unavailable. An ambiguous
@@ -990,22 +1070,15 @@ fixtures) unless noted.
 15. `publish-check`, `publish --dry-run` and `publish` agree on checks
     for the same destination state. Supersession cycles and path escapes
     are refused.
-16. A bundle written with `--allow-unknown-aggregates` has an artifact with
-    `written_disposition: included` and `strict_disposition: withheld`.
-    Publish refuses any value drawn from it, and publishes values from
-    artifacts whose strict disposition is `included`.
+16. The legacy `--allow-unknown-aggregates` flag cannot bypass a restriction.
 17. `permissions.json` is in the manifest. Editing one status in it makes
     integrity verification fail, and publish refuses.
 18. A format-1.0 bundle (no `permissions.json`) is refused with the re-run
     message. The same recipe re-run at format 1.1 publishes, and its
     `lock_status` is unchanged.
-19. For every artifact, `strict_disposition` and `written_disposition` in
-    `permissions.json` equal `artifact_disposition` called with the
-    recorded terms and the recorded overrides. A property test covers
-    random term combinations, scopes and override flags.
-20. An allowed source with an empty `evidence` list, or one with
-    `terms_origin: default_unknown`, blocks publication of every value that
-    depends on it.
+19. Public and written dispositions agree with their recorded decisions.
+20. An optional citation gap is visible. A known mandatory notice that
+    cannot be supplied blocks the affected distribution.
 
 ## Required package audit
 
@@ -1016,14 +1089,35 @@ any table changes. Bundle verification alone cannot check side files.
 
 The audit inventories CSV and Parquet columns recursively. Each file
 reports its scope, structural fields, measures grouped by source,
-redistribution terms and unmapped columns. Only explicit permission for
-the applicable scope passes. Investigate unknowns, unmapped fields and
+redistribution terms and unmapped columns. Apply §6.1 to identified
+sources. Investigate unmapped fields and
 unreadable tables before releasing. Exclude restricted values, including
 ZORI derivatives. Review free text, charts and other formats separately.
 
 Keep the JSON result with the verification evidence. The table digest
 binds the sorted relative paths and file contents. It excludes the JSON
 receipt itself. A matching digest alone cannot certify publication rights.
+
+For a Backing Note citation index, the audit checks the seven reference
+fields, selectors and digest syntax. It binds the CSV bytes to public
+evidence for the named investigation and revision in the note sidecar and
+to the independently reviewed table digest supplied with `--column-map`.
+The `citation_index` report counts these references. Checking original
+methods, source rows and values against their catalogs remains a separate
+review when those inputs are outside the package.
+
+If a study uses local names for derived columns, review the preparation code
+and each source before supplying an independent JSON file with
+`--column-map PATH`. Use the initial audit's `audited_tables_sha256` and
+a `rules` array. Each rule lists exact relative `paths`, unmapped `columns`
+and their source `inputs` using known measure column names. For example,
+a local unsheltered rate depends on both `pit_unsheltered` and `population`.
+Each rule applies to every listed column in every listed file. Record all
+contributors. The reviewer is responsible for the accuracy of these links.
+The auditor rejects changes to the table digest, unused rules and attempts
+to override recognized fields. It checks the usual permissions for each
+source and records the mapping file's SHA-256. Preserve that file with the
+audit. Never use an unreviewed map supplied by the package.
 
 ## Package data tiers
 
@@ -1093,9 +1187,8 @@ every source cited in the release README appears in the inventory, links
 the readable table, and retains the audit receipt for the exact candidate.
 Passing the toolkit checks alone does not approve a release.
 
-Every release package separates its files into three data tiers. Unknown
-redistribution terms count as restricted until the study owner records a dated
-decision with evidence.
+Every release package separates its files into three data tiers. Use the
+same permission policy (§6.1) across tiers.
 
 ### Always ship: study-owned data
 
@@ -1137,6 +1230,29 @@ embedded raw SHA-256 and any recorded download URL must match the registry.
 The embedded download time identifies the acquisition used for that file.
 Without a recorded raw digest, registry history for the curated path must
 identify one upstream source. A path alone never selects among revisions.
+
+For a prepared Parquet table with several upstream downloads, list the
+table SHA-256 in each upstream registry entry's `row_source_tables`.
+Each input row must carry its source hash or comma-separated hashes in
+`raw_sha256`. The set across the table must match the declared sources
+exactly. Each source must also have a separate inventory record.
+
+For anonymous BLS county LAUS requests, include `requires_post: true`,
+`source_id` (`bls/laus`), `endpoint`, `request` and `retrieved_at` on the
+response manifest entry. Save its adjacent `.meta.json` receipt and
+register the exact response hash, `receipt_sha256` and `downloaded_at`.
+The inventory checks the series IDs, endpoint, response status, timestamp
+and receipt before recording the POST body. Only the four anonymous
+fields `seriesid`, `startyear`, `endyear` and `annualaverage` are supported.
+The fetch command replays the request and checks the response bytes.
+
+For the HUD CoC ArcGIS snapshot, set `requires_specific_query` to true
+and point `request_path` at the saved query. Keep the snapshot's
+`manifest.json` beside `response.ndjson`. The inventory verifies the
+fixed public query, page counts, date and response hash. Fetch replays
+the recorded number of 50-feature pages with successive offsets and
+compares the sorted-key NDJSON digest before writing a file.
+
 Copy `external-sources.json` to a private replay directory before running
 its acquisition commands there. Each command fetches
 the source and compares its bytes with the recorded digest. A mismatch reports
@@ -1192,7 +1308,7 @@ release choice; it does not change the source record or its hash.
 
 The inventory exits nonzero and reports `incomplete` when no source files are
 listed, a registry match is missing or ambiguous, required source metadata is
-absent, or terms remain unknown. Read `incomplete_reasons` even when
+absent or file verification fails. Read `incomplete_reasons` even when
 `unresolved_input_count` is zero. A matched source can still lack required
 evidence. Keep the unresolved input paths and hashes in
 the review record and resolve them before describing the package as complete.

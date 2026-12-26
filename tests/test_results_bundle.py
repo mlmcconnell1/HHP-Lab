@@ -24,10 +24,14 @@ from hhplab.results.bundle import (
 from hhplab.results.lineage import ArtifactLineage
 from hhplab.schema.redistribution import (
     ArtifactScope,
+    LicensePolicy,
+    LicenseRule,
     PermissionSource,
     PermissionTermsOrigin,
     RedistributionEvidence,
+    RuleStatus,
     SourceRedistribution,
+    UseCategory,
 )
 from hhplab.schema.results import (
     LEGACY_BUNDLE_FORMAT_VERSION,
@@ -188,6 +192,7 @@ def _payload(
         ),
     )
     tables = copy.deepcopy(RESULT_ROWS)
+    tables["lagged_associations"] = []
     return BundlePayload(
         recipe_id="portable-demo",
         run_id="run-abc",
@@ -295,6 +300,12 @@ def test_bundle_roundtrip_hashes_schemas_and_relative_replay_paths(tmp_path):
     assert loaded.execution["input_measures"]["cbsa"]["population"]["unit"] == "persons"
     assert loaded.execution["tolerance"] == {"atol": 1e-10, "rtol": 1e-9}
     assert loaded.result_tables == source.result_tables
+    assert "results/lagged_associations.parquet" in {
+        item["path"] for item in result.manifest.files
+    }
+    assert not any(item["path"].startswith("figures/") for item in result.manifest.files)
+    assert (moved / "tables" / "lagged_associations.csv").is_file()
+    assert (moved / "tables" / "lagged_associations.html").is_file()
     assert loaded.permissions is not None
     assert loaded.manifest_sha256 == result.manifest_sha256
     assert loaded.measures == source.measures
@@ -310,6 +321,102 @@ def test_bundle_roundtrip_hashes_schemas_and_relative_replay_paths(tmp_path):
     assert panel_frames["cbsa"].to_dict(orient="records") == [
         {"geo_id": "x", "year": 2020, "value": 7.0}
     ]
+
+
+def test_declared_figure_is_offline_lineaged_and_inventory_hashed(tmp_path):
+    source = _payload(source_terms={
+        "panel-source": PUBLIC, "aggregate-source": PUBLIC, "regression-source": PUBLIC,
+    })
+    table_lineage = dict(source.result_table_lineage)
+    table_lineage["regression_estimates"] = ArtifactLineage(
+        bundle_module.RESULT_TABLE_PATHS["regression_estimates"],
+        ("regression-source",), ArtifactScope.AGGREGATE,
+    )
+    source = replace(
+        source,
+        result_table_lineage=table_lineage,
+        figures=(
+            {
+                "id": "main-estimates",
+                "kind": "estimate_plot",
+                "analysis": "fit",
+                "variant": "base",
+                "title": "Estimated effects",
+            },
+        ),
+        figure_lineage={
+            "main-estimates": ArtifactLineage(
+                "figures/main-estimates.svg",
+                ("aggregate-source",),
+                ArtifactScope.AGGREGATE,
+            )
+        },
+    )
+    result = BundleWriter(tmp_path / "figured").write(source)
+
+    paths = {item["path"] for item in result.manifest.files}
+    assert {"figures/main-estimates.svg", "figures/main-estimates.json"} <= paths
+    html = (tmp_path / "figured" / "report" / "index.html").read_text()
+    assert "../figures/main-estimates.svg" in html
+    assert "<script" not in html
+    for record in result.manifest.files:
+        contents = (tmp_path / "figured" / record["path"]).read_bytes()
+        assert hashlib.sha256(contents).hexdigest() == record["sha256"]
+    figure_records = {
+        item["path"]: item
+        for item in result.manifest.files
+        if item["path"].startswith("figures/")
+    }
+    assert figure_records["figures/main-estimates.svg"]["role"] == "figure"
+    assert "aggregate-source" in source.figure_lineage["main-estimates"].sources
+    permission_by_path = {
+        item.path: item for item in read_bundle(tmp_path / "figured").permissions.artifacts
+    }
+    assert permission_by_path["figures/main-estimates.svg"].sources == (
+        "aggregate-source", "regression-source"
+    )
+
+
+def test_denied_figure_and_its_companions_are_not_written(tmp_path):
+    source = _payload(source_terms={
+        "panel-source": PUBLIC,
+        "aggregate-source": PUBLIC,
+        "denied-source": SourceRedistribution("restricted", "restricted"),
+    })
+    source = replace(
+        source,
+        figures=({"id": "private-estimates", "kind": "estimate_plot", "analysis": "fit"},),
+        figure_lineage={"private-estimates": ArtifactLineage(
+            "figures/private-estimates.svg", ("denied-source",), ArtifactScope.ROW_LEVEL,
+            companions=("figures/private-sidecar.json",),
+        )},
+    )
+    root = tmp_path / "denied-figure"
+    result = BundleWriter(root).write(source)
+
+    paths = {item["path"] for item in result.manifest.files}
+    assert not any(path.startswith("figures/") for path in paths)
+    assert not (root / "figures" / "private-estimates.svg").exists()
+    assert not (root / "figures" / "private-estimates.json").exists()
+    assert not (root / "figures" / "private-sidecar.json").exists()
+    assert "withheld under source redistribution terms" in (
+        root / "report" / "index.html"
+    ).read_text()
+
+
+def test_four_table_recipe_remains_writable_without_lagged_table(tmp_path):
+    source = _payload()
+    result_tables = dict(source.result_tables)
+    report_tables = dict(source.report_tables)
+    result_tables.pop("lagged_associations")
+    report_tables.pop("lagged_associations")
+    source = replace(source, result_tables=result_tables, report_tables=report_tables)
+
+    result = BundleWriter(tmp_path / "four-table").write(source)
+
+    paths = {item["path"] for item in result.manifest.files}
+    assert "results/lagged_associations.parquet" not in paths
+    assert not (tmp_path / "four-table" / "tables" / "lagged_associations.csv").exists()
 
 
 def test_legacy_reader_accepts_bundles_without_permission_measure_or_annotation_docs(tmp_path):
@@ -574,6 +681,10 @@ def test_zori_denominator_lineage_withholds_derived_and_sample_artifacts(tmp_pat
                 ArtifactScope.ROW_LEVEL,
                 artifact.lineage.replay_dependencies,
                 artifact.lineage.companions,
+                transformations=(
+                    "per_capita", "reconstructable:panel-source", "reconstructable:zori"
+                ),
+                use_category="transformed_observations",
             ),
         )
         if artifact.path.startswith(("derived/", "samples/"))
@@ -657,12 +768,12 @@ def test_denied_aggregate_data_never_reaches_json_or_html(tmp_path):
     assert "README.md" not in withheld_paths
 
 
-def test_unknown_aggregate_requires_override_and_private_includes_restricted_rows(tmp_path):
+def test_unknown_aggregate_is_assumed_permitted_and_private_includes_restricted_rows(tmp_path):
     unknown = SourceRedistribution("unknown", "unknown")
     withheld = BundleWriter(tmp_path / "unknown").write(
         _payload(source_terms={"aggregate-source": unknown})
     )
-    assert "results/regression_estimates.parquet" not in {
+    assert "results/regression_estimates.parquet" in {
         item["path"] for item in withheld.manifest.files
     }
 
@@ -678,7 +789,7 @@ def test_unknown_aggregate_requires_override_and_private_includes_restricted_row
         for item in allowed_record.artifacts
         if item.path == "results/regression_estimates.parquet"
     )
-    assert allowed_estimate.strict_disposition.value == "withheld"
+    assert allowed_estimate.strict_disposition.value == "included"
     assert allowed_estimate.written_disposition.value == "included"
 
     private = BundleWriter(tmp_path / "private").write(
@@ -690,6 +801,31 @@ def test_unknown_aggregate_requires_override_and_private_includes_restricted_row
     assert private.manifest.private is True
     assert private.manifest.statuses.distribution_status is DistributionStatus.PRIVATE
     assert "panels/cbsa.parquet" in {item["path"] for item in private.manifest.files}
+
+
+def test_frozen_model_output_policy_withholds_companions_and_replays(tmp_path):
+    policy = LicensePolicy("reviewed/2026-12", (
+        LicenseRule("model-deny", "aggregate-source", UseCategory.MODEL_OUTPUTS,
+                    RuleStatus.RESTRICTED),
+    ))
+    payload = replace(
+        _payload(source_terms={"panel-source": PUBLIC, "aggregate-source": PUBLIC}),
+        license_policy=policy,
+    )
+    result = BundleWriter(tmp_path / "bundle").write(payload)
+    paths = {item["path"] for item in result.manifest.files}
+    assert "results/regression_estimates.parquet" not in paths
+    assert "tables/coefficients.csv" not in paths
+    loaded = read_bundle(tmp_path / "bundle")
+    estimate = next(
+        item for item in loaded.permissions.artifacts
+        if item.path == "results/regression_estimates.parquet"
+    )
+    assert estimate.strict_use_decision.use is UseCategory.MODEL_OUTPUTS
+    assert loaded.permissions.license_policy.policy_version == "reviewed/2026-12"
+    from hhplab.results.verify import verify_bundle
+
+    assert verify_bundle(tmp_path / "bundle").integrity == "pass"
 
 
 def test_bundle_writer_refuses_to_overwrite_and_marks_interrupted_packaging(tmp_path, monkeypatch):
