@@ -40,6 +40,7 @@ def resolve_sample(
     mask_provenance: pd.DataFrame | None = None,
     annotation_provenance: pd.DataFrame | None = None,
     base_membership: Mapping[str, Any] | None = None,
+    upstream_memberships: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Resolve a normalized analysis or sample-group context over a full panel.
 
@@ -69,6 +70,7 @@ def resolve_sample(
     weights = normalized["weight_columns"]
     fixed_effects = normalized["fixed_effects"]
     sample = normalized["sample"]
+    source_keys = tuple(normalized["upstream_keys"])
     needed = list(dict.fromkeys([*required, *normalized["predicate_columns"], *fixed_effects]))
     missing_columns = [column for column in needed if column not in panel.columns]
     if missing_columns:
@@ -101,8 +103,93 @@ def resolve_sample(
             masks=masks,
             geo_key=geo_key,
             time_key=time_key,
+            apply_iterative_drops=not source_keys,
         )
 
+    upstream_memberships = upstream_memberships or {}
+    if set(upstream_memberships) != set(source_keys):
+        missing = sorted(set(source_keys) - set(upstream_memberships))
+        extra = sorted(set(upstream_memberships) - set(source_keys))
+        raise SampleResolutionError(
+            f"upstream memberships do not match planned sample_from keys; "
+            f"missing={missing}, extra={extra}",
+            code="sample_dependency_error",
+        )
+    if source_keys:
+        current_keys = _panel_key_index(panel, geo_key, time_key)
+        upstream_decisions: list[
+            dict[tuple[tuple[type, Any], tuple[type, Any]], tuple[bool, str | None]]
+        ] = []
+        for source_key in source_keys:
+            upstream = upstream_memberships[source_key]
+            if (
+                upstream.get("panel_identity") != normalized["panel_identity"]
+                or upstream.get("geo_key") != geo_key
+                or upstream.get("time_key") != time_key
+            ):
+                raise SampleResolutionError(
+                    f"upstream membership {source_key!r} has incompatible panel identity or keys",
+                    code="sample_dependency_error",
+                )
+            membership = upstream.get("membership")
+            if not isinstance(membership, pd.DataFrame):
+                raise SampleResolutionError(
+                    f"upstream membership {source_key!r} is missing its audit frame",
+                    code="sample_dependency_error",
+                )
+            upstream_keys = _panel_key_index(membership, geo_key, time_key)
+            if len(set(upstream_keys)) != len(upstream_keys):
+                raise SampleResolutionError(
+                    f"upstream membership {source_key!r} contains duplicate keys",
+                    code="sample_dependency_error",
+                )
+            if len(upstream_keys) != len(current_keys) or set(upstream_keys) != set(current_keys):
+                raise SampleResolutionError(
+                    f"upstream membership {source_key!r} has a different panel key set",
+                    code="sample_dependency_error",
+                )
+            decisions_by_key = {}
+            for key, row in zip(upstream_keys, membership.itertuples(index=False), strict=True):
+                if not isinstance(row.included, (bool, np.bool_)):
+                    raise SampleResolutionError(
+                        f"upstream membership {source_key!r} has non-boolean inclusion values",
+                        code="sample_dependency_error",
+                    )
+                if row.included:
+                    if row.reason is not None and row.reason is not pd.NA:
+                        raise SampleResolutionError(
+                            f"upstream membership {source_key!r} has a reason for an included row",
+                            code="sample_dependency_error",
+                        )
+                    decisions_by_key[key] = (True, None)
+                elif not isinstance(row.reason, str) or not row.reason:
+                    raise SampleResolutionError(
+                        f"upstream membership {source_key!r} has an excluded row without a reason",
+                        code="sample_dependency_error",
+                    )
+                else:
+                    decisions_by_key[key] = (False, row.reason)
+            upstream_decisions.append(decisions_by_key)
+        for position, key in enumerate(current_keys):
+            if decisions[position][0]:
+                for source_key, source_decisions in zip(
+                    source_keys, upstream_decisions, strict=True
+                ):
+                    included, reason = source_decisions[key]
+                    if not included:
+                        decisions[position] = (False, f"upstream:{source_key}:{reason}")
+                        break
+        _iterative_drops(
+            panel,
+            decisions,
+            fixed_effects=fixed_effects,
+            min_obs_per_geography=_positive_integer(
+                sample.get("min_obs_per_geography", 1), "min_obs_per_geography"
+            ),
+            drop_singletons=bool(sample.get("drop_singletons", bool(fixed_effects)))
+            and bool(fixed_effects),
+            geo_key=geo_key,
+        )
     sample_source = normalized["sample_source"]
     membership = pd.DataFrame(
         {
@@ -153,6 +240,8 @@ def resolve_sample(
         annotation_dependencies.update(
             base_membership.get("annotations", {}).get("dependencies", ())
         )
+    for upstream in upstream_memberships.values():
+        annotation_dependencies.update(upstream.get("annotations", {}).get("dependencies", ()))
     annotation_counts = Counter(dependency[3] for dependency in annotation_dependencies)
     annotation_keys = tuple(sorted(annotation_counts))
     exclusions = Counter(reason for included, reason in decisions if not included)
@@ -170,6 +259,7 @@ def resolve_sample(
         "predicate_columns": tuple(normalized["predicate_columns"]),
         "sample_spec": dict(sample),
         "sample_source": sample_source,
+        "upstream_keys": source_keys,
         "n_panel": len(panel),
         "n_included": len(included_positions),
         "n_excluded": len(panel) - len(included_positions),
@@ -266,6 +356,13 @@ def _normalize_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
         "sample_source": _required_string(plan, "sample_source", "sample plan"),
         "context_key": plan.get("group_context_key") or plan.get("result_key"),
         "base_membership_key": plan.get("base_membership_key"),
+        "upstream_keys": _string_list(
+            plan.get(
+                "upstream_keys",
+                plan.get("sample_from", (plan.get("effective_spec") or {}).get("sample_from", [])),
+            ),
+            "upstream_keys",
+        ),
     }
 
 
@@ -280,6 +377,7 @@ def _resolve_decisions(
     masks: pd.DataFrame,
     geo_key: str,
     time_key: str,
+    apply_iterative_drops: bool = True,
 ) -> list[tuple[bool, str | None]]:
     count = len(panel)
     years = _year_selection(sample.get("years"))
@@ -373,17 +471,18 @@ def _resolve_decisions(
                     decisions[position] = (False, "invalid_weight")
                     break
 
-    _iterative_drops(
-        panel,
-        decisions,
-        fixed_effects=fixed_effects,
-        min_obs_per_geography=_positive_integer(
-            sample.get("min_obs_per_geography", 1), "min_obs_per_geography"
-        ),
-        drop_singletons=bool(sample.get("drop_singletons", bool(fixed_effects)))
-        and bool(fixed_effects),
-        geo_key=geo_key,
-    )
+    if apply_iterative_drops:
+        _iterative_drops(
+            panel,
+            decisions,
+            fixed_effects=fixed_effects,
+            min_obs_per_geography=_positive_integer(
+                sample.get("min_obs_per_geography", 1), "min_obs_per_geography"
+            ),
+            drop_singletons=bool(sample.get("drop_singletons", bool(fixed_effects)))
+            and bool(fixed_effects),
+            geo_key=geo_key,
+        )
     return decisions
 
 

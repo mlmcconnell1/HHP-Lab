@@ -23,6 +23,7 @@ from typing import Any
 LEGACY_BUNDLE_FORMAT_VERSION = "1.0"
 BUNDLE_FORMAT_VERSION = "1.1"
 RESULTS_SCHEMA_VERSION = "1.0"
+IV_EVIDENCE_VERSION = "1.0"
 LEDGER_SCHEMA_VERSION = "1.0"
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
@@ -114,9 +115,10 @@ RESULTS_CAPABILITIES: Mapping[str, CapabilityContract] = {
         CapabilityContract("absorbed_fixed_effects", phase=1, available=True),
         CapabilityContract("hc1", phase=1, available=True),
         CapabilityContract("clustered_cr1", phase=1, available=True),
-        CapabilityContract("wild_cluster_bootstrap_ci", phase=2, available=False),
-        CapabilityContract("lagged_association", phase=2, available=False),
-        CapabilityContract("weighted_descriptive", phase=2, available=False),
+        CapabilityContract("wild_cluster_bootstrap_ci", phase=2, available=True),
+        CapabilityContract("estimate_plot", phase=2, available=True),
+        CapabilityContract("lagged_association", phase=2, available=True),
+        CapabilityContract("weighted_descriptive", phase=2, available=True),
     )
 }
 
@@ -810,7 +812,7 @@ def _columns(names: Sequence[str], *, nullable: Iterable[str] = ()) -> tuple[Col
 
 
 def _column_type(name: str) -> str:
-    if name in {"n", "n_clusters", "design_rank", "k_dof", "df_resid"}:
+    if name in {"n", "lag", "n_clusters", "design_rank", "k_dof", "df_resid"}:
         return "integer"
     if name in {
         "estimate",
@@ -824,6 +826,7 @@ def _column_type(name: str) -> str:
         "r2_within",
         "value",
         "r",
+        "correlation",
     }:
         return "number"
     if name == "absorbed":
@@ -834,7 +837,7 @@ def _column_type(name: str) -> str:
 RESULT_TABLE_SCHEMAS: Mapping[str, ResultTableSchema] = {
     "regression_estimates": ResultTableSchema(
         "regression_estimates",
-        _columns(REGRESSION_ESTIMATE_COLUMNS, nullable={"p", "p_reason"}),
+        _columns(REGRESSION_ESTIMATE_COLUMNS, nullable={"p", "p_reason", "ci_lo", "ci_hi"}),
     ),
     "regression_fit": ResultTableSchema(
         "regression_fit",
@@ -851,7 +854,47 @@ RESULT_TABLE_SCHEMAS: Mapping[str, ResultTableSchema] = {
         "correlations",
         _columns(CORRELATION_COLUMNS, nullable={"r", "reason"}),
     ),
+    "lagged_associations": ResultTableSchema(
+        "lagged_associations",
+        _columns(LAGGED_ASSOCIATIONS_COLUMNS, nullable={"correlation", "reason"}),
+    ),
 }
+
+
+def iv_evidence_record(
+    result_key: str, spec: Mapping[str, Any], evidence: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Bind first-stage and AR evidence to one exact effective result."""
+    _require_exact_keys(
+        evidence,
+        required={
+            "status", "method", "endogenous", "instruments", "inference_method",
+            "cluster_count", "bootstrap", "first_stage", "anderson_rubin",
+        },
+        context=result_key,
+    )
+    first = _require_mapping(evidence["first_stage"], context="first_stage")
+    ar = _require_mapping(evidence["anderson_rubin"], context="anderson_rubin")
+    inference = spec["inference"]
+    if (
+        evidence["method"] != "2sls"
+        or spec["estimator"] != "2sls"
+        or evidence["endogenous"] != list(spec["endogenous"])
+        or evidence["instruments"] != list(spec["instruments"])
+        or first["excluded_instruments"] != evidence["instruments"]
+        or first["numerator_df"] != len(evidence["instruments"])
+        or evidence["inference_method"] != inference["method"]
+        or ar["inference_method"] != inference["method"]
+        or ar["bootstrap"] != evidence["bootstrap"]
+    ):
+        raise ResultContractError(f"IV evidence does not match the plan for {result_key}")
+    if inference["method"] == "wild_cluster_bootstrap":
+        bootstrap = _require_mapping(evidence["bootstrap"], context="bootstrap")
+        if any(bootstrap[key] != inference[key] for key in ("seed", "reps")):
+            raise ResultContractError(f"Bootstrap settings differ for {result_key}")
+    record = {"schema_version": IV_EVIDENCE_VERSION, "result_key": result_key, **evidence}
+    _validate_json_value(record, path=result_key)
+    return record
 
 
 def validate_result_rows(table_name: str, rows: Sequence[Mapping[str, Any]]) -> None:
@@ -889,6 +932,8 @@ def _validate_column_value(value: Any, column: ColumnContract, *, table_name: st
                 "classical",
                 "hc1",
                 "clustered",
+                "cr2",
+                "cv3",
                 "wild_cluster_bootstrap",
             },
             ("correlations", "kind"): {"pearson", "spearman"},
@@ -911,6 +956,10 @@ def _validate_column_value(value: Any, column: ColumnContract, *, table_name: st
             raise ResultContractError(f"{name} must be strictly between 0 and 1")
         if column.name == "p" and not 0 <= value <= 1:
             raise ResultContractError(f"{name} must be between 0 and 1")
+        if column.name in {"r", "correlation"} and not -1 <= value <= 1:
+            raise ResultContractError(f"{name} must be between -1 and 1")
+    if column.name == "lag" and value == 0:
+        raise ResultContractError(f"{name} must be positive")
     elif column.value_type == "string_array":
         if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
             raise ResultContractError(f"{name} must be an array of strings")
@@ -927,6 +976,7 @@ def _validate_row_status(table_name: str, row: Mapping[str, Any], *, row_number:
         ),
         "descriptive_stats": (("value", "status", "reason"),),
         "correlations": (("r", "status", "reason"),),
+        "lagged_associations": (("correlation", "status", "reason"),),
     }.get(table_name, ())
     for value_name, status_name, reason_name in status_columns:
         value = row[value_name]
@@ -948,8 +998,14 @@ def _validate_row_status(table_name: str, row: Mapping[str, Any], *, row_number:
             raise ResultContractError(
                 f"{table_name} row {row_number}: invalid {status_name} {status!r}"
             )
-    if table_name == "regression_estimates" and row["ci_lo"] > row["ci_hi"]:
-        raise ResultContractError(f"regression_estimates row {row_number}: ci_lo must be <= ci_hi")
+    if table_name == "regression_estimates":
+        if row["ci_lo"] is None or row["ci_hi"] is None:
+            if row["inference_method"] != "wild_cluster_bootstrap":
+                raise ResultContractError("only inverted bootstrap intervals may omit a bound")
+        elif row["ci_lo"] > row["ci_hi"]:
+            raise ResultContractError(
+                f"regression_estimates row {row_number}: ci_lo must be <= ci_hi"
+            )
 
 
 def aggregate_diagnostics_status(statuses: Iterable[str | DiagnosticStatus]) -> DiagnosticsStatus:

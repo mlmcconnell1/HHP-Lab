@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from numbers import Real
 from pathlib import Path
@@ -117,6 +118,12 @@ def describe_resolved_sample(
             for column in target_columns:
                 values = _descriptive_values(sample.frame[column].iloc[positions], column=column)
                 has_null = len(values) != len(positions)
+                weight_values = None
+                if weights not in (None, "none"):
+                    weight_values = _descriptive_values(
+                        sample.frame[weights].iloc[positions], column=weights
+                    )
+                    has_null = has_null or len(weight_values) != len(positions)
                 if statistic == "n":
                     value, status, reason = len(values), "evaluated", None
                 elif not values:
@@ -125,7 +132,7 @@ def describe_resolved_sample(
                     value, status, reason = None, "not_evaluated", "missing_input"
                 else:
                     value, status, reason = _descriptive_value(
-                        statistic, values, threshold=threshold
+                        statistic, values, threshold=threshold, weights=weight_values
                     )
                 if not len(sample.frame) and statistic != "n":
                     value, status, reason = None, "not_evaluated", "empty_sample"
@@ -164,7 +171,9 @@ def _validate_resolved_request(
     if not isinstance(variant_id, str) or not variant_id.strip():
         raise AnalysisError("variant_id must be a non-empty string")
     if weights not in (None, "none"):
-        raise AnalysisError("capability_unavailable: weighted descriptive analyses are unsupported")
+        if not isinstance(weights, str) or weights not in sample.frame:
+            raise AnalysisError(f"descriptive weight column {weights!r} is missing")
+        _validate_analytic_weights(sample.frame[weights], column=weights)
     selected = _column_list(columns, "columns")
     missing = [column for column in selected if column not in sample.frame]
     if missing:
@@ -237,35 +246,121 @@ def _descriptive_values(series: pd.Series, *, column: str) -> list[float]:
 
 
 def _descriptive_value(
-    statistic: str, values: list[float], *, threshold: float | None
+    statistic: str,
+    values: list[float],
+    *,
+    threshold: float | None,
+    weights: list[float] | None = None,
 ) -> tuple[int | float | None, str, str | None]:
     if statistic == "n":
         return len(values), "evaluated", None
     if not values:
         return None, "not_evaluated", "no_valid_observations"
+    if weights is not None and (
+        len(weights) != len(values) or any(weight <= 0 for weight in weights)
+    ):
+        return None, "not_evaluated", "invalid_weights"
+    normalized_weights = _normalized_weights(weights) if weights is not None else None
     if statistic == "mean":
-        result = float(np.mean(values))
+        result = (
+            _weighted_mean(values, normalized_weights)
+            if normalized_weights is not None
+            else float(np.mean(values))
+        )
     elif statistic == "sd":
         if len(values) < 2:
             return None, "not_evaluated", "insufficient_observations"
-        result = float(np.std(values, ddof=1))
+        if weights is None:
+            result = float(np.std(values, ddof=1))
+        else:
+            correction = 1.0 - math.fsum(weight * weight for weight in normalized_weights)
+            if correction <= 0:
+                return None, "not_evaluated", "insufficient_effective_observations"
+            mean = _weighted_mean(values, normalized_weights)
+            variance = math.fsum(
+                weight * (value - mean) ** 2
+                for value, weight in zip(values, normalized_weights, strict=True)
+            ) / correction
+            result = float(np.sqrt(variance))
     elif statistic == "min":
         result = min(values)
     elif statistic == "max":
         result = max(values)
     elif statistic in _QUANTILES:
-        result = float(np.quantile(values, _QUANTILES[statistic], method="linear"))
+        if weights is None:
+            result = float(np.quantile(values, _QUANTILES[statistic], method="linear"))
+        else:
+            result = _weighted_quantile(values, normalized_weights, _QUANTILES[statistic])
     elif statistic == "share_gte":
         assert threshold is not None
-        result = sum(value >= threshold for value in values) / len(values)
+        result = (
+            math.fsum(
+                weight
+                for value, weight in zip(values, normalized_weights, strict=True)
+                if value >= threshold
+            )
+            if weights is not None
+            else sum(value >= threshold for value in values) / len(values)
+        )
     elif statistic == "share_lte":
         assert threshold is not None
-        result = sum(value <= threshold for value in values) / len(values)
+        result = (
+            math.fsum(
+                weight
+                for value, weight in zip(values, normalized_weights, strict=True)
+                if value <= threshold
+            )
+            if weights is not None
+            else sum(value <= threshold for value in values) / len(values)
+        )
     else:
         raise AnalysisError(f"unsupported descriptive statistic: {statistic!r}")
     if not np.isfinite(result):
         return None, "not_evaluated", "nonfinite_arithmetic"
     return result, "evaluated", None
+
+
+def _validate_analytic_weights(series: pd.Series, *, column: str) -> None:
+    values = _descriptive_values(series, column=column)
+    if len(values) != len(series):
+        raise AnalysisError(f"analytic weight column {column!r} cannot contain missing values")
+    if any(value <= 0 for value in values):
+        raise AnalysisError(f"analytic weight column {column!r} must be strictly positive")
+
+
+def _normalized_weights(weights: list[float]) -> list[float]:
+    """Normalize positive finite weights before any weighted summation."""
+    scale = max(weights)
+    scaled = [weight / scale for weight in weights]
+    total = math.fsum(scaled)
+    normalized = [weight / total for weight in scaled]
+    if any(weight == 0 for weight in normalized):
+        raise AnalysisError("analytic weights have a ratio too small for stable normalization")
+    return normalized
+
+
+def _weighted_mean(values: list[float], normalized_weights: list[float]) -> float:
+    return math.fsum(
+        value * weight
+        for value, weight in zip(values, normalized_weights, strict=True)
+    )
+
+
+def _weighted_quantile(values: list[float], weights: list[float], quantile: float) -> float:
+    """Interpolate at normalized analytic-weight midpoint positions."""
+    order = np.argsort(np.asarray(values, dtype=float), kind="stable")
+    sorted_values = np.asarray(values, dtype=float)[order]
+    sorted_weights = np.asarray(_normalized_weights(weights), dtype=float)[order]
+    positions = np.cumsum(sorted_weights) - sorted_weights / 2
+    return float(
+        np.interp(
+            quantile,
+            positions,
+            sorted_values,
+            left=sorted_values[0],
+            right=sorted_values[-1],
+        )
+    )
 
 
 def _json_group_value(value: Any) -> Any:

@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from .contracts import (
     AnalysisError,
@@ -24,15 +25,18 @@ from .estimation import (
     _parse_inference_terms,
     _WeightedRegressionFit,
 )
+from .iv import anderson_rubin_resolved_sample
 from .model import (
     _fixed_effect_dummies,
     _standardize_model_columns,
+    build_absorbed_design,
 )
 from .persistence import _persist_result, _read_panel, _require_columns
 from .readiness import check_regression_readiness
 from .resampling import (
     _permutation_p_values,
     _warn_if_permutation_model_has_correlated_controls,
+    _wild_cluster_bootstrap_intervals,
     _wild_cluster_bootstrap_p_values,
 )
 
@@ -48,9 +52,15 @@ def regress_resolved_frame(
     controls: list[str] | tuple[str, ...] = (),
     fixed_effects: list[str] | tuple[str, ...] = (),
     weights: str | None = None,
-    inference_method: Literal["classical", "hc1", "clustered"] = "classical",
+    inference_method: Literal[
+        "classical", "hc1", "clustered", "cr2", "cv3", "wild_cluster_bootstrap"
+    ] = "classical",
     cluster_by: str | None = None,
     ci_level: float = 0.95,
+    reps: int = 999,
+    seed: int = 0,
+    weight_type: Literal["auto", "rademacher", "webb"] = "auto",
+    cluster_roster: tuple[str, ...] | None = None,
     base_term_by_effective_term: dict[str, str] | None = None,
 ) -> ResolvedRegressionResult:
     """Estimate regression on an exact resolved sample without filtering rows."""
@@ -68,6 +78,15 @@ def regress_resolved_frame(
     controls = tuple(controls)
     fixed_effects = tuple(fixed_effects)
     terms = (*predictors, *controls)
+    if inference_method in {"cr2", "cv3"} and weights is not None:
+        raise AnalysisError(
+            f"{inference_method} inference does not support analytic weights; "
+            "remove weights or use classical, hc1, or clustered inference"
+        )
+    if cluster_roster is not None and inference_method != "wild_cluster_bootstrap":
+        raise AnalysisError(
+            "cluster_roster is only supported with wild_cluster_bootstrap inference"
+        )
     if "(intercept)" in terms:
         raise AnalysisError("'(intercept)' is reserved for the fitted intercept")
     if base_term_by_effective_term is None:
@@ -86,6 +105,9 @@ def regress_resolved_frame(
     except (TypeError, ValueError) as exc:
         raise AnalysisError(f"sample_contract_violation: {exc}") from exc
     expected_keys = sample.row_keys
+    readiness_method = (
+        "clustered" if inference_method == "wild_cluster_bootstrap" else inference_method
+    )
     try:
         readiness = check_regression_readiness(
             sample,
@@ -95,7 +117,7 @@ def regress_resolved_frame(
             fixed_effects=fixed_effects,
             weights=weights,
             cluster_by=cluster_by,
-            inference_method=inference_method,
+            inference_method=readiness_method,
         )
     except ValueError as exc:
         if "row_keys must exactly match" in str(exc) or "missing key column" in str(exc):
@@ -104,9 +126,14 @@ def regress_resolved_frame(
     _validate_regression_row_alignment(sample, readiness.design, expected_keys)
     fit = _fit_wls(
         design=readiness.design,
-        inference_method=inference_method,
+        inference_method=readiness_method,
         clusters=sample.frame[cluster_by].rename(cluster_by) if cluster_by else None,
         ci_level=ci_level,
+        nuisance_basis=(
+            _weighted_fe_basis(sample.frame, fixed_effects, readiness.design.normalized_weights)
+            if inference_method in {"cr2", "cv3"} and fixed_effects
+            else None
+        ),
     )
     _validate_fit_row_alignment(sample, fit, expected_keys)
 
@@ -120,6 +147,31 @@ def regress_resolved_frame(
         ci_level=ci_level,
         inference_method=inference_method,
     )
+    if inference_method == "wild_cluster_bootstrap":
+        if cluster_by is None:
+            raise AnalysisError("wild_cluster_bootstrap inference requires cluster_by")
+        bootstrap = _wild_cluster_bootstrap_intervals(
+            design=readiness.design,
+            clusters=sample.frame[cluster_by].rename(cluster_by),
+            terms=tuple(term for term in fit.terms if term != "(intercept)"),
+            ci_level=ci_level,
+            reps=reps,
+            seed=seed,
+            weight_type=weight_type,
+            cluster_roster=cluster_roster,
+            fe_basis=_weighted_fe_basis(
+                sample.frame, fixed_effects, readiness.design.normalized_weights
+            ),
+        )
+        for row in estimate_rows:
+            term = row["term"]
+            if term == "(intercept)":
+                continue
+            row["p"] = bootstrap.p_values[term]
+            row["p_status"] = "evaluated" if row["p"] is not None else "not_evaluated"
+            row["p_reason"] = None if row["p"] is not None else "wcr_degenerate_draws"
+            row["ci_lo"], row["ci_hi"] = bootstrap.intervals[term]
+            row["ci_method"] = "bootstrap_test_inversion"
     fit_row = {
         "analysis": analysis,
         "variant": variant,
@@ -145,6 +197,13 @@ def regress_resolved_frame(
         normalized_weights=readiness.design.normalized_weights,
         sample_group=sample_source,
     )
+    if inference_method == "wild_cluster_bootstrap":
+        design_evidence["wild_cluster_bootstrap"] = {
+            "seed": seed,
+            "reps": reps,
+            "weight_type": bootstrap.weight_type,
+            "grid": bootstrap.grid,
+        }
     execution = AnalysisExecutionResult(
         status="complete",
         consumed_row_keys=expected_keys,
@@ -160,6 +219,283 @@ def regress_resolved_frame(
         warnings=readiness.warnings,
         design_evidence={sample_key: design_evidence},
     )
+
+
+def iv_regress_resolved_frame(
+    sample: ResolvedSampleFrame,
+    *,
+    analysis: str,
+    variant: str = "base",
+    sample_group: str | None = None,
+    outcome: str,
+    predictors: list[str] | tuple[str, ...],
+    endogenous: list[str] | tuple[str, ...],
+    instruments: list[str] | tuple[str, ...],
+    controls: list[str] | tuple[str, ...] = (),
+    fixed_effects: list[str] | tuple[str, ...] = (),
+    inference_method: Literal[
+        "classical", "hc1", "clustered", "wild_cluster_bootstrap"
+    ] = "classical",
+    cluster_by: str | None = None,
+    ci_level: float = 0.95,
+    reps: int = 999,
+    seed: int = 0,
+    weight_type: Literal["auto", "rademacher", "webb"] = "auto",
+    base_term_by_effective_term: dict[str, str] | None = None,
+) -> tuple[ResolvedRegressionResult, dict[str, Any]]:
+    """Fit one-endogenous-variable 2SLS on an already resolved sample."""
+    predictors, endogenous = tuple(predictors), tuple(endogenous)
+    instruments, controls, fixed_effects = tuple(instruments), tuple(controls), tuple(fixed_effects)
+    if not isinstance(sample, ResolvedSampleFrame):
+        raise AnalysisError("2SLS requires a ResolvedSampleFrame")
+    sample.validate_frame_identity()
+    if inference_method not in {"classical", "hc1", "clustered", "wild_cluster_bootstrap"}:
+        raise AnalysisError(f"unsupported 2SLS inference method: {inference_method!r}")
+    if len(endogenous) != 1:
+        raise AnalysisError("2SLS requires exactly one endogenous predictor")
+    if any(
+        len(set(group)) != len(group)
+        for group in (predictors, instruments, controls, fixed_effects)
+    ):
+        raise AnalysisError(
+            "2SLS predictor, instrument, control, and fixed-effect lists must each be unique"
+        )
+    if not set(endogenous) <= set(predictors):
+        raise AnalysisError("endogenous predictors must be listed in predictors")
+    if not instruments:
+        raise AnalysisError("2SLS requires at least one excluded instrument")
+    if set(instruments) & {outcome, *predictors, *controls, *fixed_effects}:
+        raise AnalysisError(
+            "2SLS instruments must be excluded from outcome, predictors, controls, "
+            "and fixed effects"
+        )
+    if outcome in {*predictors, *controls, *instruments, *fixed_effects}:
+        raise AnalysisError(
+            "2SLS outcome cannot overlap predictor, control, instrument, or fixed-effect roles"
+        )
+    if (
+        set(predictors) & set(controls)
+        or set(predictors) & set(fixed_effects)
+        or set(controls) & set(fixed_effects)
+    ):
+        raise AnalysisError("2SLS predictor, control, and fixed-effect roles must not overlap")
+    if cluster_by is not None and cluster_by not in sample.frame:
+        raise AnalysisError(f"cluster column {cluster_by!r} is missing from the resolved frame")
+    if inference_method in {"clustered", "wild_cluster_bootstrap"} and (
+        cluster_by is None or sample.frame[cluster_by].nunique() < 2
+    ):
+        raise AnalysisError("clustered 2SLS requires cluster_by and at least two clusters")
+    needed = list(
+        dict.fromkeys(
+            (
+                outcome,
+                *predictors,
+                *controls,
+                *instruments,
+                *fixed_effects,
+                *((cluster_by,) if cluster_by else ()),
+            )
+        )
+    )
+    missing_columns = [name for name in needed if name not in sample.frame]
+    if missing_columns:
+        raise AnalysisError(f"2SLS resolved sample is missing required columns: {missing_columns}")
+    numeric = [outcome, *predictors, *controls, *instruments]
+    numeric_values = sample.frame[numeric].apply(pd.to_numeric, errors="coerce")
+    if (
+        numeric_values.isna().any().any()
+        or not np.isfinite(numeric_values.to_numpy(dtype=float)).all()
+    ):
+        raise AnalysisError("2SLS resolved sample contains missing or nonfinite model values")
+    if cluster_by is not None and sample.frame[cluster_by].isna().any():
+        raise AnalysisError("2SLS cluster column contains missing included rows")
+    terms = (*predictors, *controls)
+    if not terms:
+        raise AnalysisError("2SLS requires at least one structural predictor or control")
+    design = build_absorbed_design(
+        sample.frame,
+        outcome=outcome,
+        terms=terms,
+        fixed_effects=fixed_effects,
+        cluster_by=cluster_by,
+    )
+    included_exogenous = (
+        *tuple(predictor for predictor in predictors if predictor != endogenous[0]),
+        *controls,
+    )
+    instrument_terms = (*included_exogenous, *instruments)
+    z_design = build_absorbed_design(
+        sample.frame,
+        outcome=outcome,
+        terms=instrument_terms,
+        fixed_effects=fixed_effects,
+        cluster_by=cluster_by,
+    )
+    x, y, z = design.regressors, design.outcome, z_design.regressors
+    if np.linalg.matrix_rank(z) < z.shape[1]:
+        raise AnalysisError(
+            "rank_deficient: excluded-instrument design is collinear after fixed-effect absorption"
+        )
+    projected = z @ (np.linalg.pinv(z) @ x)
+    # Compare with the scale of X so roundoff in an orthogonal projection
+    # cannot make a single completely unidentified slope look full rank.
+    tolerance = np.finfo(float).eps * max(x.shape) * np.linalg.norm(x, ord=2)
+    if np.linalg.matrix_rank(projected, tol=tolerance) < x.shape[1]:
+        raise AnalysisError(
+            "underidentified: instruments do not identify every structural regressor"
+        )
+    if design.df_resid < 1:
+        raise AnalysisError(
+            "insufficient_degrees_of_freedom: 2SLS residual degrees of freedom must be positive"
+        )
+    clusters = sample.frame[cluster_by].rename(cluster_by) if cluster_by else None
+    fit_method = "clustered" if inference_method == "wild_cluster_bootstrap" else inference_method
+    first_stage_design = build_absorbed_design(
+        sample.frame,
+        outcome=endogenous[0],
+        terms=instrument_terms,
+        fixed_effects=fixed_effects,
+        cluster_by=cluster_by,
+    )
+    if first_stage_design.df_resid < 1:
+        raise AnalysisError(
+            "insufficient_degrees_of_freedom: first-stage residual degrees of freedom "
+            "must be positive"
+        )
+    first_stage = _fit_ols(
+        x=z,
+        y=first_stage_design.outcome,
+        dof=first_stage_design.df_resid,
+        clusters=clusters if inference_method in {"clustered", "wild_cluster_bootstrap"} else None,
+    )
+    excluded_indices = [instrument_terms.index(name) for name in instruments]
+    fs_stat, fs_p = _first_stage_f_statistic(
+        fit=first_stage,
+        z=z,
+        instrument_indices=excluded_indices,
+        dof=first_stage_design.df_resid,
+        clusters=clusters if inference_method in {"clustered", "wild_cluster_bootstrap"} else None,
+        inference_method=fit_method,
+        k_dof=first_stage_design.k_dof,
+    )
+    fit = _fit_2sls(
+        x=x,
+        z=z,
+        y=y,
+        dof=design.df_resid,
+        clusters=clusters,
+        inference_method=fit_method,
+        k_dof=design.k_dof,
+    )
+    if inference_method in {"clustered", "wild_cluster_bootstrap"}:
+        fit_df = int(clusters.nunique() - 1)
+    else:
+        fit_df = design.df_resid
+    first_stage_df = fit_df if fit_method == "clustered" else first_stage_design.df_resid
+    critical = float(stats.t.ppf((1 + ci_level) / 2, fit_df))
+    rows = []
+    for index, term in enumerate(terms):
+        estimate = float(fit.beta[index])
+        se = float(fit.std_errors[index])
+        p_value = float(fit.p_values[index])
+        rows.append(
+            {
+                "analysis": analysis,
+                "variant": variant,
+                "term": term,
+                "base_term": (base_term_by_effective_term or {}).get(term, term),
+                "role": "predictor" if term in predictors else "control",
+                "estimate": estimate,
+                "se": se,
+                "df": fit_df,
+                "ci_lo": estimate - critical * se,
+                "ci_hi": estimate + critical * se,
+                "ci_level": ci_level,
+                "ci_method": "wald",
+                "p": p_value if np.isfinite(p_value) else None,
+                "p_status": "evaluated" if np.isfinite(p_value) else "not_evaluated",
+                "p_reason": None if np.isfinite(p_value) else "nonfinite_p_value",
+                "inference_method": fit_method,
+            }
+        )
+    ar = anderson_rubin_resolved_sample(
+        sample,
+        outcome=outcome,
+        predictors=predictors,
+        endogenous=endogenous[0],
+        instruments=instruments,
+        controls=controls,
+        fixed_effects=fixed_effects,
+        cluster_by=cluster_by,
+        inference_method=inference_method,
+        alpha=1 - ci_level,
+        seed=seed,
+        reps=reps,
+        weight_type=weight_type,
+    )
+    if inference_method == "wild_cluster_bootstrap":
+        zero_test = next((row for row in ar["tests"] if abs(row["beta"]) <= 1e-12), None)
+        endogenous_row = next(row for row in rows if row["term"] == endogenous[0])
+        endogenous_row["p"] = None if zero_test is None else zero_test["p_value"]
+        endogenous_row["p_status"] = (
+            "evaluated" if endogenous_row["p"] is not None else "not_evaluated"
+        )
+        endogenous_row["p_reason"] = (
+            None if endogenous_row["p"] is not None else "anderson_rubin_statistic_unavailable"
+        )
+        endogenous_row["ci_lo"] = endogenous_row["ci_hi"] = None
+        endogenous_row["ci_method"] = "bootstrap_test_inversion"
+        endogenous_row["inference_method"] = "wild_cluster_bootstrap"
+    fit_row = {
+        "analysis": analysis,
+        "variant": variant,
+        "sample_source": sample_group or f"{analysis}@{variant}",
+        "n": len(y),
+        "n_clusters": None if clusters is None else int(clusters.nunique()),
+        "design_rank": design.design_rank,
+        "k_dof": design.k_dof,
+        "df_resid": design.df_resid,
+        "r2": None,
+        "r2_status": "not_evaluated",
+        "r2_reason": "2sls_r_squared_not_reported",
+        "r2_within": None,
+        "r2_within_status": "not_evaluated",
+        "r2_within_reason": "2sls_r_squared_not_reported",
+        "absorbed": list(fixed_effects),
+    }
+    result = ResolvedRegressionResult(
+        tuple(rows),
+        fit_row,
+        AnalysisExecutionResult(status="complete", consumed_row_keys=sample.row_keys),
+        (),
+        {},
+    )
+    evidence = {
+        "status": "complete",
+        "method": "2sls",
+        "endogenous": list(endogenous),
+        "instruments": list(instruments),
+        "inference_method": inference_method,
+        "cluster_count": None if clusters is None else int(clusters.nunique()),
+        "bootstrap": ar.get("bootstrap"),
+        "first_stage": {
+            "status": "ok" if np.isfinite(fs_stat) and np.isfinite(fs_p) else "unavailable",
+            "reason": None
+            if np.isfinite(fs_stat) and np.isfinite(fs_p)
+            else "singular_excluded_instrument_covariance",
+            "f_statistic": float(fs_stat) if np.isfinite(fs_stat) else None,
+            "p_value": float(fs_p) if np.isfinite(fs_p) else None,
+            "coefficients": {
+                name: float(value)
+                for name, value in zip(instrument_terms, first_stage.beta, strict=True)
+            },
+            "excluded_instruments": list(instruments),
+            "numerator_df": len(instruments),
+            "denominator_df": first_stage_df,
+        },
+        "anderson_rubin": ar,
+    }
+    return result, evidence
 
 
 def _validate_regression_row_alignment(sample, design, expected_keys) -> None:
@@ -229,7 +565,11 @@ def _regression_estimate_rows(
                 "role": role,
                 "estimate": float(fit.estimates[index]),
                 "se": float(fit.standard_errors[index]),
-                "df": fit.inference_df,
+                "df": (
+                    float(fit.inference_df[index])
+                    if isinstance(fit.inference_df, np.ndarray)
+                    else float(fit.inference_df)
+                ),
                 "ci_lo": float(fit.ci_lo[index]),
                 "ci_hi": float(fit.ci_hi[index]),
                 "ci_level": float(ci_level),
@@ -237,7 +577,11 @@ def _regression_estimate_rows(
                 "p": fit.p_values[index],
                 "p_status": fit.p_status[index],
                 "p_reason": fit.p_reasons[index],
-                "inference_method": inference_method,
+                "inference_method": (
+                    "clustered"
+                    if inference_method == "wild_cluster_bootstrap" and role == "intercept"
+                    else inference_method
+                ),
             }
         )
     return rows
@@ -293,6 +637,27 @@ def _json_scalar(value: Any) -> Any:
             f"sample_contract_violation: design evidence contains unsupported value {value!r}"
         )
     return value
+
+
+def _weighted_fe_basis(
+    frame: pd.DataFrame,
+    fixed_effects: tuple[str, ...],
+    normalized_weights: np.ndarray,
+) -> np.ndarray:
+    """Build an orthonormal basis for the weighted absorbed FE space."""
+    root_weights = np.sqrt(normalized_weights)
+    if not fixed_effects:
+        return (root_weights / np.linalg.norm(root_weights))[:, None]
+    dummy_parts = [
+        pd.get_dummies(frame[column].astype("string"), dtype=float).to_numpy()
+        for column in fixed_effects
+    ]
+    weighted_dummies = root_weights[:, None] * np.column_stack(dummy_parts)
+    left, singular_values, _ = np.linalg.svd(weighted_dummies, full_matrices=False)
+    if not len(singular_values):
+        return np.empty((len(frame), 0), dtype=float)
+    tolerance = max(weighted_dummies.shape) * np.finfo(float).eps * singular_values[0]
+    return left[:, singular_values > tolerance]
 
 
 def regress_panel(

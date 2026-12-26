@@ -59,7 +59,9 @@ def check_regression_readiness(
     fixed_effects: tuple[str, ...] | list[str] = (),
     weights: str | None = None,
     cluster_by: str | None = None,
-    inference_method: Literal["classical", "hc1", "clustered"] = "classical",
+    inference_method: Literal[
+        "classical", "hc1", "clustered", "cr2", "cv3", "wild_cluster_bootstrap"
+    ] = "classical",
 ) -> RegressionReadiness:
     """Validate roles, weights, clusters and requested slope identifiability.
 
@@ -78,7 +80,8 @@ def check_regression_readiness(
     if set(terms) & set(fixed_effects):
         repeated = sorted(set(terms) & set(fixed_effects))
         raise AnalysisError(f"numeric slope columns cannot also be fixed effects: {repeated}")
-    if inference_method not in {"classical", "hc1", "clustered"}:
+    clustered = inference_method in {"clustered", "cr2", "cv3", "wild_cluster_bootstrap"}
+    if not clustered and inference_method not in {"classical", "hc1"}:
         raise AnalysisError(f"unsupported inference method for readiness: {inference_method!r}")
 
     weight_validity = _weight_validity(sample.frame, weights)
@@ -98,7 +101,7 @@ def check_regression_readiness(
     cluster_count = (
         int(sample.frame[cluster_by].nunique(dropna=False)) if cluster_by is not None else None
     )
-    if inference_method == "clustered" and (cluster_count is None or cluster_count < 2):
+    if clustered and (cluster_count is None or cluster_count < 2):
         raise AnalysisError(
             f"clustered inference requires at least two clusters; observed {cluster_count}"
         )
@@ -136,7 +139,7 @@ def check_regression_readiness(
             f"n={len(sample.frame)}, design_rank={design.design_rank}, "
             f"df_resid={design.df_resid}"
         )
-    if inference_method == "clustered" and design.k_dof >= len(sample.frame):
+    if clustered and design.k_dof >= len(sample.frame):
         raise AnalysisError(
             "insufficient_degrees_of_freedom: clustered correction requires "
             f"n > k_dof; n={len(sample.frame)}, k_dof={design.k_dof}"
