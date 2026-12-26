@@ -196,7 +196,7 @@ def load_required_parquet(path: Path) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(
             f"Required non-compositional panel artifact not found: {path}. "
-            "Run `uv run hhplab build result noncompositional-rent-population --json` "
+            "Run `uv run hhplab reference study noncompositional-rent-population --json` "
             "or `python -m hhplab.results.workflows."
             "build_noncompositional_rent_population_panel` first."
         )

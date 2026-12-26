@@ -24,7 +24,10 @@ from hhplab.storage.paths import curated_root
 
 aggregate_app = typer.Typer(
     name="aggregate",
-    help="Aggregate source datasets into standalone CoC analysis inputs.",
+    help=(
+        "Create standalone CoC analysis inputs for inspection or as prerequisites. "
+        "Use `build recipe` for production panel builds."
+    ),
     no_args_is_help=True,
 )
 

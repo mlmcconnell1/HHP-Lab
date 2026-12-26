@@ -9,7 +9,7 @@ composition, supply, short-term-rental, and remote-work channels?
 Run the tracked analysis with:
 
 ```bash
-uv run hhplab build result rent-growth-r2-decomposition --json
+uv run hhplab reference study rent-growth-r2-decomposition --json
 ```
 
 ## Design

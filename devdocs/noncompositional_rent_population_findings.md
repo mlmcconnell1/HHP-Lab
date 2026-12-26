@@ -3,7 +3,7 @@
 Generated with:
 
 ```bash
-uv run hhplab build result noncompositional-rent-population --json
+uv run hhplab reference study noncompositional-rent-population --json
 ```
 
 This screen follows the pooled top-50 plus rank-51-150 MSA first-difference

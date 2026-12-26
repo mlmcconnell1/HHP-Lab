@@ -1,4 +1,4 @@
-"""CLI commands for panel analysis outputs."""
+"""Historical panel manifests and analysis options outside RecipeV2."""
 
 from __future__ import annotations
 
@@ -13,16 +13,14 @@ from hhplab.analysis.analyze import (
     _json_safe,
     anderson_rubin_confidence_set,
     correlate_panel,
-    describe_panel,
-    lagged_associations_panel,
     list_analysis_manifests,
     read_analysis_manifest,
     regress_panel,
 )
 
-analyze_app = typer.Typer(
-    name="analyze",
-    help="Run statistical analyses on panel parquet files",
+reference_app = typer.Typer(
+    name="reference",
+    help="Reproduce retained studies, inspect manifests and run specialized analyses.",
     no_args_is_help=True,
 )
 ledger_app = typer.Typer(
@@ -30,7 +28,7 @@ ledger_app = typer.Typer(
     help="List and inspect analysis manifest sidecars.",
     no_args_is_help=True,
 )
-analyze_app.add_typer(ledger_app, name="ledger")
+reference_app.add_typer(ledger_app, name="ledger")
 
 
 def _parse_columns(value: str | None, *, option: str, required: bool = False) -> list[str] | None:
@@ -42,16 +40,6 @@ def _parse_columns(value: str | None, *, option: str, required: bool = False) ->
     if required and not columns:
         raise typer.BadParameter(f"{option} must include at least one column.")
     return columns
-
-
-def _parse_lags(value: str) -> list[int]:
-    try:
-        lags = [int(part.strip()) for part in value.split(",") if part.strip()]
-    except ValueError as exc:
-        raise typer.BadParameter("--lags must be a comma-separated list of integers.") from exc
-    if not lags or any(lag < 1 for lag in lags):
-        raise typer.BadParameter("--lags must contain positive integers.")
-    return lags
 
 
 def _emit(result, *, json_output: bool) -> None:
@@ -71,38 +59,18 @@ def _emit_payload(payload: dict, *, json_output: bool) -> None:
     typer.echo(json.dumps(_json_safe(payload), indent=2, default=str, allow_nan=False))
 
 
-@analyze_app.command("describe")
-def analyze_describe(
-    panel: Annotated[
-        Path,
-        typer.Option("--panel", "-p", help="Input panel parquet path.", exists=True),
-    ],
-    columns: Annotated[
-        str | None,
-        typer.Option("--columns", help="Comma-separated measure columns. Defaults to numeric."),
-    ] = None,
-    output: Annotated[
-        Path | None,
-        typer.Option("--output", "-o", help="Output parquet path for analysis results."),
-    ] = None,
-    json_output: Annotated[
-        bool,
-        typer.Option("--json", help="Output machine-readable JSON."),
-    ] = False,
-) -> None:
-    """Describe numeric panel measures with data-dictionary semantics."""
-    try:
-        result = describe_panel(
-            panel,
-            columns=_parse_columns(columns, option="--columns"),
-            output_path=output,
+def _raise_reference_option_error(message: str, *, json_output: bool) -> None:
+    if json_output:
+        typer.echo(
+            json.dumps(
+                {"status": "error", "code": "unsupported_reference_option", "error": message}
+            )
         )
-    except AnalysisError as exc:
-        raise typer.BadParameter(str(exc)) from exc
-    _emit(result, json_output=json_output)
+        raise typer.Exit(code=2)
+    raise typer.BadParameter(message)
 
 
-@analyze_app.command("correlate")
+@reference_app.command("correlate")
 def analyze_correlate(
     panel: Annotated[
         Path,
@@ -116,7 +84,7 @@ def analyze_correlate(
         str | None,
         typer.Option(
             "--partial-controls",
-            help="Comma-separated controls to residualize before partial correlations.",
+            help="Required comma-separated controls to residualize before correlation.",
         ),
     ] = None,
     output: Annotated[
@@ -128,12 +96,19 @@ def analyze_correlate(
         typer.Option("--json", help="Output machine-readable JSON."),
     ] = False,
 ) -> None:
-    """Compute pairwise and optional partial correlations."""
+    """Compute pairwise and partial correlations conditional on explicit controls."""
+    controls = _parse_columns(partial_controls, option="--partial-controls")
+    if not controls:
+        _raise_reference_option_error(
+            "reference correlate requires --partial-controls with at least one control; "
+            "use a recipe for ordinary pairwise correlation.",
+            json_output=json_output,
+        )
     try:
         result = correlate_panel(
             panel,
             columns=_parse_columns(columns, option="--columns", required=True) or [],
-            partial_controls=_parse_columns(partial_controls, option="--partial-controls"),
+            partial_controls=controls,
             output_path=output,
         )
     except AnalysisError as exc:
@@ -141,7 +116,7 @@ def analyze_correlate(
     _emit(result, json_output=json_output)
 
 
-@analyze_app.command("iv-ar")
+@reference_app.command("iv-ar")
 def analyze_iv_ar(
     panel: Annotated[
         Path,
@@ -210,7 +185,13 @@ def analyze_iv_ar(
         typer.Option("--json", help="Output machine-readable JSON."),
     ] = False,
 ) -> None:
-    """Invert Anderson-Rubin tests for a one-endogenous-variable IV design."""
+    """Invert Anderson-Rubin tests on a custom grid for one endogenous variable."""
+    if grid_min == -10.0 and grid_max == 10.0 and grid_step == 0.05:
+        _raise_reference_option_error(
+            "reference iv-ar requires a custom beta grid; use Results for the standard "
+            "Anderson-Rubin confidence set.",
+            json_output=json_output,
+        )
     try:
         payload = anderson_rubin_confidence_set(
             panel,
@@ -233,7 +214,7 @@ def analyze_iv_ar(
     _emit_payload(payload, json_output=json_output)
 
 
-@analyze_app.command("regress")
+@reference_app.command("regress")
 def analyze_regress(
     panel: Annotated[
         Path,
@@ -282,9 +263,9 @@ def analyze_regress(
         typer.Option(
             "--inference",
             help=(
-                "Small-sample inference method. Use wild-cluster with --cluster-by, "
-                "or permutation only for single-predictor/literal-randomization "
-                "cross-sectional designs."
+                "Historical inference exception: permutation for cross-sectional "
+                "randomization designs, or term-specific wild-cluster p-values with "
+                "--inference-terms. Use Results for general wild-cluster inference."
             ),
         ),
     ] = "none",
@@ -334,8 +315,23 @@ def analyze_regress(
         typer.Option("--json", help="Output machine-readable JSON."),
     ] = False,
 ) -> None:
-    """Run OLS or 2SLS with optional entity/year fixed effects and clustered errors."""
+    """Run historical standardization or term-specific inference extensions."""
     try:
+        inference_terms_list = _parse_columns(
+            inference_terms, option="--inference-terms"
+        )
+        if standardize == "none" and inference == "none":
+            _raise_reference_option_error(
+                "reference regress is reserved for standardization or small-sample inference; "
+                "use a recipe for ordinary regression.",
+                json_output=json_output,
+            )
+        if standardize == "none" and inference == "wild-cluster" and not inference_terms_list:
+            _raise_reference_option_error(
+                "reference regress keeps only term-specific wild-cluster p-values; provide "
+                "--inference-terms, or use Results for general wild-cluster inference.",
+                json_output=json_output,
+            )
         result = regress_panel(
             panel,
             outcome=outcome,
@@ -349,60 +345,9 @@ def analyze_regress(
             inference=inference,
             inference_reps=inference_reps,
             inference_seed=inference_seed,
-            inference_terms=_parse_columns(inference_terms, option="--inference-terms"),
+            inference_terms=inference_terms_list,
             endogenous=endogenous,
             instruments=_parse_columns(instruments, option="--instruments"),
-            output_path=output,
-        )
-    except AnalysisError as exc:
-        raise typer.BadParameter(str(exc)) from exc
-    _emit(result, json_output=json_output)
-
-
-@analyze_app.command("lagged")
-def analyze_lagged(
-    panel: Annotated[
-        Path,
-        typer.Option("--panel", "-p", help="Input panel parquet path.", exists=True),
-    ],
-    outcome: Annotated[
-        str,
-        typer.Option("--outcome", help="Outcome column."),
-    ],
-    predictors: Annotated[
-        str,
-        typer.Option("--predictors", help="Comma-separated predictor columns."),
-    ],
-    lags: Annotated[
-        str,
-        typer.Option("--lags", help="Comma-separated positive lags."),
-    ] = "1",
-    entity_column: Annotated[
-        str,
-        typer.Option("--entity-column", help="Entity/geography identifier column."),
-    ] = "geo_id",
-    year_column: Annotated[
-        str,
-        typer.Option("--year-column", help="Year column."),
-    ] = "year",
-    output: Annotated[
-        Path | None,
-        typer.Option("--output", "-o", help="Output parquet path for analysis results."),
-    ] = None,
-    json_output: Annotated[
-        bool,
-        typer.Option("--json", help="Output machine-readable JSON."),
-    ] = False,
-) -> None:
-    """Compute outcome associations with lagged predictors."""
-    try:
-        result = lagged_associations_panel(
-            panel,
-            outcome=outcome,
-            predictors=_parse_columns(predictors, option="--predictors", required=True) or [],
-            lags=_parse_lags(lags),
-            entity_column=entity_column,
-            year_column=year_column,
             output_path=output,
         )
     except AnalysisError as exc:

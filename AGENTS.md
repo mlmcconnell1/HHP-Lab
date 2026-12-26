@@ -427,6 +427,11 @@ Prefer these HHP-Lab runtime features when automating:
   - `hhplab build recipe-preflight --recipe <file> --json`
   - `hhplab build recipe --recipe <file> --json`
   - Use `hhplab build recipe-plan --recipe <file> --json` when you need the resolved task graph while authoring/debugging a recipe
+- For supported research, declare the analysis in a version 2 recipe:
+  - `hhplab results check --recipe <file> --json`
+  - `hhplab results run --recipe <file> --json`
+  - `hhplab results verify <directory> --json`
+- Reserve `hhplab reference` for historical reproduction, manifest inspection and methods outside recipe support. Discover retained studies with `hhplab reference study --list --json`.
 
 ## Measure Discovery
 
@@ -437,7 +442,7 @@ Before calling external APIs or writing one-off scripts, determine whether the p
    - ACS1 metro/county-native measures: `hhplab/sources/census/acs/variables_acs1.py` (`DERIVED_ACS1_MEASURES` and `ACS1_*_MEASURE_COLUMNS`), or `hhplab list acs-variables`.
    - External covariate sources: `hhplab list covariates`, backed by `hhplab/covariates/catalog.py`.
 2. Treat curated files on disk as possibly stale. Absence of a column in an existing parquet does **not** mean the package lacks support; re-ingest with `--force` to refresh the schema before concluding support is absent.
-3. If a measure exists in a registry, use the package ingest, aggregate, and analyze pipeline. Only fall back to external fetching when the measure is genuinely absent, and then file a bead to add registry support rather than leaving a one-off script.
+3. If a measure exists in a registry, use package ingestion and recipe builds. Use standalone aggregation for curated prerequisites or diagnostics. Put supported analyses in Results recipes. Only fetch externally when the measure is genuinely absent, and then file a bead to add registry support rather than leaving a one-off script.
 
 ## Code Style: Human and Agent Readable
 

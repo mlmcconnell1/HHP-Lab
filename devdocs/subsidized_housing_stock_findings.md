@@ -3,7 +3,7 @@
 Run the tracked top-150 workflow with:
 
 ```bash
-uv run hhplab build result subsidized-housing-stock --json
+uv run hhplab reference study subsidized-housing-stock --json
 ```
 
 The first-difference models regress MSA rent growth on population growth and

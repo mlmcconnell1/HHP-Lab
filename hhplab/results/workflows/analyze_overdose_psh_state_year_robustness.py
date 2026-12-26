@@ -125,7 +125,7 @@ def run() -> dict[str, object]:
     if not INPUT.exists():
         raise FileNotFoundError(
             f"Required overdose lag panel not found: {INPUT}. Run "
-            "`uv run hhplab build result overdose-lag --json` first."
+            "`uv run hhplab reference study overdose-lag --json` first."
         )
     frame = pd.read_parquet(INPUT)
     results = pd.DataFrame([fit_spec(frame, spec) for spec in SPECS])

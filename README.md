@@ -48,8 +48,7 @@ records the CoC-by-CoC review, sample membership, and sources for the shelter-ca
 - Builds tract-to-CoC, county-to-CoC, and CoC-to-MSA crosswalks
 - Aggregates source inputs into analysis-ready outputs at CoC, metro, and MSA geographies
 - Assembles panel datasets across years with provenance metadata embedded in parquet artifacts
-- Runs panel statistics directly from the CLI (`hhplab analyze describe|correlate|regress|lagged`) with manifest sidecars for reproducibility
-- Supports recipe-driven builds, export bundles, curated-layout validation, and machine-readable CLI output for automation
+- Supports recipe-driven panel builds, reproducible Results studies, export bundles, curated-layout validation, and machine-readable CLI output for automation
 
 ## Package Boundaries
 
@@ -172,11 +171,18 @@ Ingest commands that call the Census API require a free API key: get one at
 
 Common entry points:
 
+- `hhplab build recipe --recipe <file>`: the production panel build workflow (validation and preflight included)
+- `hhplab results check --recipe <file> --json` and `hhplab results run --recipe <file> --json`: check and run a RecipeV2 Results study
+- `hhplab results verify <bundle> --json`: verify a portable Results bundle
+- `hhplab reference study --list --json` and `hhplab reference study <workflow> --json`: discover and reproduce a named historical workflow
+- `hhplab results history --json`: inspect RecipeV2 run history
+- `hhplab reference ledger list` and `hhplab reference ledger show --manifest <file>`: inspect historical panel manifest sidecars
+- `hhplab reference iv-ar`: run a custom Anderson–Rubin grid with `--grid-min`, `--grid-max`, and `--grid-step`
+- `hhplab reference correlate`: run partial correlations with `--partial-controls COL[,COL]`
+- `hhplab reference regress`: use only for `--standardize predictors|all`, permutation inference, or term-specific wild-cluster inference with `--inference-terms`; use Results for general wild-cluster inference
 - `hhplab status --json`: scan curated assets, recipe outputs, and prerequisite gaps
 - `hhplab aggregate {acs|pit|pep|zori|covariate|cdc-overdose|coc-measure}`: produce standalone aggregate artifacts at CoC or MSA geography
-- `hhplab analyze {describe|correlate|regress|lagged|ledger}`: run statistics on panel parquet files with manifest sidecars
-- `hhplab panel`: inspect built panel parquet files
-- `hhplab build recipe --recipe <file>`: run a recipe build (validation + preflight included)
+- `hhplab panel`: inspect built panel parquet files; `panel enrich` is a low-level explicit join utility
 - `hhplab build recipe-preflight --recipe <file> --json`: readiness report without execution
 - `hhplab build recipe-plan --recipe <file> --json`: inspect the resolved task graph while authoring/debugging
 - `hhplab generate {sanctuary-msa|sanctuary-msa-panel}`: build DOJ sanctuary MSA covariates
@@ -232,7 +238,7 @@ panels and their manifest sidecars resolve under `output_root/`.
 
 ## Quick Start
 
-Recipe-driven builds are the only supported end-to-end orchestration workflow.
+Recipe-driven builds are the production panel orchestration workflow.
 
 Human path:
 
@@ -258,13 +264,53 @@ Most recipe builds consume curated source artifacts directly. Use the
 `aggregate` command group only when you want standalone CoC aggregate
 artifacts or when a specific recipe explicitly points at those outputs.
 
+The CoC PIT/HIC walkthrough uses the existing curated PIT vintage
+`data/curated/pit/pit_vintage__P2024.parquet`, the HIC year file
+`data/curated/hic/hic__H2024.parquet`, and 2024 HUD CoC boundary geometry.
+Confirm these files are available before running the recipe. It builds one
+2024 CoC panel, reports `n`, mean, and median for `pit_sheltered` and
+`hic_total_beds`, then computes their Pearson correlation. It contains no
+controls or regression.
+
+For a reproducible Results run, check and run the RecipeV2 file, inspect run
+history, then verify the emitted bundle:
+
+```bash
+uv run hhplab results check --recipe recipes/coc-pit-hic-results.yaml --json
+uv run hhplab results run --recipe recipes/coc-pit-hic-results.yaml --json
+uv run hhplab results history --json
+uv run hhplab results verify /path/to/bundle --json
+```
+
+Use the [CoC PIT/HIC example](recipes/coc-pit-hic-results.yaml) as a starting
+point. To migrate a regression, specify its panel input, outcome, predictors, controls,
+fixed effects, sample, and inference settings under `panels`, `sample_groups`,
+and a regression entry in `analyses`. Add or confirm source datasets and build
+pipelines, then check and run that recipe. The larger
+[`shelter-capacity-results.yaml`](recipes/examples/shelter-capacity-results.yaml)
+example shows a complete RecipeV2 document with unresolved study parameters.
+
+To reproduce a [retained historical study](docs/reference-study-workflows.md),
+find its name with `hhplab reference study --list --json` and run
+`hhplab reference study <workflow> --json`.
+
+The standalone aggregate and panel commands remain useful for source
+prerequisites, inspection, and explicit debugging operations. They do not
+replace the recipe workflow for a production panel build.
+
 ## Legacy CLI Migration
 
-Named build orchestration has been retired.
+Named build orchestration has been retired. The direct `analyze` CLI is also
+retired for ordinary Results work; RecipeV2 studies use `results check` and
+`results run`, while named historical studies and explicit exception commands
+live under `reference`.
 
 - Use `hhplab build recipe --recipe <file>` as the single end-to-end build entrypoint.
 - Use `hhplab build recipe-preflight --recipe <file> --json` as the no-execute readiness gate.
 - Use `hhplab build recipe-plan --recipe <file> --json` only to inspect resolved tasks while authoring or debugging.
+- Use `hhplab results check --recipe <file> --json`, then `hhplab results run --recipe <file> --json`, for RecipeV2 studies. Verify the resulting bundle with `hhplab results verify <bundle> --json`.
+- Use `hhplab reference study --list --json` to find a named historical workflow, then `hhplab reference study <workflow> --json` to reproduce it.
+- Use `hhplab reference correlate` only when the question requires partial controls; use `reference regress` only for exceptional standardization or inference settings.
 - Use low-level commands such as `ingest`, `generate xwalks`, and `aggregate` only to materialize curated prerequisites or standalone debug artifacts.
 
 If you previously used legacy commands/flags:

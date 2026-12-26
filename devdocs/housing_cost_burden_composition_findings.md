@@ -5,7 +5,7 @@ Updated: 2026-07-09
 Workflow:
 
 ```bash
-HHPLAB_NON_INTERACTIVE=1 uv run hhplab build result housing-cost-burden-composition --json
+HHPLAB_NON_INTERACTIVE=1 uv run hhplab reference study housing-cost-burden-composition --json
 ```
 
 Tracked output files:

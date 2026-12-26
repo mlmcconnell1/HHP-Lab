@@ -48,9 +48,14 @@ matching the existing `hhplab analyze regress` output format.
 | 2015-2025 growth | `d_log_shelt_rate_15_25` | 0.635963 | 0.096612 | 0.000000032 | 0.474440 |
 | 2015-2025 growth | `d_log_beds_15_25` | 0.697734 | 0.078888 | 0.000000000012 | 0.619733 |
 
-## Commands
+## Historical commands
 
-```bash
+These commands record the original calculations and have been retired.
+For a new analysis use a version 2 regression recipe. Before comparing
+results, check the retained sample and inference conventions in
+`coclab-0c9tt`.
+
+```text
 uv run hhplab analyze regress \
   --panel outputs/sanctuary_intensity/top50_msa_untangle_A2024_sanctuary_intensity.parquet \
   --outcome pit_unshelt_per_1000 \

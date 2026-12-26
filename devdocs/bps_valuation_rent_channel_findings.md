@@ -17,7 +17,7 @@ uv run python -m hhplab.results.workflows.build_bps_valuation_rent_channel
 or:
 
 ```bash
-uv run hhplab build result bps-valuation-rent-channel --json
+uv run hhplab reference study bps-valuation-rent-channel --json
 ```
 
 Uses this project's standard pooled top-150 base panel (top-50 2010-2025 +

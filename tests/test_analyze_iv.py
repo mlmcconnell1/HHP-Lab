@@ -1,4 +1,4 @@
-"""Tests for 2SLS support in hhplab analyze regress.
+"""2SLS Python API coverage and the retained reference iv-ar CLI.
 
 Fixture design (exact identification, no noise):
 
@@ -421,34 +421,20 @@ def test_restricted_ols_fitted_values_impose_null_restriction() -> None:
     assert residuals == pytest.approx(WRE_OUTCOME - expected_fitted)
 
 
-def test_cli_regress_2sls_emits_first_stage_in_json(tmp_path: Path) -> None:
+def test_regress_panel_2sls_emits_first_stage_payload(tmp_path: Path) -> None:
     panel = _iv_panel(tmp_path / "panel.parquet")
-    result = runner.invoke(
-        app,
-        [
-            "analyze",
-            "regress",
-            "--panel",
-            str(panel),
-            "--outcome",
-            "y",
-            "--predictors",
-            "x",
-            "--no-entity-fe",
-            "--no-year-fe",
-            "--cluster-by",
-            "",
-            "--endogenous",
-            "x",
-            "--instruments",
-            "z",
-            "--output",
-            str(tmp_path / "iv.parquet"),
-            "--json",
-        ],
+    result = regress_panel(
+        panel,
+        outcome="y",
+        predictors=["x"],
+        entity_fe=False,
+        year_fe=False,
+        cluster_by=None,
+        endogenous="x",
+        instruments=["z"],
+        output_path=tmp_path / "iv.parquet",
     )
-    assert result.exit_code == 0, result.output
-    payload = json.loads(result.output)
+    payload = result.to_payload()
     assert payload["estimator"] == "2sls"
     assert payload["first_stage"]["instruments"] == ["z"]
     assert payload["first_stage"]["f_statistic"] > 10.0
@@ -459,7 +445,7 @@ def test_cli_iv_ar_confidence_set_includes_structural_coefficient(tmp_path: Path
     result = runner.invoke(
         app,
         [
-            "analyze",
+            "reference",
             "iv-ar",
             "--panel",
             str(panel),
@@ -493,3 +479,33 @@ def test_cli_iv_ar_confidence_set_includes_structural_coefficient(tmp_path: Path
         interval["lower"] <= STRUCTURAL_BETA <= interval["upper"]
         for interval in payload["confidence_set"]
     )
+
+
+def test_reference_iv_ar_rejects_default_recipe_supported_grid_with_json_guidance(
+    tmp_path: Path,
+) -> None:
+    panel = _iv_panel(tmp_path / "panel.parquet")
+    result = runner.invoke(
+        app,
+        [
+            "reference",
+            "iv-ar",
+            "--panel",
+            str(panel),
+            "--outcome",
+            "y",
+            "--predictors",
+            "x",
+            "--endogenous",
+            "x",
+            "--instruments",
+            "z",
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 2
+    payload = json.loads(result.output)
+    assert payload["code"] == "unsupported_reference_option"
+    assert "custom beta grid" in payload["error"]
+    assert "use Results" in payload["error"]

@@ -101,7 +101,7 @@ def test_build_result_cmd_prints_result_when_run_only_contract_has_no_stdout() -
         "hhplab.cli.build_cmds.results._run_workflow_module",
         side_effect=fake_run_workflow_module,
     ):
-        result = runner.invoke(app, ["build", "result", "subsidized-housing-stock"])
+        result = runner.invoke(app, ["reference", "study", "subsidized-housing-stock"])
 
     assert result.exit_code == 0, result.output
     assert '"row_count": 42' in result.output
@@ -124,13 +124,16 @@ def test_build_result_composition_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "composition-rent-population", "--json"],
+            ["reference", "study", "composition-rent-population", "--json"],
         )
 
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
     assert payload["status"] == "ok"
     assert payload["workflow"] == "composition-rent-population"
+    assert payload["classification"] == "reference_only"
+    assert payload["recipe_replacement"] is None
+    assert payload["recipe_replacement_status"] == "none_verified"
     assert calls == [
         "build_renter_household_share_composition_panel",
         "build_household_size_composition_panel",
@@ -166,7 +169,7 @@ def test_build_result_subsidized_housing_stock_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "subsidized-housing-stock", "--json"],
+            ["reference", "study", "subsidized-housing-stock", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -197,7 +200,7 @@ def test_build_result_housing_cost_burden_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "housing-cost-burden-composition", "--json"],
+            ["reference", "study", "housing-cost-burden-composition", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -228,7 +231,7 @@ def test_build_result_irs_migration_pooled_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "irs-migration-pooled", "--json"],
+            ["reference", "study", "irs-migration-pooled", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -259,7 +262,7 @@ def test_build_result_eviction_rate_timing_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "eviction-rate-timing", "--json"],
+            ["reference", "study", "eviction-rate-timing", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -290,7 +293,7 @@ def test_build_result_bps_valuation_benchmark_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "bps-valuation-benchmark", "--json"],
+            ["reference", "study", "bps-valuation-benchmark", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -321,7 +324,7 @@ def test_build_result_bps_valuation_rent_channel_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "bps-valuation-rent-channel", "--json"],
+            ["reference", "study", "bps-valuation-rent-channel", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -352,7 +355,7 @@ def test_build_result_qcew_labor_market_workflow_json() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "qcew-labor-market", "--json"],
+            ["reference", "study", "qcew-labor-market", "--json"],
         )
 
     assert result.exit_code == 0, result.output
@@ -366,13 +369,122 @@ def test_build_result_qcew_labor_market_workflow_json() -> None:
     )
 
 
-def test_all_documented_results_includes_eviction_timing_before_qcew() -> None:
+def test_all_documented_results_is_pinned_and_closed_over_study_workflows() -> None:
     modules = RESULT_WORKFLOWS["all-documented-results"].modules
+    expected_modules = (
+        "generate_top50_msa_coc_pit_contract_rent_2010_2020",
+        "build_poverty_longitudinal_panel",
+        "build_irs_migration_pooled_panel",
+        "build_supply_iv_panel",
+        "build_vera_hic_pit_panel",
+        "build_vera_hic_pit_longitudinal",
+        "build_vera_hic_pit_longitudinal_pooled",
+        "vera_hic_pit_correlations",
+        "build_overdose_lag_panel",
+        "overdose_hic_category_correlations",
+        "build_renter_household_share_composition_panel",
+        "build_household_size_composition_panel",
+        "build_recent_mover_income_composition_panel",
+        "build_local_income_composition_panel",
+        "build_employment_labor_force_composition_panel",
+        "build_income_inequality_composition_panel",
+        "build_housing_cost_burden_composition_panel",
+        "build_noncompositional_rent_population_panel",
+        "build_subsidized_housing_stock_panel",
+        "build_eviction_rate_timing_panel",
+        "build_qcew_labor_market_panel",
+        "build_bps_valuation_benchmark",
+        "build_bps_valuation_rent_channel",
+        "analyze_composition_rent_population_robustness",
+        "analyze_noncompositional_rent_population_robustness",
+        "analyze_core_rent_shock_state_year_fe",
+        "analyze_sanctuary_longdiff_robustness",
+        "analyze_overdose_psh_state_year_robustness",
+        "analyze_rent_growth_r2_decomposition",
+    )
 
-    assert "build_eviction_rate_timing_panel" in modules
+    assert modules == expected_modules
+    required_leaf_modules = {
+        module_name
+        for workflow_name, workflow in RESULT_WORKFLOWS.items()
+        if workflow_name != "all-documented-results"
+        for module_name in workflow.modules
+    }
+    assert set(modules) == required_leaf_modules
+    for workflow_name in (
+        "vera-hic-pit",
+        "overdose-hic",
+        "composition-rent-population",
+        "noncompositional-rent-population",
+        "overdose-psh-state-year-robustness",
+    ):
+        assert set(RESULT_WORKFLOWS[workflow_name].modules).issubset(modules)
     assert modules.index("build_eviction_rate_timing_panel") < modules.index(
         "build_qcew_labor_market_panel"
+    ) < modules.index("analyze_rent_growth_r2_decomposition")
+    assert modules.index("build_subsidized_housing_stock_panel") < modules.index(
+        "analyze_rent_growth_r2_decomposition"
     )
+
+
+def test_reference_study_discovery_classifies_every_legacy_workflow() -> None:
+    result = runner.invoke(app, ["reference", "study", "--list", "--json"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "ok"
+    studies = payload["workflows"]
+    assert {study["name"] for study in studies} == set(RESULT_WORKFLOWS)
+    assert len(studies) == 32
+    assert all(study["classification"] == "reference_only" for study in studies)
+    assert all(study["recipe_replacement"] is None for study in studies)
+    assert all(
+        study["recipe_replacement_status"] == "none_verified" for study in studies
+    )
+    assert all(study["migration_guidance"] for study in studies)
+    assert next(
+        study for study in studies if study["name"] == "all-documented-results"
+    )["migration_guidance"].startswith("Aggregate historical convenience runner only")
+
+
+def test_reference_study_discovery_does_not_execute_aggregate_workflow() -> None:
+    with patch(
+        "hhplab.cli.build_cmds.results._run_workflow_module",
+        side_effect=AssertionError("discovery must not execute study code"),
+    ):
+        result = runner.invoke(app, ["reference", "study", "--list", "--json"])
+
+    assert result.exit_code == 0, result.output
+
+
+def test_reference_study_requires_exactly_one_mode_in_json() -> None:
+    invalid_args = (
+        ["reference", "study", "--json"],
+        ["reference", "study", "supply-iv", "--list", "--json"],
+    )
+
+    for args in invalid_args:
+        with patch(
+            "hhplab.cli.build_cmds.results._run_workflow_module",
+            side_effect=AssertionError("invalid mode must not execute study code"),
+        ):
+            result = runner.invoke(app, args)
+
+        assert result.exit_code == 2, result.output
+        payload = json.loads(result.output)
+        assert payload["status"] == "error"
+        assert "Choose exactly one mode" in payload["error"]
+
+
+def test_reference_study_rejects_conflicting_modes_in_plain_text() -> None:
+    with patch(
+        "hhplab.cli.build_cmds.results._run_workflow_module",
+        side_effect=AssertionError("invalid mode must not execute study code"),
+    ):
+        result = runner.invoke(app, ["reference", "study", "supply-iv", "--list"])
+
+    assert result.exit_code == 2
+    assert "Choose exactly one mode" in result.output
 
 
 def test_registered_result_workflows_have_structured_result_contract() -> None:
@@ -398,13 +510,16 @@ def test_build_result_workflow_failure_json_is_actionable() -> None:
     ):
         result = runner.invoke(
             app,
-            ["build", "result", "subsidized-housing-stock", "--json"],
+            ["reference", "study", "subsidized-housing-stock", "--json"],
         )
 
     assert result.exit_code == 1
     payload = json.loads(result.output)
     assert payload["status"] == "error"
     assert payload["workflow"] == "subsidized-housing-stock"
+    assert payload["classification"] == "reference_only"
+    assert payload["recipe_replacement"] is None
+    assert payload["recipe_replacement_status"] == "none_verified"
     assert payload["failed_module"] == "build_subsidized_housing_stock_panel"
     assert payload["failed_script"] == "scripts/build_subsidized_housing_stock_panel.py"
     assert payload["error"] == "missing curated source"
@@ -412,7 +527,7 @@ def test_build_result_workflow_failure_json_is_actionable() -> None:
 
 
 def test_build_result_unknown_workflow_json_is_actionable() -> None:
-    result = runner.invoke(app, ["build", "result", "missing-workflow", "--json"])
+    result = runner.invoke(app, ["reference", "study", "missing-workflow", "--json"])
 
     assert result.exit_code == 2
     payload = json.loads(result.output)
@@ -432,7 +547,7 @@ def test_build_result_supply_iv_ignores_outer_cli_args() -> None:
             "hhplab.results.workflows.build_supply_iv_panel.build_top150_outputs"
         ) as build_top150,
     ):
-        result = runner.invoke(app, ["build", "result", "supply-iv", "--json"])
+        result = runner.invoke(app, ["reference", "study", "supply-iv", "--json"])
 
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)

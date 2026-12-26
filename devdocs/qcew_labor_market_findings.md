@@ -5,7 +5,7 @@ Updated: 2026-07-09
 Workflow:
 
 ```bash
-HHPLAB_NON_INTERACTIVE=1 uv run hhplab build result qcew-labor-market --json
+HHPLAB_NON_INTERACTIVE=1 uv run hhplab reference study qcew-labor-market --json
 ```
 
 Tracked output files:

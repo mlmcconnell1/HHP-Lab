@@ -125,6 +125,51 @@ def _replay_inputs(recipe):
     )
 
 
+def test_recipe_matches_retired_panel_summaries_and_ols_point_estimate(tmp_path):
+    """Compare the same complete panel. Inference conventions are study-specific."""
+    from hhplab.analysis.analyze import (
+        correlate_panel,
+        describe_panel,
+        lagged_associations_panel,
+        regress_panel,
+    )
+
+    path = tmp_path / "panel.parquet"
+    PANEL.to_parquet(path)
+    source = _recipe().model_dump(mode="json", by_alias=True, exclude_none=True)
+    source["variants"] = []
+    common = {"input": "panels.panel", "sample": {}}
+    source["analyses"].extend([
+        {**common, "id": "summary", "method": "descriptive",
+         "columns": ["x"], "stats": ["n", "mean"]},
+        {**common, "id": "association", "method": "correlation", "columns": ["x", "y"]},
+        {**common, "id": "lag", "method": "lagged_association",
+         "outcome": "y", "predictors": ["x"], "years": 1},
+    ])
+    resolved, execution = _replay_inputs(load_recipe(source))
+    tables = replay_results(resolved, execution, {"panel": PANEL})["tables"]
+
+    summary = describe_panel(path, columns=["x"]).table.iloc[0]
+    stats = {row["stat"]: row["value"] for row in tables["descriptive_stats"]}
+    assert stats == pytest.approx({"n": summary["n"], "mean": summary["mean"]})
+
+    pearson = correlate_panel(path, columns=["x", "y"]).table.iloc[0]
+    associated, = tables["correlations"]
+    assert associated["n"] == pearson["n"]
+    assert associated["r"] == pytest.approx(pearson["correlation"])
+
+    lag = lagged_associations_panel(path, outcome="y", predictors=["x"], lags=[1]).table.iloc[0]
+    lagged, = tables["lagged_associations"]
+    assert lagged["n"] == lag["n"]
+    assert lagged["correlation"] == pytest.approx(lag["correlation"])
+
+    fit = regress_panel(
+        path, outcome="y", predictors=["x"], entity_fe=False, year_fe=False, cluster_by=None
+    ).table.set_index("term")
+    slope, = [row for row in tables["regression_estimates"] if row["term"] == "x"]
+    assert slope["estimate"] == pytest.approx(fit.loc["x", "estimate"])
+
+
 def test_replay_reconstructs_analysis_and_reuses_base_membership_for_inference_variant():
     resolved, execution = _replay_inputs(_recipe())
 

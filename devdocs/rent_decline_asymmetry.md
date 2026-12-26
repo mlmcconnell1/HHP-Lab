@@ -3,7 +3,7 @@
 Run the tracked analysis with:
 
 ```bash
-uv run hhplab build result core-rent-shock-state-year-fe --json
+uv run hhplab reference study core-rent-shock-state-year-fe --json
 ```
 
 The headline annual-change model uses one linear rent coefficient, so it

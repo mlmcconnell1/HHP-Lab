@@ -68,3 +68,6 @@
 {"key": "research-study_designs", "id": "coclab-sdn9q.6", "depends_on": [], "intent_ids": ["intent:results-v2:study_designs"]}
 {"key": "license-archive", "id": "coclab-license-policy-2hz2r.2", "depends_on": ["coclab-license-policy-2hz2r.1"], "intent_ids": ["intent:release:license_archive"]}
 {"key":"forest-plot","id":"coclab-sbmzv","depends_on":[],"intent_ids":["intent:results-v2:report","intent:results-v2:bundle","intent:results-v2:verify","intent:results-v2:v2_schema","intent:results-v2:result_contracts","intent:results-v2:result_planner"]}
+{"key":"recipe-analysis-cli","id":"coclab-p4j0d.2","depends_on":["coclab-p4j0d.1"],"intent_ids":["intent:results-v2:cli_commands"]}
+{"key":"reference-studies","id":"coclab-p4j0d.3","depends_on":["coclab-p4j0d.1"],"intent_ids":["intent:results-v2:build_cmds"]}
+{"key":"recipe-guidance","id":"coclab-p4j0d.4","depends_on":["coclab-p4j0d.1"],"intent_ids":["intent:results-v2:cli"]}

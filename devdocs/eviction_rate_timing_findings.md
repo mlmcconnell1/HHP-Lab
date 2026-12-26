@@ -3,7 +3,7 @@
 Run the tracked top-150 workflow with:
 
 ```bash
-uv run hhplab build result eviction-rate-timing --json
+uv run hhplab reference study eviction-rate-timing --json
 ```
 
 The workflow tests same-year eviction-rate growth, a lagged channel, a lead

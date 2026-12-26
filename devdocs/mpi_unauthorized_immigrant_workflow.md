@@ -108,15 +108,17 @@ data/curated/covariates/covariate_panel__mpi_unauthorized_immigrants__Y2023-2023
 ## Correlation Workflow
 
 Join the panel-ready MPI rows to another MSA-year panel on `geo_id` and `year`
-using a recipe join step or another explicit panel assembly step. A joined panel
-can then feed the standard analyzer:
+using a recipe join step. If the joined panel is named `mpi`, include this
+analysis in the version 2 recipe and run `hhplab results check --recipe <file>`
+followed by `hhplab results run --recipe <file>`.
 
-```bash
-hhplab analyze correlate \
-  --panel outputs/msa_pit_mpi_2024.parquet \
-  --columns pit_total,unauthorized_immigrant_population \
-  --output outputs/msa_pit_mpi_2024__analysis_correlate.parquet \
-  --json
+```yaml
+analyses:
+  - id: mpi_pit
+    method: correlation
+    input: panels.mpi
+    sample: {}
+    columns: [pit_total, unauthorized_immigrant_population]
 ```
 
 Missing MPI inputs fail at the stage where they are missing:
@@ -125,8 +127,8 @@ Missing MPI inputs fail at the stage where they are missing:
   or unmapped county labels.
 - `hhplab aggregate covariate` reports missing curated MPI parquet, unsupported
   target geography, or missing PEP county population weights.
-- `hhplab analyze correlate` reports missing panel columns and lists available
-  columns.
+- Check the Results sample and exclusions for both measures before interpreting
+  the correlation.
 
 ## Caveats
 

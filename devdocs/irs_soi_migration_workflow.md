@@ -161,25 +161,26 @@ hhplab panel enrich \
   --json
 ```
 
-Run a screening correlation:
+For research, bind the year-aligned MSA panel as `migration` in a version 2
+recipe. The following screening analyses assume geography key `msa_id` and
+time key `year`. Check sample membership and timing before interpreting them.
+Run `hhplab results check --recipe <file>` and `hhplab results run --recipe <file>`.
 
-```bash
-hhplab analyze correlate \
-  --panel outputs/top50_msa_with_irs_soi_migration.parquet \
-  --columns log_zori,inflow_returns,outflow_returns,intra_msa_returns,pit_unsheltered \
-  --output outputs/top50_msa_irs_soi_migration__analysis_correlate.parquet \
-  --json
-```
-
-Run a screening regression:
-
-```bash
-hhplab analyze regress \
-  --panel outputs/top50_msa_with_irs_soi_migration.parquet \
-  --outcome pit_unsheltered \
-  --predictors log_zori,outflow_returns,intra_msa_returns \
-  --output outputs/top50_msa_irs_soi_migration__analysis_regress.parquet \
-  --json
+```yaml
+analyses:
+  - id: migration_correlations
+    method: correlation
+    input: panels.migration
+    sample: {}
+    columns: [log_zori, inflow_returns, outflow_returns, intra_msa_returns, pit_unsheltered]
+  - id: migration_regression
+    method: regression
+    input: panels.migration
+    sample: {}
+    outcome: pit_unsheltered
+    predictors: [log_zori, outflow_returns, intra_msa_returns]
+    fixed_effects: [geography, year]
+    inference: {method: clustered, cluster_by: geography}
 ```
 
 ## Year Alignment

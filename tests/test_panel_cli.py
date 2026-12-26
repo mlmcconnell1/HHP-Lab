@@ -269,21 +269,13 @@ class TestPanelCli:
         assert provenance.extra["parameters"]["descending"] is True
         assert provenance.extra["parameters"]["top"] == 3
 
-        correlate = runner.invoke(
-            app,
-            [
-                "analyze",
-                "correlate",
-                "--panel",
-                str(output),
-                "--columns",
-                "non_native_share,msa_contract_rent_p25",
-                "--json",
-            ],
-        )
+        from hhplab.analysis.analyze import correlate_panel
 
-        assert correlate.exit_code == 0
-        correlate_payload = json.loads(correlate.output)
+        correlate = correlate_panel(
+            output,
+            columns=["non_native_share", "msa_contract_rent_p25"],
+        )
+        correlate_payload = correlate.to_payload()
         assert correlate_payload["analysis_type"] == "correlate"
         assert correlate_payload["records"][0]["n"] == 3
 

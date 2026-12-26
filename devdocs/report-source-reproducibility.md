@@ -32,7 +32,7 @@ The package result CLI remains the replacement for producing the underlying
 analysis artifacts, for example:
 
 ```bash
-HHPLAB_NON_INTERACTIVE=1 uv run hhplab build result sanctuary-longdiff-robustness --json
+HHPLAB_NON_INTERACTIVE=1 uv run hhplab reference study sanctuary-longdiff-robustness --json
 ```
 
 That command does not replace the report scripts because it does not promise

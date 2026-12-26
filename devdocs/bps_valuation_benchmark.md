@@ -14,7 +14,7 @@ uv run python -m hhplab.results.workflows.build_bps_valuation_benchmark
 or:
 
 ```bash
-uv run hhplab build result bps-valuation-benchmark --json
+uv run hhplab reference study bps-valuation-benchmark --json
 ```
 
 The workflow writes:

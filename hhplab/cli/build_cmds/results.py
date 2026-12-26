@@ -23,6 +23,9 @@ class ResultWorkflow:
     name: str
     description: str
     modules: tuple[str, ...]
+    classification: str = "reference_only"
+    recipe_replacement: str | None = None
+    recipe_replacement_status: str = "none_verified"
 
 
 RESULT_WORKFLOWS: dict[str, ResultWorkflow] = {
@@ -224,18 +227,152 @@ RESULT_WORKFLOWS: dict[str, ResultWorkflow] = {
             "build_employment_labor_force_composition_panel",
             "build_income_inequality_composition_panel",
             "build_housing_cost_burden_composition_panel",
-            "analyze_composition_rent_population_robustness",
             "build_noncompositional_rent_population_panel",
-            "analyze_noncompositional_rent_population_robustness",
-            "analyze_core_rent_shock_state_year_fe",
-            "analyze_rent_growth_r2_decomposition",
-            "analyze_sanctuary_longdiff_robustness",
-            "analyze_overdose_psh_state_year_robustness",
+            "build_subsidized_housing_stock_panel",
             "build_eviction_rate_timing_panel",
             "build_qcew_labor_market_panel",
             "build_bps_valuation_benchmark",
             "build_bps_valuation_rent_channel",
+            "analyze_composition_rent_population_robustness",
+            "analyze_noncompositional_rent_population_robustness",
+            "analyze_core_rent_shock_state_year_fe",
+            "analyze_sanctuary_longdiff_robustness",
+            "analyze_overdose_psh_state_year_robustness",
+            "analyze_rent_growth_r2_decomposition",
         ),
+    ),
+}
+
+# A recipe that builds some input panel is not an equivalent replacement for a
+# study workflow that also fixes eligibility, sample membership, specifications,
+# inference, or result interpretation. Keep the historical Python entrypoints
+# discoverable until each study has a reviewed RecipeV2 mapping and evidence.
+WORKFLOW_MIGRATION_GUIDANCE: dict[str, str] = {
+    "top50-msa-coc-pit-contract-rent-2010-2020": (
+        "No exact recipe: the similarly named CoC recipe ends in 2019 and does not "
+        "reproduce the top-50 MSA join or study outputs."
+    ),
+    "poverty-longitudinal": (
+        "No exact recipe: existing poverty recipes build selected PIT/ACS panels, "
+        "not this pooled longitudinal study and its analysis outputs."
+    ),
+    "irs-migration-pooled": (
+        "No exact recipe: IRS covariate availability does not reproduce the prepared "
+        "pooled panel, direct-income screens, or analysis."
+    ),
+    "supply-iv": (
+        "No exact recipe: the study's prepared instruments, sample, first-stage "
+        "checks, and IV inference are not represented by a verified recipe."
+    ),
+    "vera-hic-pit-panel": (
+        "No exact recipe: current PIT/HIC recipes do not reproduce the Vera inputs "
+        "and prepared pooled panel."
+    ),
+    "vera-hic-pit-longitudinal": (
+        "No exact recipe: current longitudinal site recipes do not reproduce the "
+        "top-50 Vera/HIC/PIT panel and sample."
+    ),
+    "vera-hic-pit-longitudinal-pooled": (
+        "No exact recipe: current site recipes do not reproduce the pooled top-150 "
+        "study panel or its population and timing rules."
+    ),
+    "vera-hic-pit-correlations": (
+        "No exact recipe: site correlation demos use different inputs and do not "
+        "reproduce this study's joined panel and reported correlations."
+    ),
+    "vera-hic-pit": (
+        "Composite historical runner only; its panel and correlation components "
+        "lack a verified end-to-end recipe with matching inputs and outputs."
+    ),
+    "overdose-lag": (
+        "No exact recipe: the study's lag eligibility and prepared state-year "
+        "exposure panel are not reproduced by a verified recipe."
+    ),
+    "overdose-hic-category-correlations": (
+        "No exact recipe: available site correlation recipes use different outcomes "
+        "and do not reproduce the overdose/HIC category construction."
+    ),
+    "overdose-hic": (
+        "Composite historical runner only; the lag panel and HIC category "
+        "correlations have no verified end-to-end recipe equivalent."
+    ),
+    "renter-household-share-composition": (
+        "No exact recipe: current poverty/rent recipes do not reproduce the ACS1 "
+        "composition measure, sample, and regression outputs."
+    ),
+    "household-size-composition": (
+        "No exact recipe reproduces the ACS1 household-size definition, sample, "
+        "and regressions."
+    ),
+    "recent-mover-income-composition": (
+        "No exact recipe reproduces recent-mover income bins, panel, and regressions."
+    ),
+    "local-income-composition": (
+        "No exact recipe reproduces local-income measure construction, sample, "
+        "and regressions."
+    ),
+    "employment-labor-force-composition": (
+        "ACS1 panel-building support does not verify this study's measure "
+        "definitions, sample, or regressions."
+    ),
+    "income-inequality-composition": (
+        "No exact recipe reproduces the inequality measure construction, sample, "
+        "and regressions."
+    ),
+    "housing-cost-burden-composition": (
+        "Current rent recipes do not reproduce burden categories, timing, sample, "
+        "and regressions."
+    ),
+    "subsidized-housing-stock": (
+        "No exact recipe reproduces HUD stock preparation, eligibility, and "
+        "rent-growth regressions."
+    ),
+    "eviction-rate-timing": (
+        "No exact recipe reproduces Eviction Lab timing joins, panel eligibility, "
+        "and rent-growth regressions."
+    ),
+    "qcew-labor-market": (
+        "No exact recipe reproduces QCEW aggregation, sample, and rent-growth regressions."
+    ),
+    "bps-valuation-benchmark": (
+        "BPS recipes do not declare this study's valuation adjustment, benchmark "
+        "checks, and outputs."
+    ),
+    "bps-valuation-rent-channel": (
+        "BPS recipes do not reproduce adjusted growth, the rent join, timing, "
+        "and regressions."
+    ),
+    "composition-rent-population-robustness": (
+        "RecipeV2 synthetic capabilities do not verify the prepared real-data "
+        "screen, membership, or inference."
+    ),
+    "composition-rent-population": (
+        "Composite historical runner only; matching component panel recipes would "
+        "not reproduce seven study definitions plus the robustness analysis."
+    ),
+    "noncompositional-rent-population": (
+        "Synthetic parity is not real-data verification; exposure preparation and "
+        "inference conventions remain study-specific."
+    ),
+    "core-rent-shock-state-year-fe": (
+        "No exact recipe reproduces the pooled top-150 sample and exact state-year "
+        "fixed-effects check."
+    ),
+    "rent-growth-r2-decomposition": (
+        "No exact recipe composes tracked covariate channels with the common sample "
+        "and R-squared decomposition."
+    ),
+    "sanctuary-longdiff-robustness": (
+        "Synthetic parity does not verify real-data preparation; long-difference "
+        "joins and inference convention remain study-specific."
+    ),
+    "overdose-psh-state-year-robustness": (
+        "Synthetic parity does not verify real-data preparation; lag eligibility, "
+        "labels, and inference convention remain study-specific."
+    ),
+    "all-documented-results": (
+        "Aggregate historical convenience runner only. It is not a recipe or "
+        "migration/publication gate; migrate and verify each study independently."
     ),
 }
 
@@ -244,8 +381,32 @@ def _workflow_choices() -> str:
     return ", ".join(sorted(RESULT_WORKFLOWS))
 
 
+def _workflow_discovery() -> list[dict[str, object]]:
+    """Return the legacy study registry with explicit migration limits."""
+    return [
+        {
+            "name": workflow.name,
+            "description": workflow.description,
+            "classification": workflow.classification,
+            "recipe_replacement": workflow.recipe_replacement,
+            "recipe_replacement_status": workflow.recipe_replacement_status,
+            "migration_guidance": WORKFLOW_MIGRATION_GUIDANCE[workflow.name],
+            "modules": list(workflow.modules),
+        }
+        for workflow in sorted(RESULT_WORKFLOWS.values(), key=lambda item: item.name)
+    ]
+
+
 def _script_label(module_name: str) -> str:
     return f"scripts/{module_name}.py"
+
+
+def _emit_mode_error(message: str, *, use_json: bool) -> None:
+    """Report invalid command-mode combinations without running study code."""
+    if use_json:
+        typer.echo(json.dumps({"status": "error", "error": message}, indent=2))
+    else:
+        typer.echo(message, err=True)
 
 
 def _json_safe(value: object) -> object:
@@ -330,18 +491,48 @@ def _attach_finding_sidecar(
 
 def build_result_cmd(
     workflow_name: Annotated[
-        str,
+        str | None,
         typer.Argument(
-            help=f"Result workflow to run. Choices: {_workflow_choices()}",
+            help=f"Historical study workflow to reproduce. Choices: {_workflow_choices()}",
             metavar="WORKFLOW",
-        ),
-    ],
+        )
+    ] = None,
     use_json: Annotated[
         bool,
         typer.Option("--json", help="Emit structured JSON."),
     ] = False,
+    list_workflows: Annotated[
+        bool,
+        typer.Option("--list", help="Discover studies and their migration status."),
+    ] = False,
 ) -> None:
-    """Reproduce documented result artifacts through the package CLI."""
+    """Discover or reproduce retained historical study workflows."""
+
+    if list_workflows and workflow_name is not None:
+        _emit_mode_error(
+            "Choose exactly one mode: provide WORKFLOW or use --list, not both.",
+            use_json=use_json,
+        )
+        raise typer.Exit(2)
+
+    if list_workflows:
+        payload = {"status": "ok", "workflows": _workflow_discovery()}
+        if use_json:
+            typer.echo(json.dumps(payload, indent=2))
+        else:
+            for item in payload["workflows"]:
+                typer.echo(
+                    f"{item['name']} [{item['classification']}]: "
+                    f"{item['migration_guidance']}"
+                )
+        return
+
+    if workflow_name is None:
+        _emit_mode_error(
+            "Choose exactly one mode: provide WORKFLOW or use --list.",
+            use_json=use_json,
+        )
+        raise typer.Exit(2)
 
     workflow = RESULT_WORKFLOWS.get(workflow_name)
     if workflow is None:
@@ -370,6 +561,9 @@ def build_result_cmd(
                 "status": "error",
                 "workflow": workflow.name,
                 "description": workflow.description,
+                "classification": workflow.classification,
+                "recipe_replacement": workflow.recipe_replacement,
+                "recipe_replacement_status": workflow.recipe_replacement_status,
                 "failed_module": module_name,
                 "failed_script": _script_label(module_name),
                 "error": str(exc),
@@ -389,6 +583,9 @@ def build_result_cmd(
         "status": "ok",
         "workflow": workflow.name,
         "description": workflow.description,
+        "classification": workflow.classification,
+        "recipe_replacement": workflow.recipe_replacement,
+        "recipe_replacement_status": workflow.recipe_replacement_status,
         "steps": steps,
     }
     if use_json:

@@ -16,6 +16,69 @@ SMALL_N_GUIDANCE = (
 )
 
 AGENTS_GUIDANCE = {
+    "default_workflows": {
+        "production_panel_build": [
+            "hhplab build recipe-preflight --recipe <file> --json",
+            "hhplab build recipe --recipe <file> --json",
+        ],
+        "results_study": [
+            "hhplab results check --recipe <recipe-v2-file> --json",
+            "hhplab results run --recipe <recipe-v2-file> --json",
+            "hhplab results history --json",
+            "hhplab results verify <bundle-path> --json",
+        ],
+        "recipe_v2_example": "recipes/coc-pit-hic-results.yaml",
+        "recipe_v2_example_details": {
+            "prerequisites": [
+                "data/curated/pit/pit_vintage__P2024.parquet",
+                "data/curated/hic/hic__H2024.parquet",
+                "2024 HUD CoC boundary geometry",
+            ],
+            "geography_and_year": "2024 CoC",
+            "descriptive": {
+                "columns": ["pit_sheltered", "hic_total_beds"],
+                "statistics": ["n", "mean", "median"],
+            },
+            "association": {
+                "columns": ["pit_sheltered", "hic_total_beds"],
+                "kind": "pearson",
+            },
+            "regression": False,
+            "controls": False,
+        },
+        "migration": (
+            "For the descriptive/association example, use the existing curated "
+            "PIT P2024 and HIC H2024 files with the 2024 CoC geometry. Check and "
+            "run the version 2 recipe using the results_study commands, "
+            "inspect recipe-run history with `results history --json`, and "
+            "verify the emitted bundle with `results verify <bundle-path> --json`. "
+            "Regression migration is separate from `recipes/coc-pit-hic-results.yaml`."
+        ),
+    },
+    "reference_exceptions": {
+        "historical_study_discovery": "hhplab reference study --list --json",
+        "ledger": [
+            "hhplab reference ledger list --json",
+            "hhplab reference ledger show --manifest <file> --json",
+        ],
+        "ledger_scope": (
+            "Historical panel *.manifest.json sidecars only. RecipeV2 run history "
+            "is available from hhplab results history --json."
+        ),
+        "iv_ar": (
+            "hhplab reference iv-ar --panel <file> --outcome <column> "
+            "--predictors <columns> --endogenous <column> --instruments <columns> "
+            "--grid-min <value> --grid-max <value> --grid-step <value> --json"
+        ),
+        "correlate": "hhplab reference correlate ... --partial-controls COL[,COL] --json",
+        "regress": [
+            "hhplab reference regress ... --standardize predictors --json",
+            "hhplab reference regress ... --standardize all --json",
+            "hhplab reference regress ... --inference permutation --json",
+            "hhplab reference regress ... --inference wild-cluster "
+            "--inference-terms TERM[,TERM] --json",
+        ],
+    },
     "automation_defaults": {
         "prefer_json": [
             "hhplab status --json",
@@ -61,7 +124,7 @@ AGENTS_GUIDANCE = {
         ),
         "rule": (
             "If a measure exists in a registry, use the package ingest, aggregate, "
-            "and analyze pipeline. Only fetch externally when the measure is "
+            "and recipe pipeline. Only fetch externally when the measure is "
             "genuinely absent, and file a bead to add registry support instead of "
             "leaving a one-off script."
         ),
@@ -174,6 +237,37 @@ AGENTS_GUIDANCE = {
 
 AGENTS_INFO_TEXT = f"""# HHP-Lab Agent Quick Reference
 
+## Default Workflows
+
+- For a production panel build, run the recipe readiness check and then execute
+  the recipe:
+  - `hhplab build recipe-preflight --recipe <file> --json`
+  - `hhplab build recipe --recipe <file> --json`
+- For reproducible Results analysis, use a version 2 recipe:
+  - `hhplab results check --recipe <recipe-v2-file> --json`
+  - `hhplab results run --recipe <recipe-v2-file> --json`
+  - `hhplab results history --json` to inspect RecipeV2 runs
+  - `hhplab results verify <bundle> --json`
+- `recipes/coc-pit-hic-results.yaml` requires the curated PIT vintage
+  `pit_vintage__P2024.parquet`, HIC input `hic__H2024.parquet`, and the 2024
+  CoC boundary geometry. It builds one 2024 CoC panel and reports `n`, mean,
+  and median for `pit_sheltered` and `hic_total_beds`, plus their Pearson
+  correlation. It does not specify a regression or controls.
+- List historical workflows with `hhplab reference study --list --json`.
+  Pass a workflow name to `hhplab reference study WORKFLOW` to reproduce it.
+- Use `hhplab reference ledger list` and
+  `hhplab reference ledger show --manifest <file>` to inspect historical panel
+  manifest sidecars. Use `hhplab reference iv-ar` with explicit
+  `--grid-min`, `--grid-max` or `--grid-step` for custom Anderson–Rubin grids.
+  Use `hhplab reference correlate` only for
+  partial-control correlations and pass `--partial-controls COL[,COL]`.
+  Reserve `hhplab reference regress` for `--standardize predictors|all` or
+  exceptional inference such as `--inference permutation` or
+  `--inference wild-cluster --inference-terms TERM[,TERM]`.
+- Use `hhplab aggregate` for standalone source aggregates and prerequisites;
+  use `hhplab panel enrich` only for explicit low-level joins. Neither replaces
+  recipe orchestration.
+
 ## Automation Defaults
 
 - Prefer machine-readable JSON output when available:
@@ -210,7 +304,7 @@ AGENTS_INFO_TEXT = f"""# HHP-Lab Agent Quick Reference
   column in an existing artifact does not mean the package lacks support; run
   the relevant ingest command with `--force` to refresh the schema.
 - If a measure exists in a registry, use the package ingest, aggregate, and
-  analyze pipeline. Only fall back to external fetching when the measure is
+  recipe pipeline. Only fall back to external fetching when the measure is
   genuinely absent, and then file a bead to add registry support rather than
   leaving a one-off script.
 

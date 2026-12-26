@@ -183,7 +183,7 @@ reproduced.
 
 The core rent-shock check in section 2 is now tracked by
 `scripts/analyze_core_rent_shock_state_year_fe.py` and the
-`hhplab build result core-rent-shock-state-year-fe --json` workflow. A July
+`hhplab reference study core-rent-shock-state-year-fe --json` workflow. A July
 2026 rerun against the current panel artifacts retained the documented 1,090
 observations but produced slightly different estimates (plain year FE 1.915;
 state x year FE 1.787, p=0.0102), so the output records the historical
@@ -191,12 +191,12 @@ benchmarks and whether each rounded value reproduces exactly.
 
 The sanctuary long-difference checks in section 1 are now tracked by
 `scripts/analyze_sanctuary_longdiff_robustness.py` and
-`hhplab build result sanctuary-longdiff-robustness --json`. The output
+`hhplab reference study sanctuary-longdiff-robustness --json`. The output
 contains the HC1 baseline, state-clustered standard errors, and
 leave-California-out estimates for all three outcomes.
 
 The PSH-to-overdose lag checks in section 3 are now tracked by
 `scripts/analyze_overdose_psh_state_year_robustness.py` and
-`hhplab build result overdose-psh-state-year-robustness --json`. The workflow
+`hhplab reference study overdose-psh-state-year-robustness --json`. The workflow
 builds the overdose/HIC panel and writes the year-FE and state-by-year-FE
 comparisons with their inference settings recorded explicitly.

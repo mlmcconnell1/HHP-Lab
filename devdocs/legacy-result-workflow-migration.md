@@ -6,15 +6,17 @@ thin compatibility entrypoints that delegate to
 
 ## Migration policy
 
-The package CLI is the canonical interface for documented result workflows:
+For new research use a version 2 recipe with `hhplab results check` and
+`hhplab results run`. To reproduce a historical artifact, consult the
+[retained study inventory](../docs/reference-study-workflows.md) and run
 
 ```bash
-HHPLAB_NON_INTERACTIVE=1 uv run hhplab build result <workflow> --json
+HHPLAB_NON_INTERACTIVE=1 uv run hhplab reference study <workflow> --json
 ```
 
 The legacy scripts remain available through 2026-12-31 (or until the next
 breaking release, whichever is later) so historical commands remain
-reproducible. New documentation and new analyses must use the package CLI.
+reproducible. New analyses belong in recipes.
 Before removal, re-check downstream use and retain this mapping in the release
 notes. The wrappers should not gain new analysis logic.
 

@@ -5,6 +5,7 @@ import io
 import json
 import shlex
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 import yaml
@@ -50,6 +51,45 @@ RECIPE = {
         "report": {"title": "CLI test"},
     },
 }
+
+
+@pytest.mark.parametrize(
+    ("command", "replacement"),
+    [
+        (["analyze", "describe"], "hhplab results run --recipe"),
+        (["analyze", "correlate"], "hhplab results run --recipe"),
+        (["analyze", "regress"], "hhplab results run --recipe"),
+        (["analyze", "lagged"], "hhplab results run --recipe"),
+        (["analyze", "iv-ar"], "hhplab reference"),
+        (["analyze", "ledger", "list"], "hhplab reference ledger list"),
+        (["build", "result", "unknown"], "hhplab reference study"),
+    ],
+    ids=["describe", "correlate", "regress", "lagged", "iv-ar", "ledger", "study"],
+)
+def test_retired_commands_explain_migration_before_validating_inputs(command, replacement):
+    args = [*command, "--panel", "absent.parquet"]
+    result = RUNNER.invoke(app, [*args, "--json"])
+    assert result.exit_code == 2
+    payload = json.loads(result.stdout)
+    assert payload["code"] == "command_retired"
+    assert replacement in payload["error"]
+    human = RUNNER.invoke(app, args)
+    assert human.exit_code == 2
+    assert replacement in human.output
+
+
+def test_documented_cli_starter_recipe_plans_without_study_specific_inputs(tmp_path):
+    recipe = Path(__file__).resolve().parents[1] / "recipes/coc-pit-hic-results.yaml"
+    result = RUNNER.invoke(
+        app,
+        ["results", "check", "--recipe", str(recipe), "--outputs-root", str(tmp_path), "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "ready"
+    assert {item["method"] for item in payload["plan"]["analyses"]} == {
+        "descriptive", "correlation"
+    }
 
 
 @pytest.fixture

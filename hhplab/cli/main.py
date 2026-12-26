@@ -67,7 +67,10 @@ def _version_callback(value: bool) -> None:
 
 app = typer.Typer(
     name="hhplab",
-    help="HHP-Lab - Continuum of Care boundary data infrastructure CLI",
+    help=(
+        "HHP-Lab data and study CLI. Use `build recipe` for production panel "
+        "builds and `results check/run` for RecipeV2 Results workflows."
+    ),
     no_args_is_help=True,
 )
 
@@ -103,12 +106,15 @@ generate_app = typer.Typer(
 )
 build_app = typer.Typer(
     name="build",
-    help="Run recipe builds and bundle utilities",
+    help=(
+        "Build panels from recipes. Use `build recipe` for production builds; "
+        "preflight and plan commands inspect readiness and task resolution."
+    ),
     no_args_is_help=True,
 )
 recipe_app = typer.Typer(
     name="recipe",
-    help="Create and inspect recipe files",
+    help="Create and inspect build and Results recipe files",
     no_args_is_help=True,
 )
 show_app = typer.Typer(

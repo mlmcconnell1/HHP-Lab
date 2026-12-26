@@ -4,10 +4,11 @@ Date: 2026-07-07
 
 ## Implementation
 
-`hhplab analyze regress` now supports opt-in small-sample inference:
+Use a RecipeV2 regression for new work. To reproduce the historical
+small-sample calculations, `hhplab reference regress` accepts these options
 
 ```bash
---inference wild-cluster
+--inference wild-cluster --inference-terms <term[,term...]>
 --inference permutation
 --inference-reps <n>
 --inference-seed <seed>
@@ -40,7 +41,7 @@ Anderson-Rubin confidence sets for one-endogenous-variable IV designs are
 available as a separate grid-inversion helper:
 
 ```bash
-hhplab analyze iv-ar \
+hhplab reference iv-ar \
   --panel <panel.parquet> \
   --outcome <outcome> \
   --predictors <endogenous,controls> \

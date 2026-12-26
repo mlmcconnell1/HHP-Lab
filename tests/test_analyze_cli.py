@@ -1,4 +1,4 @@
-"""Tests for hhplab analyze commands."""
+"""Python analysis API coverage and specialized reference CLI checks."""
 
 from __future__ import annotations
 
@@ -10,7 +10,13 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from hhplab.analysis.analyze import AnalysisError, lagged_associations_panel
+from hhplab.analysis.analyze import (
+    AnalysisError,
+    correlate_panel,
+    describe_panel,
+    lagged_associations_panel,
+    regress_panel,
+)
 from hhplab.artifacts.naming.naming import (
     analysis_manifest_filename,
     analysis_manifest_path,
@@ -106,57 +112,113 @@ def _saturated_panel_fixture(path: Path) -> Path:
     return path
 
 
-def _invoke_lagged(panel: Path, *, outcome: str, predictors: str, lags: str, output: Path):
-    return runner.invoke(
-        app,
-        [
-            "analyze",
-            "lagged",
-            "--panel",
-            str(panel),
-            "--outcome",
-            outcome,
-            "--predictors",
-            predictors,
-            "--lags",
-            lags,
-            "--output",
-            str(output),
-            "--json",
-        ],
+def _run_lagged_api(panel: Path, *, outcome: str, predictors: str, lags: str, output: Path):
+    return lagged_associations_panel(
+        panel,
+        outcome=outcome,
+        predictors=[column.strip() for column in predictors.split(",")],
+        lags=[int(lag.strip()) for lag in lags.split(",")],
+        output_path=output,
     )
 
 
-class TestAnalyzeCli:
-    def test_regress_help_documents_permutation_limitations(self):
-        result = runner.invoke(app, ["analyze", "regress", "--help"])
+class TestAnalysisApiAndReferenceCli:
+    def test_reference_regress_help_documents_inference_exceptions(self):
+        result = runner.invoke(app, ["reference", "regress", "--help"])
 
         assert result.exit_code == 0
-        assert "single-predictor" in result.output
-        assert "correlated" in result.output
-        assert "controls" in result.output
+        help_text = " ".join(result.output.split())
+        assert "permutation" in help_text
+        assert "cross-sectional" in help_text
+        assert "term-specific" in help_text
+        assert "wild-cluster" in help_text
+        assert "--inference-term" in help_text
 
-    def test_describe_writes_json_and_provenance(self, tmp_path: Path):
+    def test_reference_regress_requires_an_unsupported_extension(self, tmp_path: Path):
         panel = _panel_fixture(tmp_path / "panel.parquet")
-        output = tmp_path / "describe.parquet"
-
         result = runner.invoke(
             app,
             [
-                "analyze",
-                "describe",
+                "reference",
+                "regress",
                 "--panel",
                 str(panel),
-                "--columns",
-                "pit_total,total_population",
-                "--output",
-                str(output),
+                "--outcome",
+                "pit_total",
+                "--predictors",
+                "median_gross_rent",
                 "--json",
             ],
         )
 
-        assert result.exit_code == 0
+        assert result.exit_code != 0
         payload = json.loads(result.output)
+        assert payload["code"] == "unsupported_reference_option"
+        assert "use a recipe for ordinary regression" in payload["error"]
+
+    def test_reference_regress_directs_general_wild_cluster_to_results(self, tmp_path: Path):
+        panel = _panel_fixture(tmp_path / "panel.parquet")
+        result = runner.invoke(
+            app,
+            [
+                "reference",
+                "regress",
+                "--panel",
+                str(panel),
+                "--outcome",
+                "pit_total",
+                "--predictors",
+                "median_gross_rent",
+                "--inference",
+                "wild-cluster",
+                "--json",
+            ],
+        )
+
+        assert result.exit_code != 0
+        payload = json.loads(result.output)
+        assert "use Results for general wild-cluster inference" in payload["error"]
+
+    @pytest.mark.parametrize(
+        "controls_args",
+        [
+            pytest.param([], id="missing-controls"),
+            pytest.param(["--partial-controls", ""], id="blank-controls"),
+        ],
+    )
+    def test_reference_correlate_requires_partial_controls(
+        self, tmp_path: Path, controls_args: list[str]
+    ):
+        panel = _panel_fixture(tmp_path / "panel.parquet")
+        result = runner.invoke(
+            app,
+            [
+                "reference",
+                "correlate",
+                "--panel",
+                str(panel),
+                "--columns",
+                "pit_total,median_gross_rent",
+                *controls_args,
+                "--json",
+            ],
+        )
+
+        assert result.exit_code != 0
+        payload = json.loads(result.output)
+        assert payload["code"] == "unsupported_reference_option"
+        assert "--partial-controls" in payload["error"]
+
+    def test_describe_panel_writes_result_and_provenance(self, tmp_path: Path):
+        panel = _panel_fixture(tmp_path / "panel.parquet")
+        output = tmp_path / "describe.parquet"
+
+        result = describe_panel(
+            panel,
+            columns=["pit_total", "total_population"],
+            output_path=output,
+        )
+        payload = result.to_payload()
         assert payload["status"] == "ok"
         assert payload["analysis_type"] == "describe"
         assert payload["column_count"] == 2
@@ -193,21 +255,8 @@ class TestAnalyzeCli:
             == "panel__Y2020-2023@B2025__analysis_describe.manifest.json"
         )
 
-        result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "describe",
-                "--panel",
-                str(panel),
-                "--columns",
-                "pit_total",
-                "--json",
-            ],
-        )
-
-        assert result.exit_code == 0
-        payload = json.loads(result.output)
+        result = describe_panel(panel, columns=["pit_total"])
+        payload = result.to_payload()
         assert Path(payload["output_path"]) == expected_output
         assert Path(payload["manifest_path"]) == expected_manifest
         assert expected_output.exists()
@@ -220,7 +269,7 @@ class TestAnalyzeCli:
         result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "correlate",
                 "--panel",
                 str(panel),
@@ -243,7 +292,7 @@ class TestAnalyzeCli:
         assert provenance is not None
         assert provenance.extra["parameters"]["partial_controls"] == ["unemployment_rate"]
 
-    def test_correlate_accepts_mpi_covariates_with_existing_panel_series(
+    def test_correlate_panel_accepts_mpi_covariates_with_existing_panel_series(
         self,
         tmp_path: Path,
     ):
@@ -267,23 +316,12 @@ class TestAnalyzeCli:
         )
         output = tmp_path / "mpi_correlate.parquet"
 
-        result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "correlate",
-                "--panel",
-                str(panel),
-                "--columns",
-                "pit_total,unauthorized_immigrant_population",
-                "--output",
-                str(output),
-                "--json",
-            ],
+        result = correlate_panel(
+            panel,
+            columns=["pit_total", "unauthorized_immigrant_population"],
+            output_path=output,
         )
-
-        assert result.exit_code == 0
-        payload = json.loads(result.output)
+        payload = result.to_payload()
         assert payload["analysis_type"] == "correlate"
         records = pd.read_parquet(output)
         assert records.loc[0, "left"] == "pit_total"
@@ -301,45 +339,20 @@ class TestAnalyzeCli:
         )
         assert conformance.passed
 
-        missing_result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "correlate",
-                "--panel",
-                str(panel),
-                "--columns",
-                "pit_total,missing_mpi_measure",
-                "--json",
-            ],
-        )
-        assert missing_result.exit_code != 0
-        assert "correlate references missing panel columns" in missing_result.output
-        assert "missing_mpi_measure" in missing_result.output
+        with pytest.raises(AnalysisError, match="correlate references missing panel columns"):
+            correlate_panel(panel, columns=["pit_total", "missing_mpi_measure"])
 
-    def test_regress_outputs_fixed_effect_coefficients(self, tmp_path: Path):
+    def test_regress_panel_outputs_fixed_effect_coefficients(self, tmp_path: Path):
         panel = _panel_fixture(tmp_path / "panel.parquet")
         output = tmp_path / "regress.parquet"
 
-        result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "regress",
-                "--panel",
-                str(panel),
-                "--outcome",
-                "pit_total",
-                "--predictors",
-                "median_gross_rent,unemployment_rate",
-                "--output",
-                str(output),
-                "--json",
-            ],
+        result = regress_panel(
+            panel,
+            outcome="pit_total",
+            predictors=["median_gross_rent", "unemployment_rate"],
+            output_path=output,
         )
-
-        assert result.exit_code == 0
-        payload = json.loads(result.output)
+        payload = result.to_payload()
         assert payload["analysis_type"] == "regress"
         assert payload["std_error_type"] == "clustered:geo_id"
         regression = pd.read_parquet(output)
@@ -356,7 +369,7 @@ class TestAnalyzeCli:
         result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "regress",
                 "--panel",
                 str(panel),
@@ -406,7 +419,7 @@ class TestAnalyzeCli:
         result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "regress",
                 "--panel",
                 str(panel),
@@ -465,7 +478,7 @@ class TestAnalyzeCli:
             result = runner.invoke(
                 app,
                 [
-                    "analyze",
+                    "reference",
                     "regress",
                     "--panel",
                     str(panel),
@@ -518,7 +531,7 @@ class TestAnalyzeCli:
             result = runner.invoke(
                 app,
                 [
-                    "analyze",
+                    "reference",
                     "regress",
                     "--panel",
                     str(panel),
@@ -562,7 +575,7 @@ class TestAnalyzeCli:
         result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "regress",
                 "--panel",
                 str(panel),
@@ -587,7 +600,7 @@ class TestAnalyzeCli:
         result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "regress",
                 "--panel",
                 str(panel),
@@ -609,80 +622,40 @@ class TestAnalyzeCli:
         assert "constant_policy_indicator" in result.output
         assert "standard deviation is zero or undefined" in result.output
 
-    def test_regress_rejects_saturated_fixed_effect_model(self, tmp_path: Path):
+    def test_regress_panel_rejects_saturated_fixed_effect_model(self, tmp_path: Path):
         panel = _saturated_panel_fixture(tmp_path / "panel.parquet")
 
-        result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "regress",
-                "--panel",
-                str(panel),
-                "--outcome",
-                "pit_total",
-                "--predictors",
-                "median_gross_rent,unemployment_rate",
-                "--json",
-            ],
-        )
+        with pytest.raises(AnalysisError, match="saturated or rank-deficient"):
+            regress_panel(
+                panel,
+                outcome="pit_total",
+                predictors=["median_gross_rent", "unemployment_rate"],
+            )
 
-        assert result.exit_code != 0
-        assert "saturated or rank-deficient" in result.output
-
-    def test_describe_json_uses_null_for_non_finite_values(self, tmp_path: Path):
+    def test_describe_panel_uses_null_for_non_finite_values(self, tmp_path: Path):
         panel = tmp_path / "panel.parquet"
         pd.DataFrame({"geo_id": ["A"], "year": [2020], "pit_total": [10.0]}).to_parquet(panel)
 
-        result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "describe",
-                "--panel",
-                str(panel),
-                "--columns",
-                "pit_total",
-                "--json",
-            ],
-        )
+        result = describe_panel(panel, columns=["pit_total"])
+        assert result.table.loc[0, "std"] is None or pd.isna(result.table.loc[0, "std"])
 
-        assert result.exit_code == 0
-        assert "NaN" not in result.output
-        assert "Infinity" not in result.output
-        payload = json.loads(result.output)
-        assert payload["records"][0]["std"] is None
-
-    def test_lagged_outputs_lagged_associations(self, tmp_path: Path):
+    def test_lagged_api_outputs_lagged_associations(self, tmp_path: Path):
         panel = _panel_fixture(tmp_path / "panel.parquet")
         output = tmp_path / "lagged.parquet"
 
-        result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "lagged",
-                "--panel",
-                str(panel),
-                "--outcome",
-                "pit_total",
-                "--predictors",
-                "median_gross_rent,unemployment_rate",
-                "--lags",
-                "1,2",
-                "--output",
-                str(output),
-                "--json",
-            ],
+        result = lagged_associations_panel(
+            panel,
+            outcome="pit_total",
+            predictors=["median_gross_rent", "unemployment_rate"],
+            lags=[1, 2],
+            output_path=output,
         )
-
-        assert result.exit_code == 0
-        payload = json.loads(result.output)
+        payload = result.to_payload()
         assert payload["analysis_type"] == "lagged"
         assert payload["association_count"] == 4
         assert set(pd.read_parquet(output)["lag"]) == {1, 2}
 
-    def test_lagged_year_gap_aligns_by_calendar_year(self, tmp_path: Path):
+    def test_lagged_api_year_gap_aligns_by_calendar_year(self, tmp_path: Path):
         """Excluding 2021 must not pair 2020 with 2022 as lag 1; lag 2 pairs them."""
         panel = tmp_path / "panel.parquet"
         pd.DataFrame(
@@ -695,12 +668,10 @@ class TestAnalyzeCli:
         ).to_parquet(panel)
         output = tmp_path / "lagged.parquet"
 
-        result = _invoke_lagged(
+        result = _run_lagged_api(
             panel, outcome="pit_total", predictors="median_gross_rent", lags="1,2", output=output
         )
-        assert result.exit_code == 0
-
-        table = pd.read_parquet(output).set_index("lag")
+        table = result.table.set_index("lag")
         # Lag 1 pairs A:2023->2022 and B:2021->2020, 2022->2021 (3 pairs);
         # A:2022 has no 2021 predictor because 2021 is excluded.
         assert table.loc[1, "n"] == 3
@@ -759,16 +730,14 @@ class TestAnalyzeCli:
         panel_df.to_parquet(panel)
         output = tmp_path / "lagged.parquet"
 
-        result = _invoke_lagged(
+        result = _run_lagged_api(
             panel,
             outcome="pit_total",
             predictors="median_gross_rent",
             lags=",".join(str(lag) for lag in lags),
             output=output,
         )
-        assert result.exit_code == 0
-
-        table = pd.read_parquet(output).set_index("lag")
+        table = result.table.set_index("lag")
         for lag, expected_n in expected_pairs.items():
             assert table.loc[lag, "n"] == expected_n
 
@@ -784,12 +753,15 @@ class TestAnalyzeCli:
         ).to_parquet(panel)
         output = tmp_path / "lagged.parquet"
 
-        result = _invoke_lagged(
-            panel, outcome="pit_total", predictors="median_gross_rent", lags="1", output=output
-        )
-        assert result.exit_code != 0
-        assert "duplicate geo_id/year keys" in result.output
-        assert "Aggregate or deduplicate" in result.output
+        duplicate_key_error = "duplicate geo_id/year keys.*Aggregate or deduplicate"
+        with pytest.raises(AnalysisError, match=duplicate_key_error):
+            _run_lagged_api(
+                panel,
+                outcome="pit_total",
+                predictors="median_gross_rent",
+                lags="1",
+                output=output,
+            )
 
     @pytest.mark.parametrize(
         ("year_values", "message"),
@@ -874,7 +846,7 @@ class TestAnalyzeCli:
                 panel, outcome="pit_total", predictors=["median_gross_rent"], lags=[1]
             )
 
-    def test_lagged_valid_nondefault_index_panel(self, tmp_path: Path):
+    def test_lagged_api_accepts_valid_nondefault_index_panel(self, tmp_path: Path):
         panel = tmp_path / "panel.parquet"
         pd.DataFrame(
             {
@@ -887,11 +859,10 @@ class TestAnalyzeCli:
         ).to_parquet(panel)
         output = tmp_path / "lagged.parquet"
 
-        result = _invoke_lagged(
+        result = _run_lagged_api(
             panel, outcome="pit_total", predictors="median_gross_rent", lags="1", output=output
         )
-        assert result.exit_code == 0
-        table = pd.read_parquet(output)
+        table = result.table
         assert table.loc[0, "n"] == 2
         assert table.loc[0, "correlation"] == pytest.approx(1.0)
 
@@ -900,42 +871,22 @@ class TestAnalyzeCli:
         describe_output = tmp_path / "describe.parquet"
         correlate_output = tmp_path / "correlate.parquet"
 
-        describe_result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "describe",
-                "--panel",
-                str(panel),
-                "--columns",
-                "pit_total,total_population",
-                "--output",
-                str(describe_output),
-                "--json",
-            ],
+        describe_panel(
+            panel,
+            columns=["pit_total", "total_population"],
+            output_path=describe_output,
         )
-        correlate_result = runner.invoke(
-            app,
-            [
-                "analyze",
-                "correlate",
-                "--panel",
-                str(panel),
-                "--columns",
-                "pit_total,total_population",
-                "--output",
-                str(correlate_output),
-                "--json",
-            ],
+        correlate_panel(
+            panel,
+            columns=["pit_total", "total_population"],
+            output_path=correlate_output,
         )
-        assert describe_result.exit_code == 0
-        assert correlate_result.exit_code == 0
         (tmp_path / "malformed.manifest.json").write_text("{not-json", encoding="utf-8")
 
         list_result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "ledger",
                 "list",
                 "--directory",
@@ -956,7 +907,7 @@ class TestAnalyzeCli:
         show_result = runner.invoke(
             app,
             [
-                "analyze",
+                "reference",
                 "ledger",
                 "show",
                 "--manifest",

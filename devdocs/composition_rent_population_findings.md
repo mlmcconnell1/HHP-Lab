@@ -33,7 +33,7 @@ local inequality independently explains year-to-year rent growth.
 Generated with:
 
 ```bash
-uv run hhplab build result renter-household-share-composition --json
+uv run hhplab reference study renter-household-share-composition --json
 ```
 
 This screen uses the pooled top-50 plus rank-51-150 MSA first-difference
@@ -143,7 +143,7 @@ absorbed.
 Generated with:
 
 ```bash
-uv run hhplab build result household-size-composition --json
+uv run hhplab reference study household-size-composition --json
 ```
 
 This screen uses the pooled top-50 plus rank-51-150 MSA first-difference
@@ -190,7 +190,7 @@ growth is flat or falling.
 Generated with:
 
 ```bash
-uv run hhplab build result recent-mover-income-composition --json
+uv run hhplab reference study recent-mover-income-composition --json
 ```
 
 B07011 reports median income by mobility origin, but not a single all-movers
@@ -247,8 +247,8 @@ individual median income by mobility origin rather than IRS AGI per return.
 Generated with:
 
 ```bash
-uv run hhplab build result local-income-composition --json
-uv run hhplab build result composition-rent-population-robustness --json
+uv run hhplab reference study local-income-composition --json
+uv run hhplab reference study composition-rent-population-robustness --json
 ```
 
 Rather than falling back to ACS5 `median_household_income` or
@@ -334,8 +334,8 @@ driver of year-to-year rent growth once state-specific shocks are absorbed.
 Generated with:
 
 ```bash
-uv run hhplab build result employment-labor-force-composition --json
-uv run hhplab build result composition-rent-population-robustness --json
+uv run hhplab reference study employment-labor-force-composition --json
+uv run hhplab reference study composition-rent-population-robustness --json
 ```
 
 This screen uses the metro-native ACS1 B23025 employment-status fields already
@@ -441,8 +441,8 @@ confound ladder used elsewhere in the project is applied.
 Generated with:
 
 ```bash
-uv run hhplab build result income-inequality-composition --json
-uv run hhplab build result composition-rent-population-robustness --json
+uv run hhplab reference study income-inequality-composition --json
+uv run hhplab reference study composition-rent-population-robustness --json
 ```
 
 This screen uses the tract-derived ACS5 `gini_index` already present in the
@@ -531,7 +531,7 @@ Two completeness gaps found, neither of which changes any conclusion:
    elsewhere in this project:
 
    ```bash
-   uv run hhplab build result composition-rent-population-robustness --json
+   uv run hhplab reference study composition-rent-population-robustness --json
    ```
 
    The tracked pooled-MSA levels-FE check on the current

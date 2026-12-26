@@ -15,7 +15,10 @@ from hhplab.panel.inspect import PanelInspectError, describe_panel_file, query_p
 
 panel_app = typer.Typer(
     name="panel",
-    help="Inspect built panel parquet files",
+    help=(
+        "Inspect built panel parquet files. Use recipe pipelines for reproducible "
+        "production assembly; enrich is a low-level utility for explicit joins."
+    ),
     no_args_is_help=True,
 )
 
