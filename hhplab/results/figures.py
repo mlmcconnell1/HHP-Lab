@@ -961,7 +961,9 @@ def render_forest_svg(
         raise FigureError("invalid_interval", "Provide intervals and a confidence level.")
     if (len(ticks) < 3 or any(type(t) is not int for t in ticks)
             or list(ticks) != sorted(set(ticks)) or 0 not in ticks[1:-1]):
-        raise FigureError("invalid_axis", "Use increasing integer ticks including an interior zero.")
+        raise FigureError(
+            "invalid_axis", "Use increasing integer ticks including an interior zero."
+        )
     labels = [row[0] for row in rows]
     if (any(not isinstance(s, str) or not s.strip() or not s.isprintable()
             for s in [title, units, method, *labels]) or len(set(labels)) != len(labels)):
