@@ -13,6 +13,7 @@ from hhplab.results.figures import (
     FigureError,
     _render_estimate_svg,
     render_aggregate_figure,
+    render_forest_svg,
     render_interval_svg,
     render_research_assets,
 )
@@ -37,6 +38,28 @@ def test_supplementary_interval_preserves_asymmetry_and_accessible_labels():
 def test_invalid_supplementary_interval(change):
     with pytest.raises(FigureError):
         render_interval_svg(**(INTERVAL | change))
+
+
+FOREST = dict(title="Annual changes", units="People", method="WCR-C", level=.95,
+              rows=[("First & second", 1, -2, 3), ("Later", -1, -3, 2)], ticks=[-4, 0, 4])
+
+
+def test_forest_shared_axis_and_accessible_values():
+    svg = render_forest_svg(**FOREST)
+    assert svg == render_forest_svg(**FOREST)
+    root = ET.fromstring(svg)
+    assert "First & second +1.00  [−2.00, +3.00]" in root[1].text
+    assert [float(c.get("cx")) for c in root.findall("{*}circle")] == [400, 336]
+    assert float(root.findall("{*}line")[1].get("x1")) == 368
+
+
+@pytest.mark.parametrize("change", [
+    {"rows": []}, {"rows": FOREST["rows"] * 2}, {"ticks": [-4, 1, 4]},
+    {"ticks": [-2, 0, 4]}, {"rows": [("Missing", float("nan"), 0, 1)]},
+])
+def test_invalid_forest(change):
+    with pytest.raises(FigureError):
+        render_forest_svg(**(FOREST | change))
 
 
 def _render(*, finding_ids=("effect",)):

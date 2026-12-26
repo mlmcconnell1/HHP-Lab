@@ -948,6 +948,72 @@ def render_interval_svg(
         return _accessible_static_svg(output.getvalue(), title, description)
 
 
+def render_forest_svg(
+    *, title: str, units: str, method: str, level: float,
+    rows: Sequence[tuple[str, float, float, float]], ticks: Sequence[int],
+) -> bytes:
+    """Plot reviewed (label, estimate, lower, upper) rows on one linear scale.
+
+    Each row must represent one connected interval. As for render_interval_svg,
+    the caller supplies short labels, verifies permissions and retains the data.
+    """
+    if not rows or not _is_finite(level) or not 0 < level < 1:
+        raise FigureError("invalid_interval", "Provide intervals and a confidence level.")
+    if (len(ticks) < 3 or any(type(t) is not int for t in ticks)
+            or list(ticks) != sorted(set(ticks)) or 0 not in ticks[1:-1]):
+        raise FigureError("invalid_axis", "Use increasing integer ticks including an interior zero.")
+    labels = [row[0] for row in rows]
+    if (any(not isinstance(s, str) or not s.strip() or not s.isprintable()
+            for s in [title, units, method, *labels]) or len(set(labels)) != len(labels)):
+        raise FigureError("invalid_label", "Provide distinct row labels and printable chart text.")
+    for _, point, lo, hi in rows:
+        if (not all(_is_finite(v) for v in (point, lo, hi))
+                or not ticks[0] <= lo <= point <= hi <= ticks[-1] or lo == hi):
+            raise FigureError("invalid_interval", "Check the interval, point and axis limits.")
+
+    def x(value: float) -> str:
+        return f"{240 + 256 * (value-ticks[0]) / (ticks[-1]-ticks[0]):.4f}"
+
+    def number(value: float) -> str:
+        return f"{value:+.2f}".replace("-", "−")
+
+    ink, muted, teal = "#182f43", "#52677a", "#09665d"
+    bottom = 84 + len(rows)*66
+    svg = ET.Element("svg", xmlns=_SVG_NS, viewBox=f"0 0 520 {bottom+42}",
+                     attrib={"font-family": "Arial, sans-serif"})
+
+    def text(left: str, y: int, content: str, size: int, color: str, *,
+             anchor: str = "start", weight: str = "400") -> None:
+        ET.SubElement(svg, "text", x=left, y=str(y), fill=color, attrib={
+            "font-size": str(size), "text-anchor": anchor, "font-weight": weight,
+        }).text = content
+
+    ET.SubElement(svg, "rect", width="100%", height="100%", fill="white")
+    text("18", 26, title, 21, ink, weight="700")
+    text("18", 49, units, 15, muted)
+    confidence = f"{level*100:g}% confidence intervals"
+    text("18", 71, f"{confidence} · {method}", 15, muted)
+    description = [units, confidence, method, "Dashed reference at zero."]
+    for tick in ticks:
+        ET.SubElement(svg, "line", x1=x(tick), x2=x(tick), y1="84", y2=str(bottom),
+                      stroke=ink if tick == 0 else "#dce6eb",
+                      attrib={"stroke-dasharray": "5 4"} if tick == 0 else {})
+        text(x(tick), bottom+23, str(tick).replace("-", "−"), 15, ink, anchor="middle")
+    for i, (label, point, lo, hi) in enumerate(rows):
+        y = 117 + i*66
+        if i:
+            ET.SubElement(svg, "path", d=f"M18 {y-33} H504", stroke="#e4ecef")
+        text("18", y-4, label, 16, ink, weight="700")
+        values = f"{number(point)}  [{number(lo)}, {number(hi)}]"
+        text("18", y+18, values, 16, teal)
+        description.append(f"{label} {values}.")
+        ET.SubElement(svg, "path", stroke=teal, fill="none", attrib={"stroke-width": "3"},
+                      d=f"M{x(lo)} {y} H{x(hi)} M{x(lo)} {y-7} v14 M{x(hi)} {y-7} v14")
+        ET.SubElement(svg, "circle", cx=x(point), cy=str(y), r="6.5", fill=teal,
+                      stroke="white", attrib={"stroke-width": "2"})
+    return _accessible_static_svg(ET.tostring(svg), title, " ".join(description))
+
+
 def _aggregate_unit(units: Mapping[str, str], column: str | None) -> str | None:
     if column is None:
         return None
