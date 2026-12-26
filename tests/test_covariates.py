@@ -2103,6 +2103,7 @@ def test_mpi_multi_county_rows_count_distinct_covered_msa_counties() -> None:
     assert row["membership_county_count"] == 2
     assert row["coverage_ratio"] == pytest.approx(1.0)
     assert row["mpi_multi_county_source_row_count"] == 1
+    assert row["unauthorized_immigrant_population_source_count"] == 2
     assert "_covered_county_fips" not in result.columns
 
 
@@ -2522,6 +2523,7 @@ def test_mpi_native_msa_rows_fill_missing_msa_covariate_rows() -> None:
     assert by_msa.loc["14460", "coverage_ratio"] == pytest.approx(1.0)
     assert by_msa.loc["14460", "population_weight_denominator"] == pytest.approx(2_300_000)
     assert by_msa.loc["14460", "mpi_msa_source_row_count"] == 1
+    assert by_msa.loc["14460", "unauthorized_immigrant_population_source_count"] == 1
     assert by_msa.loc["14460", "source_estimate_year"] == 2023
     assert by_msa.loc["14460", "static_year_policy"] == "carry_forward"
 

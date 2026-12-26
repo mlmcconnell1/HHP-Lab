@@ -42,7 +42,7 @@ from hhplab.sources.irs.irs_soi_contract import (
     IRS_SOI_PAIR_MEASURE_COLUMNS,
     IRS_SOI_SOURCE_ID,
 )
-from hhplab.sources.mpi.mpi_contract import MPI_ESTIMATE_YEAR, MPI_SOURCE_ID
+from hhplab.sources.mpi.mpi_contract import MPI_ESTIMATE_YEAR, MPI_MEASURE_COLUMNS, MPI_SOURCE_ID
 from hhplab.sources.prism.temperature import (
     EMERGENCY_SHELTER_ACTIVATION_C,
     FREEZING_C,
@@ -298,6 +298,12 @@ def aggregate_covariate_source(
             "input_path": str(input_path),
             "input_provenance": input_provenance.to_dict() if input_provenance else None,
             "coverage_diagnostics": _coverage_diagnostics(result),
+            **({
+                "single_source_rows": {
+                    name: int(result[f"{name}_source_count"].eq(1).sum())
+                    for name in MPI_MEASURE_COLUMNS if f"{name}_source_count" in result
+                },
+            } if source_id == MPI_SOURCE_ID and target_geo == "msa" else {}),
         },
     )
     write_parquet_with_provenance(result, destination, provenance)
@@ -1134,6 +1140,11 @@ def aggregate_county_covariate_to_msa(
             "mpi_msa_source_row_count": 0,
         }
         row["county_count"] = len(row["_covered_county_fips"])
+        # One published workbook observation can cover multiple counties.
+        # Count actual non-null inputs separately for each MPI measure.
+        for name in MPI_MEASURE_COLUMNS:
+            if name in measure_columns:
+                row[f"{name}_source_count"] = int(group[name].notna().sum())
         for column in optional_lineage_columns:
             values = list(group[column].dropna().unique())
             row[column] = (
@@ -1245,7 +1256,13 @@ def _apply_mpi_multi_county_msa_rows(
             rows.append(row)
             row_by_key[key] = row
         for column in measure_columns:
-            row[column] = float(row.get(column) or 0.0) + float(source_row[column])
+            previous = row.get(column)
+            row[column] = (0.0 if pd.isna(previous) else float(previous)) + float(
+                source_row[column]
+            )
+            if column in MPI_MEASURE_COLUMNS:
+                counter = f"{column}_source_count"
+                row[counter] = int(row.get(counter, 0)) + 1
         covered_counties = row.setdefault("_covered_county_fips", set())
         if not isinstance(covered_counties, set):
             covered_counties = set()
@@ -1314,6 +1331,8 @@ def _apply_mpi_msa_rows(
             row_by_key[key] = row
         for column in measure_columns:
             row[column] = float(source_row[column])
+            if column in MPI_MEASURE_COLUMNS:
+                row[f"{column}_source_count"] = 1
         for column in ("source_estimate_year", "static_year_policy"):
             if column in source_row:
                 row[column] = source_row[column]
