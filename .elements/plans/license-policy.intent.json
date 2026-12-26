@@ -1,0 +1,229 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:release:source_records",
+      "revision_id": "revision:release:source_records:2",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "source_records",
+      "repo_relative_path": "hhplab/results/source_records.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.registry.source_registry",
+          "hhplab.results.lineage",
+          "hhplab.schema.redistribution",
+          "hhplab.schema.results",
+          "hhplab.sources.coverage",
+          "hhplab.covariates.catalog"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Verify acquisition identities and hashes, disclose unresolved inputs and produce public dataset credits and separate license citations.",
+        "revision_reason": "coclab-license-policy-2hz2r versioned source decisions and public attribution",
+        "source_spec": "docs/results-publication-spec.md"
+      },
+      "recorded_at": "2026-12-26T13:58:50Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:release:license_archive",
+      "revision_id": "revision:release:license_archive:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:sources",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "license_archive",
+      "repo_relative_path": "hhplab/sources/license_archive.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.sources.coverage",
+          "hhplab.covariates.catalog",
+          "hhplab.schema.redistribution"
+        ],
+        "layer": "domain",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Archive private versioned terms, verify clause evidence and export reusable decisions for deterministic offline evaluation.",
+        "revision_reason": "coclab-license-policy-2hz2r versioned source decisions and public attribution",
+        "source_spec": "docs/results-publication-spec.md"
+      },
+      "recorded_at": "2026-12-26T13:58:50Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:release:cli_sources",
+      "revision_id": "revision:release:cli_sources:2",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:cli",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "results_sources",
+      "repo_relative_path": "hhplab/cli/results_sources.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.results.source_records",
+          "hhplab.sources.license_archive"
+        ],
+        "layer": "interface",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Expose source inventory, acquisition, verification, license capture and evidence review through the JSON CLI.",
+        "revision_reason": "coclab-license-policy-2hz2r versioned source decisions and public attribution",
+        "source_spec": "docs/results-publication-spec.md"
+      },
+      "recorded_at": "2026-12-26T13:58:50Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:redistribution_contracts",
+      "revision_id": "revision:results-v2:redistribution_contracts:3",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:schema",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "redistribution",
+      "repo_relative_path": "hhplab/schema/redistribution.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.schema"
+        ],
+        "layer": "contracts",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "publication": {
+          "change": "extend",
+          "dependency_allowlist": [],
+          "implementation_bead": "coclab-results-publication-qwqse.2",
+          "phase": "A",
+          "plan": "results-publication",
+          "plan_bead": "coclab-results-publication-qwqse.1",
+          "responsibility": "Add the provider-neutral PermissionRecord wire contract for frozen source terms/evidence, policy overrides, artifact scopes, strict and written dispositions, and companion paths. Preserve existing redistribution statuses and artifact disposition rules; do not introduce a second policy engine."
+        },
+        "responsibility": "Evaluate versioned source rules per intended use, keeping assumed permission distinct from evidence and preserving binding conditions.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "revision_reason": "coclab-license-policy-2hz2r versioned source decisions and public attribution"
+      },
+      "recorded_at": "2026-12-26T13:58:50Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:source_coverage",
+      "revision_id": "revision:results-v2:source_coverage:2",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:sources",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "source_coverage",
+      "repo_relative_path": "hhplab/sources/coverage.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.schema"
+        ],
+        "layer": "contracts",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Expose source identity, citation metadata and redistribution declarations using shared contracts.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "revision_reason": "coclab-license-policy-2hz2r versioned source decisions and public attribution"
+      },
+      "recorded_at": "2026-12-26T13:58:50Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-publication:publish",
+      "revision_id": "revision:results-publication:publish:3",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "publish",
+      "repo_relative_path": "hhplab/results/publish.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-publication-phase-b-v1",
+        "change": "new",
+        "correspondence_note": "Existing CLI forwards both paths. Match verified computations, resolve only public bytes, reserve private disclosure history under the destination lock.",
+        "dependency_allowlist": [
+          "hhplab.schema",
+          "hhplab.results.bundle",
+          "hhplab.results.verify",
+          "hhplab.results.verdicts",
+          "hhplab.results.placeholders",
+          "hhplab.results.figures",
+          "hhplab.storage",
+          "hhplab.results.source_records"
+        ],
+        "layer": "application",
+        "phase": "B",
+        "plan": "results-publication",
+        "publication": {
+          "implementation_bead": "coclab-results-publication-qwqse.4",
+          "implementation_ownership": [
+            "coclab-results-publication-qwqse.4",
+            "coclab-results-publication-qwqse.5",
+            "coclab-results-publication-qwqse.6",
+            "coclab-results-publication-qwqse.7",
+            "coclab-publication-aggregate-figures-awxtn.2",
+            "coclab-publication-aggregate-figures-awxtn.3"
+          ],
+          "phase_b_plan_bead": "coclab-publication-aggregate-figures-awxtn.1",
+          "plan_bead": "coclab-results-publication-qwqse.1"
+        },
+        "responsibility": "Verify public bundles and optional private counterparts, authorize figures and enforce destination disclosure history. Preserve reproducibility, permission checks, lifecycle validation, atomic activation, read-only previews and deterministic indexing. Publish only public evidence.",
+        "source_spec": "docs/results-publication-spec.md",
+        "revision_reason": "coclab-license-policy-2hz2r versioned source decisions and public attribution"
+      },
+      "recorded_at": "2026-12-26T13:58:50Z"
+    }
+  ]
+}

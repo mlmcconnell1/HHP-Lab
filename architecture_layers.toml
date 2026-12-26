@@ -82,6 +82,7 @@ order = ["contracts", "infrastructure", "domain", "application", "interface"]
 "hhplab.sources.vera.urls" = "contracts"
 "hhplab.sources.zori.urls" = "contracts"
 "hhplab.sources.coverage" = "contracts"
+"hhplab.sources.license_archive" = "domain"
 "hhplab.sources.augmented_msa_audit" = "domain"
 "hhplab.sources.augmented_msa_biennial" = "domain"
 "hhplab.sources.augmented_msa_controls" = "domain"
@@ -166,11 +167,18 @@ plan = "results-recipe-v2"
 baseline_commit = "900a29f9891f949bef5aaae354f4055b01033497"
 intent_file = ".elements/elements.working-intent.jsonl"
 reconcile_request = ".elements/plans/results-recipe-v2.reconcile.json"
-final_pin = ".elements/plans/study-atlas.pin-receipt.json"
+final_pin = ".elements/plans/license-handoff.pin-receipt.json"
 bead_map = ".elements/plans/results-recipe-v2.bead-map.jsonl"
 bead_export = ".beads/issues.jsonl"
 
 [results_v2.elements]
+"intent:results-v2:contrasts" = { path = "hhplab/analysis/contrasts.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.3" }
+"intent:results-v2:sensitivity" = { path = "hhplab/analysis/sensitivity.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.4" }
+"intent:results-v2:experiments" = { path = "hhplab/analysis/experiments.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.5" }
+"intent:results-v2:study_designs" = { path = "hhplab/analysis/study_designs.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.6" }
+"intent:results-v2:iv" = { path = "hhplab/analysis/iv.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "extend", bead = "coclab-pjmfl.5" }
+"intent:results-v2:lagged" = { path = "hhplab/analysis/lagged.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "extend", bead = "coclab-ga04o.2" }
+"intent:results-v2:resampling" = { path = "hhplab/analysis/resampling.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "extend", bead = "coclab-ga04o.1" }
 "intent:atlas:viz" = { path = "hhplab/viz", kind = "semantic/package", parent = "intent:results-v2:hhplab", layer = "application", change = "extend", bead = "coclab-qn6y4" }
 "intent:atlas:augmented_atlas" = { path = "hhplab/viz/augmented_atlas.py", kind = "semantic/module", parent = "intent:atlas:viz", layer = "application", change = "new", bead = "coclab-qn6y4" }
 "intent:sources:cde_hse_contract" = { path = "hhplab/sources/cde/homeless_enrollment_contract.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-fas7g" }
@@ -178,6 +186,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:sources:hud_retrieval" = { path = "hhplab/sources/hud/retrieval.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-dfaw0" }
 "intent:release:package_audit" = { path = "hhplab/results/package_audit.py", kind = "semantic/module", parent = "intent:results-v2:results", layer = "application", change = "new", bead = "coclab-release-data-tiers-irlvy.2" }
 "intent:release:source_records" = { path = "hhplab/results/source_records.py", kind = "semantic/module", parent = "intent:results-v2:results", layer = "application", change = "new", bead = "coclab-release-data-tiers-irlvy.3" }
+"intent:release:license_archive" = { path = "hhplab/sources/license_archive.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-license-policy-2hz2r.2" }
 "intent:release:cli_sources" = { path = "hhplab/cli/results_sources.py", kind = "semantic/module", parent = "intent:results-v2:cli", layer = "interface", change = "new", bead = "coclab-release-data-tiers-irlvy.3" }
 "intent:augmented-msa:geography" = { path = "hhplab/geographies/msa/augmented.py", kind = "semantic/module", parent = "intent:results-v2:hhplab", layer = "domain", change = "new", bead = "coclab-oiovz" }
 "intent:augmented-msa:audit" = { path = "hhplab/sources/augmented_msa_audit.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-oiovz" }
@@ -246,13 +255,18 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = { path = "hhplab/recipe/recipe_schema.py", kind = "semantic/module", parent = "intent:results-v2:recipe", layer = "application", change = "extend", bead = "coclab-ccwlh.6" }
 
 [results_v2.import_prefixes]
+"intent:results-v2:contrasts" = ["hhplab.analysis", "hhplab.schema"]
+"intent:results-v2:sensitivity" = ["hhplab.analysis", "hhplab.schema"]
+"intent:results-v2:experiments" = ["hhplab.analysis", "hhplab.schema"]
+"intent:results-v2:study_designs" = ["hhplab.analysis", "hhplab.schema"]
 "intent:atlas:augmented_atlas" = []
 "intent:sources:cde_hse_contract" = []
 "intent:sources:cde_hse" = ["hhplab.sources.cde.homeless_enrollment_contract"]
 "intent:sources:hud_retrieval" = []
-"intent:release:package_audit" = ["hhplab.results.lineage", "hhplab.schema.measures", "hhplab.schema.redistribution", "hhplab.schema.results"]
-"intent:release:source_records" = ["hhplab.registry.source_registry", "hhplab.results.lineage", "hhplab.schema.redistribution", "hhplab.schema.results"]
-"intent:release:cli_sources" = ["hhplab.results.source_records"]
+"intent:release:package_audit" = ["hhplab.results.lineage", "hhplab.results.source_records", "hhplab.schema.measures", "hhplab.schema.redistribution", "hhplab.schema.results"]
+"intent:release:source_records" = ["hhplab.registry.source_registry", "hhplab.results.lineage", "hhplab.schema.redistribution", "hhplab.schema.results", "hhplab.sources.coverage", "hhplab.covariates.catalog"]
+"intent:release:license_archive" = ["hhplab.sources.coverage", "hhplab.covariates.catalog", "hhplab.schema.redistribution"]
+"intent:release:cli_sources" = ["hhplab.results.source_records", "hhplab.sources.license_archive"]
 "intent:augmented-msa:geography" = ["hhplab.geographies.coc.coc_io", "hhplab.geographies.msa.coverage", "hhplab.geographies.xwalks.county", "hhplab.sources.augmented_msa_controls", "hhplab.storage.provenance"]
 "intent:augmented-msa:audit" = []
 "intent:augmented-msa:biennial" = ["hhplab.geographies.msa.augmented", "hhplab.sources.augmented_msa_counts"]
@@ -295,14 +309,22 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = []
 
 [results_v2.responsibilities]
+"intent:results-v2:contrasts" = "Compute named linear contrasts on a resolved OLS sample by reparameterization while retaining its clustered inference and sample identity."
+"intent:results-v2:sensitivity" = "Rank exposure and partial leverage and evaluate reproducible exclusion and geography holdout refits on the frozen sample."
+"intent:results-v2:experiments" = "Run seeded cluster residual coverage and power experiments and explicit measurement error scenarios with declared assumptions."
+"intent:results-v2:study_designs" = "Analyze prepared study designs including weighted ambiguity bounds, matched sequences and screened thresholds without changing the parent sample."
+"intent:results-v2:iv" = "Invert Anderson-Rubin tests on the resolved IV design and preserve disconnected sets and boundary status."
+"intent:results-v2:lagged" = "Correlate exact calendar-year pairs in resolved frames and retain pair counts."
+"intent:results-v2:resampling" = "Invert restricted wild-cluster tests with reproducible shared draws and retain all confidence set components and boundary states."
 "intent:atlas:viz" = "Own recipe map rendering and portable study area visualizations."
 "intent:atlas:augmented_atlas" = "Render projected study geography as searchable HTML and interactive SVG using local assets."
 "intent:sources:cde_hse_contract" = "Declare California enrollment source identity, school year coverage, county keys and dwelling measures."
 "intent:sources:cde_hse" = "Normalize CDE county enrollment by school year and reporting category, preserve suppression and validate dwelling totals."
 "intent:sources:hud_retrieval" = "Verify fresh HUD PIT and HIC downloads against archived workbooks and issue hash receipts without changing the archive."
-"intent:release:package_audit" = "Inventory CSV and Parquet files throughout release packages, resolve measure permissions by scope, flag unmapped columns and bind decisions to the scanned files."
-"intent:release:source_records" = "Connect release manifest inputs to exact registry identities, disclose unresolved inputs and check fetched or reader-supplied files against recorded hashes."
-"intent:release:cli_sources" = "Expose source inventory, acquisition and local verification through the results CLI with JSON and nonzero exits for incomplete or mismatched evidence."
+"intent:release:package_audit" = "Audit package tables, source credits and applicable use decisions, flag unmapped columns and bind results to scanned content."
+"intent:release:source_records" = "Verify acquisition identities and hashes, disclose unresolved inputs and produce public dataset credits and separate license citations."
+"intent:release:license_archive" = "Archive private versioned terms, verify clause evidence and export reusable decisions for deterministic offline evaluation."
+"intent:release:cli_sources" = "Expose source inventory, acquisition, verification, license capture and evidence review through the JSON CLI."
 "intent:augmented-msa:geography" = "Build versioned whole-CoC metro rosters, memberships, geometry witnesses and county crosswalks with coverage evidence."
 "intent:augmented-msa:audit" = "Report informational PIT and HIC checks for endpoints, areas and annual pairs without deciding eligibility."
 "intent:augmented-msa:biennial" = "Screen two-year spans with a missing middle PIT count against both annual boundary steps and documented count-method decisions. Consume the supplied archive independently of panel assembly."
@@ -325,7 +347,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:results-v2:registry" = "Retain canonical registry ownership and passive facade; new results functionality follows architecture_layers.toml."
 "intent:results-v2:sources" = "Retain canonical sources ownership and passive facade; new results functionality follows architecture_layers.toml."
 "intent:results-v2:analysis_contracts" = "Typed analysis result/frame interfaces and capability/undefined-result errors."
-"intent:results-v2:analysis_dispatch" = "Dispatch resolved analysis plans to analysis engine; persist sample/result outputs and enforce frame identity."
+"intent:results-v2:analysis_dispatch" = "Dispatch resolved plans without changing rows. Preserve analysis evidence including bootstrap components and ordered roster identity for replay."
 "intent:results-v2:bands" = "Pure interval constraint validation, exact overlap witnesses and finding band evaluation; no recipe/CLI/runner imports."
 "intent:results-v2:bundle" = "Portable bundle writer, original/resolved/execution separation, manifest and hashes, partial/failure bundles; delegate report rendering."
 "intent:results-v2:cli_commands" = "Register new results group alongside existing commands without eager implementation ownership."
@@ -335,22 +357,22 @@ bead_export = ".beads/issues.jsonl"
 "intent:results-v2:covariate_catalog" = "Declare reviewed redistribution terms and evidence for source specs; unknown default."
 "intent:results-v2:derive" = "Pure masks and closed derivation operations over full keyed panels; retain mask/baseline lineage; never silently drop rows."
 "intent:results-v2:diagnostics" = "Closed column/linear identity checks, per-variant applicability, same-design evidence and declared tolerances."
-"intent:results-v2:estimation" = "OLS/WLS numerical fitting and covariance inputs; retain existing 2SLS public behavior outside v2."
+"intent:results-v2:estimation" = "Fit OLS and WLS and compute covariance and term-specific inference including CR2 and CV3. Preserve the independent 2SLS interface."
 "intent:results-v2:inspection" = "Resolved-frame grouped descriptives, type-7 quantiles and threshold shares; preserve path API."
 "intent:results-v2:ledger" = "Append-only run/lock events, leases, process identity, torn-write handling and durable concurrency; consumes wire contracts only."
-"intent:results-v2:lineage" = "Propagate source terms to columns, sample dependencies and result/report artifacts; produce packaging withholding decisions."
+"intent:results-v2:lineage" = "Trace contributing columns, transformations, reconstructable values and membership dependencies to frozen use decisions."
 "intent:results-v2:loader" = "Dispatch v1/v2 models without changing v1 semantics."
 "intent:results-v2:model" = "Weighted design/absorbed FE preparation, intercept, identification, full design rank and nested-FE correction rank."
 "intent:results-v2:readiness" = "Frame-level numeric, variation, rank and inference readiness checks with structured diagnostics; shared design preparation."
 "intent:results-v2:recipe_findings" = "Recipe-specific finding instances and robustness precedence, resolving base_term and undefined required criteria; separate from historical workflow sidecars."
-"intent:results-v2:redistribution_contracts" = "Shared row-level and aggregate redistribution enums, lineage contracts and conservative status combination; provider-neutral."
-"intent:results-v2:regression" = "Resolved-frame regression API; compatibility wrapper for path API; sample invariant, inference and result contracts."
+"intent:results-v2:redistribution_contracts" = "Evaluate versioned source rules per intended use, keeping assumed permission distinct from evidence and preserving binding conditions."
+"intent:results-v2:regression" = "Preserve resolved sample identities through regression and expose term-specific inference and complete confidence set evidence without bridging rejected ranges."
 "intent:results-v2:report" = "Offline HTML/CSV and README rendering from structured result payloads; four statuses and failures first; no estimation."
 "intent:results-v2:result_contracts" = "Versioned bundle, result, status, sample and findings wire contracts; dependency-free of application modules."
 "intent:results-v2:result_planner" = "Resolve panel references, overrides, substitutions, groups, dependency graph, component identities and static preflight, including explicit site-year auxiliary panel dependencies and key contracts; delegate numerical readiness."
 "intent:results-v2:results_runner" = "Own end-to-end build, masks/derive, samples, readiness, dispatch, findings, bundle and ledger lifecycle; materialize frozen whole-CoC site outcomes then attach explicitly declared MSA/year auxiliary panels with source fingerprints, strict keys, match policy and exact annotation propagation. Restore missing native measure metadata only from registered canonical contracts while preserving explicit caller declarations; apply the same registry resolver to newly assembled site panels."
 "intent:results-v2:samples" = "Resolve exact membership and ordered exclusions, group unions, iterative removals and inference-only base reuse; readiness owns numerical validation."
-"intent:results-v2:source_coverage" = "Expose core source metadata and redistribution declarations using shared contracts."
+"intent:results-v2:source_coverage" = "Expose source identity, citation metadata and redistribution declarations using shared contracts."
 "intent:results-v2:source_registry" = "Store source redistribution metadata using shared contracts without importing domain catalog or application."
 "intent:results-v2:stats" = "Classical, HC1, CR1 corrections and consistent t-based intervals/p-values; no recipe dependencies."
 "intent:results-v2:v2_schema" = "Validate RecipeV2 closed sections and build composition, including explicit MSA/year auxiliary panel bindings with selected columns and required-match policy for frozen whole-CoC site-year outcomes; no statistical algorithms."
@@ -376,7 +398,7 @@ bead_export = ".beads/issues.jsonl"
 [results_publication]
 plan = "results-publication"
 reconcile_request = ".elements/plans/results-publication.reconcile.json"
-final_pin = ".elements/plans/results-publication-b.pin-receipt.json"
+final_pin = ".elements/plans/license-handoff.pin-receipt.json"
 
 [results_publication.elements]
 "intent:results-publication:publication_schema" = { path = "hhplab/schema/publication.py", kind = "semantic/module", parent = "intent:results-v2:schema", layer = "contracts", change = "new", bead = "coclab-results-publication-qwqse.3" }
@@ -390,7 +412,7 @@ final_pin = ".elements/plans/results-publication-b.pin-receipt.json"
 "intent:results-publication:verdicts" = ["hhplab.schema", "hhplab.results.bands"]
 "intent:results-publication:placeholders" = ["hhplab.schema", "hhplab.results.bundle"]
 "intent:results-publication:figures" = ["hhplab.schema", "hhplab.analysis", "hhplab.results.bundle"]
-"intent:results-publication:publish" = ["hhplab.schema", "hhplab.results.bundle", "hhplab.results.verify", "hhplab.results.verdicts", "hhplab.results.placeholders", "hhplab.results.figures", "hhplab.storage"]
+"intent:results-publication:publish" = ["hhplab.schema", "hhplab.results.bundle", "hhplab.results.verify", "hhplab.results.verdicts", "hhplab.results.placeholders", "hhplab.results.figures", "hhplab.storage", "hhplab.results.source_records"]
 
 [results_publication.extensions]
 "intent:results-v2:v2_schema" = { bead = "coclab-results-publication-qwqse.3", import_prefixes = ["hhplab.schema.publication"] }
@@ -408,4 +430,4 @@ final_pin = ".elements/plans/results-publication-b.pin-receipt.json"
 "intent:results-publication:verdicts" = "Map verified base finding evaluations and declared robustness variants to the closed public verdict vocabulary and display state, including mixed, inconclusive compatibility references, and unavailable-check explanations. Never infer verdicts from missing or ambiguous evaluations."
 "intent:results-publication:placeholders" = "Resolve only exact, cited finding and dependency result addresses from verified bundle documents and tables; apply the closed formatting vocabulary, context escaping, malformed-token errors, number lint and provenance recording. No filesystem writes or policy overrides."
 "intent:results-publication:figures" = "Render estimate plots, variant tables and deterministic aggregate scatter and trend figures from authorized public inputs. Apply unit thresholds, merging and interval rules, produce accessible SVG and CSV, and return private cell memberships for disclosure checks."
-"intent:results-publication:publish" = "Verify public bundles and optional private counterparts, authorize figures and enforce destination disclosure history. Preserve reproducibility, permission checks, lifecycle validation, atomic activation, read-only previews and deterministic indexing. Publish only public evidence."
+"intent:results-publication:publish" = "Verify public bundles and optional private counterparts, authorize figures and enforce disclosure history. Bind public dataset credits to findings while preserving replay, lifecycle validation, atomic activation, previews and indexing."

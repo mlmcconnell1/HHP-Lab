@@ -1,0 +1,129 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:contrasts",
+      "revision_id": "revision:results-v2:contrasts:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "contrasts",
+      "repo_relative_path": "hhplab/analysis/contrasts.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 4,
+        "plan": "results-recipe-v2",
+        "responsibility": "Compute named linear contrasts on a resolved OLS sample by reparameterization while retaining its clustered inference and sample identity.",
+        "source_spec": "docs/results-recipe-spec_2.md"
+      },
+      "recorded_at": "2026-12-25T17:29:28Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:sensitivity",
+      "revision_id": "revision:results-v2:sensitivity:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "sensitivity",
+      "repo_relative_path": "hhplab/analysis/sensitivity.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 4,
+        "plan": "results-recipe-v2",
+        "responsibility": "Rank exposure and partial leverage and evaluate reproducible exclusion and geography holdout refits on the frozen sample.",
+        "source_spec": "docs/results-recipe-spec_2.md"
+      },
+      "recorded_at": "2026-12-25T17:29:28Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:experiments",
+      "revision_id": "revision:results-v2:experiments:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "experiments",
+      "repo_relative_path": "hhplab/analysis/experiments.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 4,
+        "plan": "results-recipe-v2",
+        "responsibility": "Run seeded cluster residual coverage and power experiments and explicit measurement error scenarios with declared assumptions.",
+        "source_spec": "docs/results-recipe-spec_2.md"
+      },
+      "recorded_at": "2026-12-25T17:29:28Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:study_designs",
+      "revision_id": "revision:results-v2:study_designs:1",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "study_designs",
+      "repo_relative_path": "hhplab/analysis/study_designs.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 4,
+        "plan": "results-recipe-v2",
+        "responsibility": "Analyze prepared study designs including weighted ambiguity bounds, matched sequences and screened thresholds without changing the parent sample.",
+        "source_spec": "docs/results-recipe-spec_2.md"
+      },
+      "recorded_at": "2026-12-25T17:29:28Z"
+    }
+  ]
+}

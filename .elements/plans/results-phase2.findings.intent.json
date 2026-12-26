@@ -1,0 +1,41 @@
+{
+  "schema_version": "elements.intent-element/8.0",
+  "record_type": "intent_element",
+  "intent_element_id": "intent:results-v2:recipe_findings",
+  "revision_id": "revision:results-v2:recipe_findings:3",
+  "lifecycle": "working",
+  "project_id": "project:HHP-Lab",
+  "parent_id": "intent:results-v2:results",
+  "explicit_root": false,
+  "kind": "semantic/module",
+  "observed_kind": "file",
+  "name": "recipe_findings",
+  "repo_relative_path": "hhplab/results/recipe_findings.py",
+  "language": "python",
+  "scope": {},
+  "tombstone": false,
+  "content": {
+    "acceptance_policy": "results-v2-architecture-conformance-v1",
+    "change": "new",
+    "dependency_allowlist": [
+      "hhplab.schema",
+      "hhplab.results.bands"
+    ],
+    "layer": "application",
+    "phase": 1,
+    "plan": "results-recipe-v2",
+    "publication": {
+      "change": "extend",
+      "dependency_allowlist": [],
+      "implementation_bead": "coclab-results-publication-qwqse.3",
+      "phase": "A",
+      "plan": "results-publication",
+      "plan_bead": "coclab-results-publication-qwqse.1",
+      "responsibility": "Keep the locked public_verdict on the resolved band declaration while passing only statistical conditions to the existing band evaluator."
+    },
+    "responsibility": "Recipe-specific finding instances and robustness precedence, resolving base_term and undefined required criteria; separate from historical workflow sidecars.",
+    "source_spec": "docs/results-recipe-spec_2.md",
+    "phase_2_responsibility": "Resolve a single lagged statistic by result key, preserving undefined or ambiguous values."
+  },
+  "recorded_at": "2026-12-17T19:13:14Z"
+}

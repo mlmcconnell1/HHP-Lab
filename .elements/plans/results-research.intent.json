@@ -1,0 +1,142 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:analysis_dispatch",
+      "revision_id": "revision:results-v2:analysis_dispatch:6",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:executor",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "analysis_dispatch",
+      "repo_relative_path": "hhplab/recipe/executor/analyses.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema",
+          "hhplab.recipe.results_plan"
+        ],
+        "extension_specs": [
+          "docs/recipe-site-universe-contract.md"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Dispatch WCR, weighted summaries and lagged associations with frame identity checks.",
+        "phase_3_responsibility": "Dispatch IV estimation on one resolved frame and return structured inference evidence without filtering.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Dispatch resolved plans without changing rows. Preserve analysis evidence including bootstrap components and ordered roster identity for replay.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay"
+      },
+      "recorded_at": "2026-12-25T17:25:11Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:estimation",
+      "revision_id": "revision:results-v2:estimation:3",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "estimation",
+      "repo_relative_path": "hhplab/analysis/estimation.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.analysis"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_3_responsibility": "Check identification and calculate IV fits, first-stage statistics and degrees of freedom.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Fit OLS and WLS and compute covariance and term-specific inference including CR2 and CV3. Preserve the independent 2SLS interface.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay"
+      },
+      "recorded_at": "2026-12-25T17:25:11Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:regression",
+      "revision_id": "revision:results-v2:regression:4",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "regression",
+      "repo_relative_path": "hhplab/analysis/regression.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Expose seeded WCR inversion and interval statuses on resolved regression frames.",
+        "phase_3_responsibility": "Fit structural and first-stage models on the resolved row keys with shared fixed effects and explicit covariance.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Preserve resolved sample identities through regression and expose term-specific inference and complete confidence set evidence without bridging rejected ranges.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay"
+      },
+      "recorded_at": "2026-12-25T17:25:11Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:resampling",
+      "revision_id": "revision:results-v2:resampling:3",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "resampling",
+      "repo_relative_path": "hhplab/analysis/resampling.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 2,
+        "phase_3_responsibility": "Provide deterministic restricted wild-cluster inference for identified IV terms.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Invert restricted wild-cluster tests with reproducible shared draws and retain all confidence set components and boundary states.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay"
+      },
+      "recorded_at": "2026-12-25T17:25:11Z"
+    }
+  ]
+}

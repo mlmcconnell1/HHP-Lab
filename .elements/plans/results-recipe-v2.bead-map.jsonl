@@ -25,7 +25,24 @@
 {"key": "research", "id": "coclab-ff6fp.24", "depends_on": ["coclab-ff6fp.1"], "intent_ids": ["intent:results-v2:result_planner", "intent:results-v2:covariate_catalog", "intent:results-v2:source_coverage"]}
 {"key": "release", "id": "coclab-ff6fp.25", "depends_on": ["coclab-ff6fp.23", "coclab-ff6fp.24", "coclab-ff6fp.16", "coclab-ff6fp.2", "coclab-n3e28"], "intent_ids": ["intent:results-v2:hhplab", "intent:results-v2:schema", "intent:results-v2:storage", "intent:results-v2:recipe", "intent:results-v2:analysis", "intent:results-v2:results", "intent:results-v2:cli"]}
 {"key": "phase2", "id": "coclab-ga04o", "depends_on": ["coclab-ff6fp.25"], "intent_ids": ["intent:results-v2:hhplab", "intent:results-v2:analysis", "intent:results-v2:results", "intent:results-v2:recipe"]}
+{"key":"wcr","id":"coclab-ga04o.1","depends_on":[],"intent_ids":["intent:results-v2:resampling","intent:results-v2:regression","intent:results-v2:readiness","intent:results-v2:verify","intent:results-v2:analysis_dispatch","intent:results-v2:v2_schema","intent:results-v2:result_contracts","intent:results-v2:result_planner","intent:results-v2:results_runner"]}
+{"key":"lagged","id":"coclab-ga04o.2","depends_on":[],"intent_ids":["intent:results-v2:lagged","intent:results-v2:analysis_dispatch","intent:results-v2:result_planner","intent:results-v2:v2_schema","intent:results-v2:result_contracts","intent:results-v2:results_runner","intent:results-v2:verify","intent:results-v2:report","intent:results-v2:bundle","intent:results-v2:recipe_findings"]}
+{"key":"weighted","id":"coclab-ga04o.3","depends_on":[],"intent_ids":["intent:results-v2:inspection","intent:results-v2:samples","intent:results-v2:result_planner","intent:results-v2:v2_schema","intent:results-v2:result_contracts","intent:results-v2:lineage"]}
+{"key":"figures","id":"coclab-ga04o.4","depends_on":[],"intent_ids":["intent:results-v2:report","intent:results-v2:bundle","intent:results-v2:lineage","intent:results-v2:results_runner","intent:results-v2:v2_schema","intent:results-v2:verify"]}
 {"key": "phase3", "id": "coclab-pjmfl", "depends_on": ["coclab-ga04o"], "intent_ids": ["intent:results-v2:hhplab", "intent:results-v2:analysis", "intent:results-v2:results", "intent:results-v2:recipe"]}
+{"key":"phase3-contracts","id":"coclab-pjmfl.1","depends_on":[],"intent_ids":["intent:results-v2:v2_schema","intent:results-v2:result_contracts"]}
+{"key":"phase3-inventory","id":"coclab-pjmfl.2","depends_on":[],"intent_ids":["intent:results-v2:results"]}
+{"key":"phase3-pin","id":"coclab-pjmfl.3","depends_on":["coclab-pjmfl.1","coclab-pjmfl.2"],"intent_ids":["intent:results-v2:analysis","intent:results-v2:recipe","intent:results-v2:results","intent:results-v2:schema"]}
+{"key":"phase3-iv-fit","id":"coclab-pjmfl.4","depends_on":["coclab-pjmfl.3"],"intent_ids":["intent:results-v2:v2_schema","intent:results-v2:result_planner","intent:results-v2:analysis_dispatch","intent:results-v2:regression","intent:results-v2:estimation","intent:results-v2:readiness","intent:results-v2:analysis_contracts"]}
+{"key":"phase3-iv-inference","id":"coclab-pjmfl.5","depends_on":["coclab-pjmfl.4"],"intent_ids":["intent:results-v2:iv","intent:results-v2:regression","intent:results-v2:estimation","intent:results-v2:resampling","intent:results-v2:analysis_dispatch","intent:results-v2:analysis_contracts"]}
+{"key":"phase3-stacks","id":"coclab-pjmfl.6","depends_on":["coclab-pjmfl.3"],"intent_ids":["intent:results-v2:v2_schema","intent:results-v2:result_planner"]}
+{"key":"phase3-grids","id":"coclab-pjmfl.7","depends_on":["coclab-pjmfl.6"],"intent_ids":["intent:results-v2:v2_schema","intent:results-v2:result_planner"]}
+{"key":"phase3-dependencies","id":"coclab-pjmfl.8","depends_on":["coclab-pjmfl.3"],"intent_ids":["intent:results-v2:v2_schema","intent:results-v2:result_planner","intent:results-v2:samples","intent:results-v2:results_runner","intent:results-v2:lineage"]}
+{"key":"phase3-evidence","id":"coclab-pjmfl.9","depends_on":["coclab-pjmfl.5","coclab-pjmfl.7","coclab-pjmfl.8"],"intent_ids":["intent:results-v2:result_contracts","intent:results-v2:cli_results","intent:results-v2:results_runner","intent:results-v2:lineage","intent:results-v2:bundle","intent:results-v2:verify","intent:results-v2:report","intent:results-v2:recipe_findings"]}
+{"key":"phase3-overdose","id":"coclab-pjmfl.10","depends_on":["coclab-pjmfl.3"],"intent_ids":["intent:results-v2:results","intent:results-v2:regression"]}
+{"key":"phase3-sanctuary","id":"coclab-pjmfl.11","depends_on":["coclab-pjmfl.3"],"intent_ids":["intent:results-v2:results","intent:results-v2:regression"]}
+{"key":"phase3-rent","id":"coclab-pjmfl.12","depends_on":["coclab-pjmfl.3"],"intent_ids":["intent:results-v2:results","intent:results-v2:regression"]}
+{"key":"phase3-accept","id":"coclab-pjmfl.13","depends_on":["coclab-pjmfl.9","coclab-pjmfl.10","coclab-pjmfl.11","coclab-pjmfl.12"],"intent_ids":["intent:results-v2:analysis","intent:results-v2:recipe","intent:results-v2:results","intent:results-v2:schema"]}
 {"key": "site-universe-inputs", "id": "coclab-ccwlh.2", "depends_on": ["coclab-ccwlh.1"], "intent_ids": ["intent:site-universe:input_resolver"]}
 {"key": "site-universe-boundaries", "id": "coclab-ccwlh.3", "depends_on": ["coclab-ccwlh.1"], "intent_ids": ["intent:site-universe:coc_boundary_compatibility"]}
 {"key": "site-universe-aggregation", "id": "coclab-ccwlh.4", "depends_on": ["coclab-ccwlh.1", "coclab-ccwlh.2", "coclab-ccwlh.3"], "intent_ids": ["intent:site-universe:site_year_aggregation"]}
@@ -45,3 +62,8 @@
 {"key": "cde-homeless-enrollment", "id": "coclab-fas7g", "depends_on": [], "intent_ids": ["intent:sources:cde_hse_contract", "intent:sources:cde_hse"]}
 {"key": "hud-workbook-retrieval", "id": "coclab-dfaw0", "depends_on": [], "intent_ids": ["intent:sources:hud_retrieval"]}
 {"key": "study-area-atlas", "id": "coclab-qn6y4", "depends_on": [], "intent_ids": ["intent:atlas:viz", "intent:atlas:augmented_atlas"]}
+{"key": "research-contrasts", "id": "coclab-sdn9q.3", "depends_on": [], "intent_ids": ["intent:results-v2:contrasts"]}
+{"key": "research-sensitivity", "id": "coclab-sdn9q.4", "depends_on": [], "intent_ids": ["intent:results-v2:sensitivity"]}
+{"key": "research-experiments", "id": "coclab-sdn9q.5", "depends_on": [], "intent_ids": ["intent:results-v2:experiments"]}
+{"key": "research-study_designs", "id": "coclab-sdn9q.6", "depends_on": [], "intent_ids": ["intent:results-v2:study_designs"]}
+{"key": "license-archive", "id": "coclab-license-policy-2hz2r.2", "depends_on": ["coclab-license-policy-2hz2r.1"], "intent_ids": ["intent:release:license_archive"]}
