@@ -84,8 +84,9 @@ On 1,090 adjacent changes include change in log population instead.
 Under the same sensitivity check the year-effects rent slope moves from
 1.921343 to 1.939854 when adding poverty. With state-by-year effects it
 moves from 1.795359 to 1.808846. The primary interpretation holds.
-Verify original keys, input precision and specifications before certifying
-parity. Do not adopt mixed precision solely to match a target.
+Verify the [approved replacement keys](../docs/historical-baselines.md#approved-replacement-baselines),
+input precision and specifications before certifying recipe parity.
+Keep mixed precision as a sensitivity check.
 
 Private evidence in `$HOME/HHP-Output/poverty-45-DcqVPfWx` includes
 `verify.py` and `verify.log` (Results sample-key assertions, integrity and

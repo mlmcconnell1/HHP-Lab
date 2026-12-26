@@ -6,6 +6,31 @@ source vintages and terms evidence, environment, outputs, and expected claims
 in a compact manifest. Do not place private inputs in the repository or write
 baseline outputs over retained artifacts.
 
+## Approved replacement baselines
+
+On 2026-12-26 the study owner approved the following reconstructed metro
+panels for recipe migration under `coclab-e5g8g.40`. Use the private root
+`$HOME/HHP-Output/historical-vintage-0kEk7xG2` and the
+[recorded SHA-256 digests](#boundary-sensitivity-and-preferred-comparison).
+
+| Relative path | Rows | Study window |
+|---|---:|---|
+| `top50_msa_longitudinal_2010_2025.parquet` | 750 | Top 50, 2010–25 |
+| `top50_msa_longitudinal_2015_2025.parquet` | 500 | Top 50, 2015–25 |
+| `msa_rank51_150_replication/panel__msa_rank51_150__Y2015-2025@Mcensusmsa2023.parquet` | 1,000 | Ranks 51–150, 2015–25 |
+
+All three exclude 2021. Use the longer top-50 window for historical
+composition and pre-period lag eligibility. Preserve the 2015 start for
+studies designed around the shorter window. Keep mixed fractional PIT
+counts as a separate sensitivity analysis. The reconstruction account
+below uses “candidate” to describe the runs before approval.
+
+The original files remain missing. Label these inputs as reconstructed
+in Backing Notes. If originals surface, compare them to these files
+and retain both versions. Approval settles the input choice. Each study
+still needs [method and claim review](historical-comparison.md#methodology-policy)
+before adopting its recipe results for publication.
+
 ## Shared reconstruction on 2026-12-26
 
 The [workflow inventory](reference-study-workflows.md) records the ordered
@@ -100,10 +125,10 @@ are present from 2015 onward in the included years. The 2025-08-05 DOJ
 snapshot marks 21 and 27 metros respectively. These labels are fixed across
 years and cannot establish policy status in an earlier year.
 
-The following SHA-256 values identify the candidate files only. Original
-source identity and approval of a replacement remain separate decisions.
+The first digest identifies the common source used to construct the three
+approved replacements. The remaining digests identify those replacements.
 
-| Candidate file | SHA-256 |
+| Reconstructed file | SHA-256 |
 |---|---|
 | 150-metro source | `24b4d4ac4259524cc1be9cacfea5bd29ff6664e976d43b490fb8dd618f046802` |
 | Top 50, 2010–25 | `4b8539c529f2374ec9da5f13807a2f9eec70cd56726e38412882321d3b0b991e` |

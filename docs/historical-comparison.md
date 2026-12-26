@@ -4,6 +4,23 @@ These checks make the Results verifier's comparison behavior repeatable. The
 routine CI fixture uses synthetic values. The BPS historical check is opt-in
 because its retained baseline is private.
 
+## Methodology policy
+
+The study owner approved this policy on 2026-12-26. When a historical
+number and a reproducible recipe disagree, investigate the difference
+and use the method best supported by the study design and evidence.
+Agreement with an old estimate or significance threshold is never a
+reason to select a method.
+
+Start with the [approved inputs](historical-baselines.md#approved-replacement-baselines).
+Compare sample keys, source vintages, transformations, controls and
+inference. Preserve the historical result and the reproducible comparison.
+For a material discrepancy, record the cause or remaining uncertainty,
+the chosen method and its effect on the claim in the existing Backing
+Notes. Disclose material changes in any resulting publication. Keep
+unresolved claims open. Once verified, use the reviewed recipe result
+for publication and retain the original as developmental evidence.
+
 ## Routine fixture checks
 
 ```bash

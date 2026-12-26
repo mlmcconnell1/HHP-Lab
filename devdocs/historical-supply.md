@@ -117,7 +117,7 @@ and upstream provenance still need end-to-end recipe verification.
 
 ## Exact next steps
 
-1. Treat the reconstructed top-50/top-150 panels as provisional candidates. Rerun the historical IV specifications on them and compare exact samples, estimates, standard errors, first-stage diagnostics, and AR sets with the retained report. Keep the earlier missing-file attempt as a separate run record; no original-file identity has been proved.
+1. Rerun historical IV specifications with the [approved replacement panels](../docs/historical-baselines.md#approved-replacement-baselines). Compare exact samples, estimates, standard errors, first-stage diagnostics and AR sets with the retained report. Preserve the earlier missing-file attempt separately.
 2. Verify historical population controls and count precision before adopting a replacement for the core rent shock study. Preserve the separate sensitivity check.
 3. Verify the remaining IRS outflow checks, rent-growth coverage and adjusted R² report, and source lineage from the CLI.
 4. Keep raw inputs, numerical tables, manifests, and hashes under the private output root. Publish only reviewed qualitative status here; follow the manifest and regeneration conventions in `docs/historical-baselines.md`.

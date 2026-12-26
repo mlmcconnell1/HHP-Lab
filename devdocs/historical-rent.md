@@ -40,8 +40,9 @@ in-memory check, pivot the BPS MSA valuations by year, subtract the log of
 missing-value and fixed-effect rules. With those 47 eligible rows restored,
 `fit_clustered_fd_models` returns 660 observations across 131 MSAs and
 coefficients .004506, .012806 and .002397 (p=.494142, .115489, .742941).
-These match the reported values at displayed precision. Verify original
-keys before adopting a replacement. Keep the rank 51–150 start year at 2015.
+These match the reported values at displayed precision. Use the
+[approved replacement keys](../docs/historical-baselines.md#approved-replacement-baselines)
+and keep the rank 51–150 start year at 2015.
 
 A second check ran the full BPS workflow against the reconstructed pooled
 panel described in [the composition notes](historical-composition.md).
