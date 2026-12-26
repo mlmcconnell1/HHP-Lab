@@ -33,7 +33,7 @@ CDC_MSA = (
 # B2020 for 2020, B2024 for 2022-2025; county vintage 2023 for CT planning
 # region coverage). This workflow pools those per-year artifacts directly.
 HIC_BY_CATEGORY_GLOB = str(
-    REPO_ROOT / "outputs/overdose_lag/hic_by_category/panel__msa-rollup-hic__*.parquet"
+    OUT / "hic_by_category/panel__msa-rollup-hic__*.parquet"
 )
 
 HIC_BED_COLUMNS = [
@@ -134,10 +134,18 @@ def merge_hic_categories(levels: pd.DataFrame) -> pd.DataFrame:
             "resulting per-year artifacts automatically."
         )
     hic = pd.concat([pd.read_parquet(path) for path in files], ignore_index=True)
+    hic = hic.loc[hic["year"].isin(levels["year"])].copy()
+    hic["msa_id"] = hic["msa_id"].astype("string").str.zfill(5)
+    if hic.duplicated(["msa_id", "year"]).any():
+        raise ValueError(
+            "Overlapping HIC rollups for the same MSA and year. "
+            "Use a fresh output root with one rollup per year."
+        )
     merged = levels.merge(
         hic[["msa_id", "year", "coc_population_coverage_ratio"] + HIC_BED_COLUMNS],
         on=["msa_id", "year"],
         how="left",
+        validate="one_to_one",
     )
     for col in HIC_BED_COLUMNS:
         rate_col = col.replace("hic_", "").replace("_year_round_beds", "") + "_per_1000"

@@ -24,8 +24,7 @@ OUT = OUTPUTS_ROOT / "supply_iv"
 
 TOP50_BASE_PANEL = OUTPUTS_ROOT / "top50_msa_longitudinal_2015_2025.parquet"
 TOP150_BASE_PANEL = (
-    ROOT.parent
-    / "HHP-Data"
+    OUTPUTS_ROOT
     / "msa_rank51_150_longitudinal_2015_2025_source_top150"
     / "panel__msa__Y2015-2025@Mcensusmsa2023.parquet"
 )

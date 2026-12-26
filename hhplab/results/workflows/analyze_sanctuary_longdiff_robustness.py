@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from hhplab.results.workflows._paths import DATA_ROOT, OUTPUTS_ROOT, REPO_ROOT, write_result_parquet
+from hhplab.results.workflows._paths import DATA_ROOT, OUTPUTS_ROOT, write_result_parquet
 from hhplab.results.workflows.build_household_size_composition_panel import load_pooled_base_panel
 
 MSA_PANEL_INPUT = (
@@ -20,7 +20,7 @@ MSA_PANEL_INPUT = (
     / "panel__msa__Y2015-2025@Mcensusmsa2023.parquet"
 )
 HIC_ROLLUP_GLOB = str(
-    REPO_ROOT / "outputs/overdose_lag/hic_by_category/panel__msa-rollup-hic__*.parquet"
+    OUTPUTS_ROOT / "overdose_lag/hic_by_category/panel__msa-rollup-hic__*.parquet"
 )
 SANCTUARY_INPUT = (
     DATA_ROOT / "curated/sanctuary/sanctuary_msa_panel__D20250805xMcensus_msa_2023.parquet"
@@ -83,6 +83,11 @@ def build_longdiff_inputs() -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
     hic = pd.concat([pd.read_parquet(path) for path in hic_files], ignore_index=True)
     hic = hic.loc[hic["year"].isin(LONGDIFF_YEARS), ["msa_id", "year", "hic_total_beds"]]
     hic["msa_id"] = hic["msa_id"].astype("string").str.zfill(5)
+    if hic.duplicated(["msa_id", "year"]).any():
+        raise ValueError(
+            "Overlapping HIC rollups for the same MSA and year. "
+            "Use a fresh output root with one rollup per year."
+        )
     bed_levels = base[["msa_id", "msa_name", "year", "population"]].merge(
         hic, on=["msa_id", "year"], how="left", validate="one_to_one"
     )

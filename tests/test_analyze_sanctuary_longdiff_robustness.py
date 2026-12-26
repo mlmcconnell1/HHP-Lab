@@ -105,6 +105,10 @@ def test_build_longdiff_inputs_uses_canonical_panel_and_hic_rollups(
     )
     assert str(hic_path) in sources
 
+    pd.read_parquet(hic_path).to_parquet(tmp_path / "panel__overlap.parquet", index=False)
+    with pytest.raises(ValueError, match="Overlapping HIC rollups"):
+        analysis.build_longdiff_inputs()
+
 
 OUTCOMES = analysis.OUTCOMES
 

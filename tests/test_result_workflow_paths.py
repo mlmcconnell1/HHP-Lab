@@ -36,6 +36,11 @@ def test_overdose_hic_categories_pool_per_year_rollups(
 
     assert result.loc[0, "psh_per_1000"] == pytest.approx(10.0)
 
+    pd.DataFrame([row]).to_parquet(tmp_path / "panel__overlap.parquet", index=False)
+    with pytest.raises(ValueError, match="Overlapping HIC rollups"):
+        build_overdose_lag_panel.merge_hic_categories(levels)
+
+
 WORKFLOW_PATH_CASES = [
     (
         "build_eviction_rate_timing_panel",
@@ -108,6 +113,13 @@ WORKFLOW_PATH_CASES = [
         "OUT",
         "output",
         Path("supply_iv"),
+    ),
+    (
+        "build_supply_iv_panel",
+        "TOP150_BASE_PANEL",
+        "output",
+        Path("msa_rank51_150_longitudinal_2015_2025_source_top150")
+        / "panel__msa__Y2015-2025@Mcensusmsa2023.parquet",
     ),
     (
         "build_vera_hic_pit_longitudinal",
