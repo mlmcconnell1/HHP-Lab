@@ -1,0 +1,36 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:report",
+      "revision_id": "revision:results-v2:report:4",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "report",
+      "repo_relative_path": "hhplab/results/report.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": ["hhplab.schema", "hhplab.results.figures"],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Render offline figures from structured result rows and display lag and interval evidence.",
+        "phase_3_responsibility": "Render interpretable IV diagnostics, limitations and model identities without disclosing restricted evidence.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Offline HTML/CSV and README rendering from structured result payloads; four statuses and failures first; no estimation.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "rationale": "coclab-sbmzv reuses the accessible forest SVG renderer for authorized regression intervals so report generation and verification share identical rendering."
+      },
+      "recorded_at": "2026-12-26T18:28:31Z"
+    }
+  ]
+}

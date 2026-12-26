@@ -67,3 +67,4 @@
 {"key": "research-experiments", "id": "coclab-sdn9q.5", "depends_on": [], "intent_ids": ["intent:results-v2:experiments"]}
 {"key": "research-study_designs", "id": "coclab-sdn9q.6", "depends_on": [], "intent_ids": ["intent:results-v2:study_designs"]}
 {"key": "license-archive", "id": "coclab-license-policy-2hz2r.2", "depends_on": ["coclab-license-policy-2hz2r.1"], "intent_ids": ["intent:release:license_archive"]}
+{"key":"forest-plot","id":"coclab-sbmzv","depends_on":[],"intent_ids":["intent:results-v2:report","intent:results-v2:bundle","intent:results-v2:verify","intent:results-v2:v2_schema","intent:results-v2:result_contracts","intent:results-v2:result_planner"]}

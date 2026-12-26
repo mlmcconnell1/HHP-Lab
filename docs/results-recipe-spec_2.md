@@ -1666,6 +1666,46 @@ applicable row and no failures/incomplete rows has status `pass`. `none` means
 there are no diagnostic declarations. `not_applicable` rows do not make a
 mixed set incomplete.
 
+### Comparing regression estimates with a forest plot
+
+Add a top-level `figures` list to a version 2 recipe. This example uses the
+three first-difference models from `recipes/examples/shelter-capacity-results.yaml`.
+Choose limits that contain every interval and use comparable units across rows.
+
+```yaml
+figures:
+  - id: beds-by-outcome
+    kind: forest_plot
+    title: Association with shelter capacity
+    units: Change in people per additional bed
+    ticks: [-2, -1, 0, 1, 2]
+    references: [-1, 1]
+    directions: [Decrease, Increase]
+    rows:
+      - {analysis: subst_fd, term: d_beds, label: Unsheltered}
+      - {analysis: sheltered_fd, term: d_beds, label: Sheltered}
+      - {analysis: total_fd, term: d_beds, label: Total}
+```
+
+Rows appear in declaration order. Each row selects one fitted coefficient
+by analysis, variant (default `base`) and term. For example, add
+`variant: odd_years_fd` to select that sensitivity run. When a variant
+substitutes a column, use the original term name. Give each row a distinct
+short label. The run supplies all estimates, bounds, confidence levels and
+methods. Rows must share the confidence level and interval and inference
+methods. A missing, disconnected or out-of-range interval cannot be drawn.
+
+The linear axis requires increasing integer ticks including zero between the
+endpoints. Optional `references` emphasize other ticks. Optional `directions`
+label the left and right ends. Review the displayed precision (two decimals)
+and label lengths before using the plot.
+
+The offline report links to `figures/beds-by-outcome.svg`. Its companion
+`figures/beds-by-outcome.json` records the selectors and full-precision
+estimates. Bundle verification regenerates both files from the regression
+results. Distribution policy can withhold the pair. This recipe field
+creates Results bundle assets and does not authorize public release.
+
 ## 12. CLI
 
 ```text

@@ -35,6 +35,7 @@ from hhplab.recipe.schema_results import (
     CorrelationAnalysis,
     DescriptiveAnalysis,
     FindingSpec,
+    ForestPlot,
     LaggedAssociationAnalysis,
     LinearIdentityDiagnostic,
     RecipeV2,
@@ -474,17 +475,17 @@ def plan_results(
     analysis_plans = _attach_base_group_contexts(analysis_plans, base_group_contexts)
     plan_by_key = {plan.result_key: plan for plan in analysis_plans}
 
+    references = _resolve_references(recipe, plan_by_key, variants)
     for figure in recipe.figures:
+        if isinstance(figure, ForestPlot):
+            references.extend(_resolve_forest_plot(figure, plan_by_key))
+            continue
         key = f"{figure.analysis}@{figure.variant}"
         if key not in plan_by_key or plan_by_key[key].method != "regression":
-            raise ResultsPlanningError([
-                _finding(
-                    f"figure {figure.id!r} requires a regression result, found {key!r}",
-                    hint="Select an existing regression analysis and applicable variant.",
-                )
-            ])
-
-    references = _resolve_references(recipe, plan_by_key, variants)
+            _raise(
+                f"figure {figure.id!r} requires a regression result, found {key!r}",
+                hint="Select an existing regression analysis and applicable variant.",
+            )
     sample_dependencies = _resolve_sample_dependencies(recipe, plan_by_key)
     ordered_keys = _stable_topological_order(plan_by_key, sample_dependencies)
     plan_by_key = _with_transitive_dependency_hashes(plan_by_key, sample_dependencies, ordered_keys)
@@ -1980,6 +1981,63 @@ def _resolve_references(
                             term=matches[0],
                         )
                     )
+    return references
+
+
+def _resolve_forest_plot(
+    figure: ForestPlot,
+    plans: Mapping[str, AnalysisVariantPlan],
+) -> list[ResolvedReference]:
+    """Resolve each ordered forest row against a planned regression result."""
+    references: list[ResolvedReference] = []
+    inference_contract: tuple[Any, Any] | None = None
+    for row in figure.rows:
+        key = f"{row.analysis}@{row.variant}"
+        plan = plans.get(key)
+        if plan is None or plan.method != "regression":
+            _raise(
+                f"forest_plot {figure.id!r} requires a regression result for {key!r}",
+                hint="Select an existing regression analysis and applicable variant.",
+            )
+        effective_spec = plan.effective_spec
+        fitted_terms = (
+            *effective_spec.get("predictors", ()),
+            *effective_spec.get("controls", ()),
+        )
+        matches = [
+            effective
+            for effective, base in plan.base_term_by_effective_term.items()
+            if base == row.term and effective in fitted_terms
+        ]
+        if len(matches) != 1:
+            _raise(
+                f"forest_plot {figure.id!r} term {row.term!r} is not a fitted slope "
+                f"for {key!r}",
+                hint=(
+                    "Select a predictor or control fitted by the chosen variant; dropped terms "
+                    "cannot be plotted."
+                ),
+            )
+        inference = effective_spec.get("inference", {})
+        contract = (effective_spec.get("ci_level", 0.95), inference.get("method", "classical"))
+        if inference_contract is None:
+            inference_contract = contract
+        elif contract != inference_contract:
+            _raise(
+                f"forest_plot {figure.id!r} rows have incompatible confidence levels or "
+                "inference methods",
+                hint="Use one ci_level and inference.method across the selected rows.",
+            )
+        references.append(
+            ResolvedReference(
+                owner_id=figure.id,
+                owner_kind="figure",
+                analysis_id=row.analysis,
+                result_key=key,
+                base_term=row.term,
+                term=matches[0],
+            )
+        )
     return references
 
 

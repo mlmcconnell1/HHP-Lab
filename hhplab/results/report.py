@@ -10,7 +10,13 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from hhplab.schema.results import RESULT_TABLE_SCHEMAS, canonical_json, validate_result_rows
+from hhplab.results.figures import FigureError, render_forest_svg
+from hhplab.schema.results import (
+    RESULT_TABLE_SCHEMAS,
+    canonical_json,
+    validate_forest_plot_spec,
+    validate_result_rows,
+)
 
 TABLE_NAMES = {
     "regression_estimates": "coefficients",
@@ -189,6 +195,132 @@ def render_estimate_figure(figure: Mapping[str, Any]) -> dict[str, bytes]:
     return {
         f"{figure_id}.svg": "".join(parts).encode("utf-8"),
         f"{figure_id}.json": data,
+    }
+
+
+def render_result_figure(
+    figure: Mapping[str, Any], estimates: Sequence[Mapping[str, Any]]
+) -> dict[str, bytes]:
+    """Render a result figure from the complete regression estimate table."""
+    kind = figure.get("kind", "estimate_plot")
+    if kind == "estimate_plot":
+        analysis = figure.get("analysis")
+        variant = figure.get("variant", "base")
+        rows = [
+            row for row in estimates
+            if row.get("analysis") == analysis and row.get("variant", "base") == variant
+        ]
+        return render_estimate_figure({**dict(figure), "rows": rows})
+    if kind != "forest_plot":
+        raise ValueError(f"unsupported result figure kind: {kind!r}")
+
+    validate_forest_plot_spec(figure)
+    figure_id = figure["id"]
+    title, units = figure["title"], figure["units"]
+    selectors = figure["rows"]
+    ticks = figure["ticks"]
+    references = figure.get("references", ())
+    directions = figure.get("directions")
+
+    selected_rows: list[dict[str, Any]] = []
+    plot_rows: list[tuple[str, float, float, float]] = []
+    inference_contract: tuple[Any, Any, Any] | None = None
+    for selector in selectors:
+        analysis, variant, term, label = (
+            selector.get("analysis"), selector.get("variant", "base"),
+            selector.get("term"), selector.get("label"),
+        )
+        matches = [
+            row for row in estimates
+            if row.get("analysis") == analysis
+            and row.get("variant", "base") == variant
+            and row.get("base_term", row.get("term")) == term
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"forest selector {analysis}@{variant} term {term!r} matched "
+                f"{len(matches)} regression estimates; expected exactly one"
+            )
+        estimate_row = matches[0]
+        contract = (
+            estimate_row.get("ci_level"), estimate_row.get("ci_method"),
+            estimate_row.get("inference_method"),
+        )
+        if inference_contract is None:
+            inference_contract = contract
+        elif contract != inference_contract:
+            raise ValueError("forest rows must agree on confidence level and inference methods")
+        point, low, high = (
+            estimate_row.get("estimate"), estimate_row.get("ci_lo"), estimate_row.get("ci_hi")
+        )
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            for value in (point, low, high)
+        ):
+            raise ValueError(
+                f"forest selector {analysis}@{variant} term {term!r} has unavailable "
+                "interval values"
+            )
+        if (
+            isinstance(contract[0], bool)
+            or not isinstance(contract[0], (int, float))
+            or not math.isfinite(contract[0])
+            or not 0 < contract[0] < 1
+            or not all(isinstance(value, str) and value.strip() for value in contract[1:])
+        ):
+            raise ValueError("forest estimates need valid confidence and inference metadata")
+        if not low <= point <= high or low == high:
+            raise ValueError(
+                f"forest selector {analysis}@{variant} term {term!r} has an invalid interval"
+            )
+        if low < ticks[0] or high > ticks[-1]:
+            raise ValueError(
+                f"forest plot {figure_id!r} cannot show {analysis}@{variant} term {term!r}. "
+                "Extend the first or last tick to include the full confidence interval."
+            )
+        normalized = {
+            "analysis": analysis, "variant": variant, "term": estimate_row.get("term"),
+            "base_term": estimate_row.get("base_term", estimate_row.get("term")),
+            "label": label,
+            "estimate": float(point), "ci_lo": float(low), "ci_hi": float(high),
+            "ci_level": float(contract[0]), "ci_method": contract[1],
+            "inference_method": contract[2],
+        }
+        selected_rows.append(normalized)
+        plot_rows.append((label, float(point), float(low), float(high)))
+
+    metadata = {
+        "figure_id": figure_id,
+        "kind": "forest_plot",
+        "title": title,
+        "units": units,
+        "selectors": [{"variant": "base", **selector} for selector in selectors],
+        "rows": selected_rows,
+        "ticks": list(ticks),
+        "references": list(references),
+        "directions": list(directions) if directions is not None else None,
+        "ci_level": inference_contract[0],
+        "ci_method": inference_contract[1],
+        "inference_method": inference_contract[2],
+    }
+    try:
+        svg = render_forest_svg(
+            title=title, units=units,
+            method=(
+                str(inference_contract[1])
+                if inference_contract[1] == inference_contract[2]
+                else f"{inference_contract[1]} / {inference_contract[2]}"
+            ),
+            level=float(inference_contract[0]), rows=plot_rows, ticks=ticks,
+            directions=tuple(directions) if directions is not None else None,
+            references=references,
+        )
+    except FigureError as exc:
+        raise ValueError(f"invalid forest figure: {exc}") from exc
+    return {
+        f"{figure_id}.svg": svg,
+        f"{figure_id}.json": canonical_json(metadata).encode("utf-8"),
     }
 
 

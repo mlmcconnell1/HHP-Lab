@@ -9,7 +9,7 @@ import pytest
 
 from hhplab.recipe.loader import load_recipe
 from hhplab.recipe.results_plan import ResultsPlanningError, plan_results
-from hhplab.recipe.schema_results import RecipeV2
+from hhplab.recipe.schema_results import ForestPlot, RecipeV2
 from hhplab.storage.run_ledger import RunLedger
 
 
@@ -104,6 +104,207 @@ def test_plan_preserves_source_bytes_and_is_deterministic() -> None:
         "results",
         "annotations",
     }
+
+
+def test_forest_plot_references_resolve_selected_analysis_variant_terms() -> None:
+    recipe = _recipe(
+        variants=[
+            {
+                "id": "renamed",
+                "applies_to": ["model"],
+                "substitute": {"x": "x2"},
+            }
+        ]
+    ).model_copy(
+        update={
+            "figures": [ForestPlot.model_validate(
+                {
+                    "id": "effects",
+                    "kind": "forest_plot",
+                    "title": "Estimated effects",
+                    "units": "points",
+                    "rows": [
+                        {"analysis": "model", "term": "x", "label": "Baseline"},
+                        {
+                            "analysis": "model",
+                            "variant": "renamed",
+                            "term": "x",
+                            "label": "Renamed predictor",
+                        },
+                    ],
+                    "ticks": [-2, 0, 2],
+                }
+            )]
+        }
+    )
+
+    plan = _plan(recipe)
+
+    assert [reference.to_dict() for reference in plan.references] == [
+        {
+            "owner_id": "effects",
+            "owner_kind": "figure",
+            "analysis_id": "model",
+            "result_key": "model@base",
+            "base_term": "x",
+            "term": "x",
+            "stat": None,
+        },
+        {
+            "owner_id": "effects",
+            "owner_kind": "figure",
+            "analysis_id": "model",
+            "result_key": "model@renamed",
+            "base_term": "x",
+            "term": "x2",
+            "stat": None,
+        },
+    ]
+    assert "figures" in plan.component_hashes
+
+
+def test_forest_plot_rejects_unavailable_variant_or_unknown_term() -> None:
+    recipe = _recipe().model_copy(
+        update={
+            "figures": [ForestPlot.model_validate(
+                {
+                    "id": "effects",
+                    "kind": "forest_plot",
+                    "title": "Estimated effects",
+                    "units": "points",
+                    "rows": [
+                        {
+                            "analysis": "model",
+                            "variant": "missing",
+                            "term": "unknown",
+                            "label": "Missing",
+                        }
+                    ],
+                    "ticks": [-2, 0, 2],
+                }
+            )]
+        }
+    )
+
+    with pytest.raises(ResultsPlanningError, match="requires a regression result"):
+        _plan(recipe)
+
+
+def test_forest_plot_accepts_variant_added_predictor_and_rejects_dropped_predictor() -> None:
+    added = _recipe(
+        variants=[
+            {
+                "id": "expanded",
+                "applies_to": ["model"],
+                "override": {"predictors": ["x", "new_x"]},
+            }
+        ]
+    ).model_copy(
+        update={
+            "figures": [
+                ForestPlot.model_validate(
+                    {
+                        "id": "effects",
+                        "kind": "forest_plot",
+                        "title": "Estimated effects",
+                        "units": "points",
+                        "rows": [
+                            {
+                                "analysis": "model",
+                                "variant": "expanded",
+                                "term": "new_x",
+                                "label": "Added predictor",
+                            }
+                        ],
+                        "ticks": [-2, 0, 2],
+                    }
+                )
+            ]
+        }
+    )
+    dropped = _recipe(
+        variants=[
+            {
+                "id": "reduced",
+                "applies_to": ["model"],
+                "override": {"predictors": ["z"], "controls": []},
+            }
+        ]
+    ).model_copy(
+        update={
+            "figures": [
+                ForestPlot.model_validate(
+                    {
+                        "id": "effects",
+                        "kind": "forest_plot",
+                        "title": "Estimated effects",
+                        "units": "points",
+                        "rows": [
+                            {
+                                "analysis": "model",
+                                "variant": "reduced",
+                                "term": "x",
+                                "label": "Dropped predictor",
+                            }
+                        ],
+                        "ticks": [-2, 0, 2],
+                    }
+                )
+            ]
+        }
+    )
+
+    plan = _plan(added)
+
+    assert plan.references[0].term == "new_x"
+    with pytest.raises(ResultsPlanningError, match="not a fitted slope"):
+        _plan(dropped)
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"ci_level": 0.9}, "confidence levels or inference methods"),
+        ({"inference.method": "hc1"}, "confidence levels or inference methods"),
+    ],
+    ids=["ci-level", "inference-method"],
+)
+def test_forest_plot_rejects_incompatible_effective_inference(override, message) -> None:
+    recipe = _recipe(
+        variants=[
+            {
+                "id": "alternative",
+                "applies_to": ["model"],
+                "override": override,
+            }
+        ]
+    ).model_copy(
+        update={
+            "figures": [
+                ForestPlot.model_validate(
+                    {
+                        "id": "effects",
+                        "kind": "forest_plot",
+                        "title": "Estimated effects",
+                        "units": "points",
+                        "rows": [
+                            {"analysis": "model", "term": "x", "label": "Base"},
+                            {
+                                "analysis": "model",
+                                "variant": "alternative",
+                                "term": "x",
+                                "label": "Alternative",
+                            },
+                        ],
+                        "ticks": [-2, 0, 2],
+                    }
+                )
+            ]
+        }
+    )
+
+    with pytest.raises(ResultsPlanningError, match=message):
+        _plan(recipe)
 
 
 def test_panel_build_identity_includes_recipe_universe() -> None:

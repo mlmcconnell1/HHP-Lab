@@ -523,6 +523,63 @@ def test_research_checks_share_frozen_rows_and_replay(tmp_path):
     assert verify_bundle(root).reproducibility == "pass"
 
 
+FOREST_SPEC = {
+    "id": "slopes",
+    "kind": "forest_plot",
+    "title": "Estimated slopes",
+    "units": "Outcome per unit",
+    "ticks": [-10, -5, 0, 5, 10],
+    "references": [-5, 5],
+    "directions": ["Decrease", "Increase"],
+    "rows": [
+        {"analysis": "fit", "variant": "alternative", "term": "x", "label": "Alternative"},
+        {"analysis": "fit", "term": "x", "label": "Original"},
+    ],
+}
+
+
+def test_forest_plot_replays_substituted_terms_in_recipe_order(tmp_path):
+    import json
+
+    from hhplab.results.verify import _compare_figures, verify_bundle
+
+    source = _recipe().model_dump(mode="json", by_alias=True, exclude_none=True)
+    source["variants"] = [
+        {"id": "alternative", "applies_to": ["fit"], "substitute": {"x": "proxy"}}
+    ]
+    source["figures"] = [FOREST_SPEC]
+    result = run_results(
+        load_recipe(source),
+        original_recipe_bytes=json.dumps(source).encode(),
+        outputs_root=tmp_path,
+        panel_frames={"panel": PANEL.assign(proxy=PANEL.x * 2)},
+        private=True,
+    )
+    root = Path(result["bundle_path"])
+    assert 'src="../figures/slopes.svg"' in (root / "report/index.html").read_text()
+    metadata = json.loads((root / "figures/slopes.json").read_bytes())
+    rows = metadata["rows"]
+    tables = json.loads((root / "results/results.json").read_bytes())
+    estimates = {row["term"]: row["estimate"] for row in tables["regression_estimates"]}
+    assert [row["label"] for row in rows] == ["Alternative", "Original"]
+    assert [row["term"] for row in rows] == ["proxy", "x"]
+    assert [row["base_term"] for row in rows] == ["x", "x"]
+    assert metadata["selectors"][0] == FOREST_SPEC["rows"][0]
+    assert [row["estimate"] for row in rows] == [estimates["proxy"], estimates["x"]]
+    verification = verify_bundle(root)
+    assert verification.reproducibility == "pass", verification.to_dict()
+
+    # Replaying against a different axis must reveal both mismatched artifacts.
+    differences = []
+    changed = {**FOREST_SPEC, "ticks": [-20, -5, 0, 5, 20]}
+    paths = {"figures/slopes.svg", "figures/slopes.json"}
+    _compare_figures(
+        root, {"recipe": {"figures": [changed]}}, tables, set(), paths, set(), differences
+    )
+    assert {item["path"] for item in differences} == paths
+    assert {item["reason"] for item in differences} == {"figure_differs_from_results"}
+
+
 def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
     import json
 
@@ -535,12 +592,12 @@ def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
         "x": ("hud/pit",),
         "y": ("hud/hic",),
     }
-    from hhplab.recipe.schema_results import ResultFigure
+    from hhplab.recipe.schema_results import ForestPlot, ResultFigure
 
     recipe = _recipe().model_copy(update={
         "figures": [ResultFigure.model_validate({
             "id": "private-estimates", "kind": "estimate_plot", "analysis": "fit",
-        })]
+        }), ForestPlot.model_validate({**FOREST_SPEC, "rows": FOREST_SPEC["rows"][1:]})]
     })
     result = run_results(
         recipe,
@@ -573,7 +630,11 @@ def test_public_bundle_withholds_sample_with_missing_identity_lineage(tmp_path):
     assert {
         "figures/private-estimates.svg",
         "figures/private-estimates.json",
+        "figures/slopes.svg",
+        "figures/slopes.json",
     } <= {item["path"] for item in withheld}
+    assert not (bundle_path / "figures/slopes.svg").exists()
+    assert not (bundle_path / "figures/slopes.json").exists()
 
 
 @pytest.mark.parametrize(("included", "withheld"), [

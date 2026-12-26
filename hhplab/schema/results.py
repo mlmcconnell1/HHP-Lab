@@ -117,6 +117,7 @@ RESULTS_CAPABILITIES: Mapping[str, CapabilityContract] = {
         CapabilityContract("clustered_cr1", phase=1, available=True),
         CapabilityContract("wild_cluster_bootstrap_ci", phase=2, available=True),
         CapabilityContract("estimate_plot", phase=2, available=True),
+        CapabilityContract("forest_plot", phase=2, available=True),
         CapabilityContract("lagged_association", phase=2, available=True),
         CapabilityContract("weighted_descriptive", phase=2, available=True),
     )
@@ -209,6 +210,92 @@ def component_hashes(components: Mapping[str, Any]) -> dict[str, str]:
         name: hashlib.sha256(canonical_bytes(components[name])).hexdigest()
         for name in sorted(components)
     }
+
+
+def validate_forest_plot_spec(value: Mapping[str, Any]) -> None:
+    """Validate the closed, renderer-independent forest plot contract."""
+    value = _require_mapping(value, context="forest_plot")
+    _require_exact_keys(
+        value,
+        required={"id", "kind", "title", "units", "rows", "ticks"},
+        optional={"references", "directions"},
+        context="forest_plot",
+    )
+    figure_id = _require_string(value["id"], name="forest_plot.id")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", figure_id):
+        raise ResultContractError("forest_plot.id must be a portable filename component")
+    if value["kind"] != "forest_plot":
+        raise ResultContractError("forest_plot.kind must be 'forest_plot'")
+    _require_printable_string(value["title"], name="forest_plot.title")
+    _require_printable_string(value["units"], name="forest_plot.units")
+
+    rows = value["rows"]
+    if not isinstance(rows, (list, tuple)) or not rows:
+        raise ResultContractError("forest_plot.rows must be a non-empty sequence")
+    labels: list[str] = []
+    selectors: list[tuple[str, str, str]] = []
+    for index, row in enumerate(rows):
+        row = _require_mapping(row, context=f"forest_plot.rows[{index}]")
+        _require_exact_keys(
+            row,
+            required={"analysis", "term", "label"},
+            optional={"variant"},
+            context=f"forest_plot.rows[{index}]",
+        )
+        analysis = _require_string(row["analysis"], name=f"forest_plot.rows[{index}].analysis")
+        variant = _require_string(
+            row.get("variant", "base"), name=f"forest_plot.rows[{index}].variant"
+        )
+        term = _require_string(row["term"], name=f"forest_plot.rows[{index}].term")
+        label = _require_printable_string(
+            row["label"], name=f"forest_plot.rows[{index}].label"
+        )
+        labels.append(label)
+        selectors.append((analysis, variant, term))
+    if len(labels) != len(set(labels)):
+        raise ResultContractError("forest_plot row labels must be unique")
+    if len(selectors) != len(set(selectors)):
+        raise ResultContractError("forest_plot row selectors must be unique")
+
+    ticks = value["ticks"]
+    if (
+        not isinstance(ticks, (list, tuple))
+        or len(ticks) < 3
+        or any(isinstance(tick, bool) or not isinstance(tick, int) for tick in ticks)
+    ):
+        raise ResultContractError("forest_plot.ticks must contain at least three integers")
+    if any(left >= right for left, right in zip(ticks, ticks[1:], strict=False)):
+        raise ResultContractError("forest_plot.ticks must be strictly increasing")
+    if 0 not in ticks[1:-1]:
+        raise ResultContractError("forest_plot.ticks must span zero in their interior")
+
+    references = value.get("references", ())
+    if not isinstance(references, (list, tuple)) or any(
+        isinstance(reference, bool) or not isinstance(reference, int)
+        for reference in references
+    ):
+        raise ResultContractError("forest_plot.references must be an integer sequence")
+    if len(references) != len(set(references)):
+        raise ResultContractError("forest_plot.references must be unique")
+    if any(reference == 0 or reference not in ticks for reference in references):
+        raise ResultContractError("forest_plot.references must be nonzero ticks")
+    directions = value.get("directions")
+    if directions is not None and (
+        not isinstance(directions, (list, tuple))
+        or len(directions) != 2
+        or any(
+            not isinstance(direction, str) or not direction.strip() or not direction.isprintable()
+            for direction in directions
+        )
+    ):
+        raise ResultContractError("forest_plot.directions must be a pair of printable strings")
+
+
+def _require_printable_string(value: Any, *, name: str) -> str:
+    result = _require_string(value, name=name)
+    if not result.isprintable():
+        raise ResultContractError(f"{name} must contain printable characters")
+    return result
 
 
 def validate_reserved_ids(identifiers: Iterable[str], *, reserved: Iterable[str]) -> None:

@@ -44,6 +44,7 @@ from hhplab.schema.results import (
     Tolerance,
     aggregate_distribution_status,
     canonical_bytes,
+    validate_forest_plot_spec,
     validate_result_rows,
 )
 from hhplab.storage.provenance import PROVENANCE_KEY, ProvenanceBlock
@@ -365,18 +366,6 @@ class BundleWriter:
             written.append(path)
             allowed_table_rows[name] = rows
 
-        allowed_figures = []
-        for figure in payload.figures:
-            paths = _figure_paths(figure)
-            if not all(path in included for path in paths):
-                continue
-            rows = [
-                row for row in payload.result_tables["regression_estimates"]
-                if row["analysis"] == figure["analysis"]
-                and row["variant"] == figure.get("variant", "base")
-            ]
-            allowed_figures.append({**dict(figure), "rows": rows})
-
         results_json_path = "results/results.json"
         if results_json_path in included:
             results_json = {name: list(rows) for name, rows in allowed_table_rows.items()}
@@ -393,6 +382,10 @@ class BundleWriter:
                 written.append(path)
 
         if report_allowed:
+            allowed_figures = [
+                figure for figure in payload.figures
+                if included.issuperset(_figure_paths(figure))
+            ]
             report_payload = _full_report_payload(payload, withheld)
             report_payload["figures"] = [
                 {
@@ -415,11 +408,12 @@ class BundleWriter:
 
             report_html = render_report(report_payload).encode("utf-8")
             rendered_tables = render_tables(allowed_table_rows)
-            from hhplab.results.report import render_estimate_figure
+            from hhplab.results.report import render_result_figure
 
             rendered_figures = {}
             for figure in allowed_figures:
-                for relative_name, contents in render_estimate_figure(figure).items():
+                assets = render_result_figure(figure, payload.result_tables["regression_estimates"])
+                for relative_name, contents in assets.items():
                     rendered_figures[f"figures/{relative_name}"] = contents
             _validate_report_table_paths(rendered_tables)
             for relative_name, contents in rendered_tables.items():
@@ -808,13 +802,7 @@ def _validate_figures(payload: BundlePayload) -> None:
         raise BundleError("figure_lineage must be a mapping")
     seen = set()
     for figure in payload.figures:
-        if not isinstance(figure, Mapping) or set(figure) - {
-            "id",
-            "kind",
-            "analysis",
-            "variant",
-            "title",
-        }:
+        if not isinstance(figure, Mapping):
             raise BundleError("figure declarations must use the closed result figure fields")
         figure_id = figure.get("id")
         if not isinstance(figure_id, str) or not re.fullmatch(
@@ -824,6 +812,14 @@ def _validate_figures(payload: BundlePayload) -> None:
         if figure_id in seen:
             raise BundleError("figure ids must be unique")
         seen.add(figure_id)
+        if figure.get("kind") == "forest_plot":
+            try:
+                validate_forest_plot_spec(figure)
+            except ValueError as exc:
+                raise BundleError(f"invalid forest plot {figure_id!r}: {exc}") from exc
+            continue
+        if set(figure) - {"id", "kind", "analysis", "variant", "title"}:
+            raise BundleError("figure declarations must use the closed result figure fields")
         if figure.get("kind") != "estimate_plot":
             raise BundleError(f"unsupported result figure kind: {figure.get('kind')!r}")
         if not isinstance(figure.get("analysis"), str) or not figure["analysis"].strip():

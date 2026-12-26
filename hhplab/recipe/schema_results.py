@@ -34,6 +34,7 @@ from hhplab.schema.contracts import (
     validate_annotation_revisions as _validate_annotation_supersedes_graph,
 )
 from hhplab.schema.publication import BandVerdict
+from hhplab.schema.results import validate_forest_plot_spec
 
 PIT_SITE_YEAR_MEASURE_COLUMNS = frozenset(
     {"pit_total", "pit_sheltered", "pit_unsheltered"}
@@ -963,6 +964,31 @@ class ResultFigure(ClosedModel):
     title: StrictStr | None = Field(default=None, min_length=1)
 
 
+class ForestPlotRow(ClosedModel):
+    analysis: StrictStr = Field(min_length=1)
+    variant: StrictStr = Field(default="base", min_length=1)
+    term: StrictStr = Field(min_length=1)
+    label: StrictStr = Field(min_length=1)
+
+
+class ForestPlot(ClosedModel):
+    """Declarative ordered coefficient selectors for a forest plot."""
+
+    id: StrictStr = Field(min_length=1)
+    kind: Literal["forest_plot"]
+    title: StrictStr = Field(min_length=1)
+    units: StrictStr = Field(min_length=1)
+    rows: list[ForestPlotRow] = Field(min_length=1)
+    ticks: list[StrictInt] = Field(min_length=3)
+    references: list[StrictInt] = Field(default_factory=list)
+    directions: tuple[StrictStr, StrictStr] | None = None
+
+    @model_validator(mode="after")
+    def validate_plot(self) -> ForestPlot:
+        validate_forest_plot_spec(self.model_dump(mode="python", exclude_none=True))
+        return self
+
+
 class ResultsSpec(ClosedModel):
     bundle_dir: StrictStr = Field(min_length=1)
     include_panels: list[StrictStr] = Field(min_length=1)
@@ -993,7 +1019,9 @@ class RecipeV2(RecipeV1):
     derive: list[DerivationSpec] = Field(default_factory=list)
     sample_groups: dict[StrictStr, SampleGroupSpec] = Field(default_factory=dict)
     analyses: list[AnalysisSpec] = Field(min_length=1)
-    figures: list[ResultFigure] = Field(default_factory=list, exclude_if=lambda value: not value)
+    figures: list[ResultFigure | ForestPlot] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     variants: list[VariantSpec] = Field(default_factory=list)
     grids: list[GridSpec] = Field(default_factory=list, exclude_if=lambda value: not value)
     diagnostics: list[DiagnosticSpec] = Field(default_factory=list)

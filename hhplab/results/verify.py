@@ -19,6 +19,7 @@ from hhplab.recipe.derive import parse_annotation_contract, serialize_annotation
 from hhplab.results.bundle import (
     BundleError,
     _distribution_safe_annotations,
+    _figure_paths,
     read_bundle_permissions,
 )
 from hhplab.results.lineage import (
@@ -1326,22 +1327,17 @@ def _compare_figures(
     differences,
 ):
     """Regenerate each figure from the exact bundled rows checked by replay."""
-    from hhplab.results.report import render_estimate_figure
+    from hhplab.results.report import render_result_figure
 
     expected_paths = set()
     for figure in resolved.get("recipe", {}).get("figures", ()):
-        variant = figure.get("variant", "base")
-        rows = [
-            row for row in results_json.get("regression_estimates", ())
-            if row["analysis"] == figure["analysis"] and row["variant"] == variant
-        ]
-        rendered = render_estimate_figure({**figure, "rows": rows})
-        rendered_paths = {f"figures/{name}": content for name, content in rendered.items()}
-        figure_paths = set(rendered_paths)
+        figure_paths = set(_figure_paths(figure))
         included = figure_paths & manifest_paths
         withheld = figure_paths & withheld_paths
         if included == figure_paths and not withheld:
-            for relative, content in rendered_paths.items():
+            rendered = render_result_figure(figure, results_json.get("regression_estimates", ()))
+            for name, content in rendered.items():
+                relative = f"figures/{name}"
                 if relative in unavailable_paths:
                     continue
                 expected_paths.add(relative)

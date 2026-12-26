@@ -8,6 +8,7 @@ from hhplab.results.report import (
     render_estimate_figure,
     render_readme,
     render_report,
+    render_result_figure,
     render_tables,
 )
 
@@ -144,6 +145,87 @@ def test_missing_interval_is_not_rendered_as_zero_width_ci_and_data_keeps_analys
     assert '"analysis":"rent-fit"' in data
     assert '"variant":"lagged"' in data
     assert '"ci_lo":null' in data and '"ci_hi":null' in data
+
+
+def test_result_figure_dispatch_keeps_estimate_plot_analysis_variant_filtering():
+    figure = {"id": "filtered", "kind": "estimate_plot", "analysis": "fit"}
+    estimates = [
+        {"analysis": "fit", "variant": "base", "term": "x", "estimate": 1.0},
+        {"analysis": "fit", "variant": "other", "term": "y", "estimate": 2.0},
+        {"analysis": "elsewhere", "variant": "base", "term": "z", "estimate": 3.0},
+    ]
+
+    assets = render_result_figure(figure, estimates)
+
+    assert b'"term":"x"' in assets["filtered.json"]
+    assert b'"term":"y"' not in assets["filtered.json"]
+    assert b'"term":"z"' not in assets["filtered.json"]
+
+
+def test_forest_result_figure_resolves_selectors_and_records_traceable_metadata():
+    figure = {
+        "id": "forest",
+        "kind": "forest_plot",
+        "title": "Effects",
+        "units": "percentage points",
+        "rows": [
+            {"analysis": "fit", "term": "beds", "label": "Beds"},
+            {"analysis": "fit", "variant": "robust", "term": "baths", "label": "Baths"},
+        ],
+        "ticks": [-4, -2, 0, 2, 4],
+        "references": [-2, 2],
+        "directions": ["Lower", "Higher"],
+    }
+    estimates = [
+        {"analysis": "fit", "variant": "base", "term": "proxy", "base_term": "beds",
+         "estimate": 1.0,
+         "ci_lo": 0.25, "ci_hi": 1.75, "ci_level": 0.95, "ci_method": "wald",
+         "inference_method": "classical"},
+        {"analysis": "fit", "variant": "robust", "term": "baths", "estimate": -1.0,
+         "ci_lo": -1.5, "ci_hi": -0.5, "ci_level": 0.95, "ci_method": "wald",
+         "inference_method": "classical"},
+    ]
+
+    assets = render_result_figure(figure, estimates)
+    metadata = assets["forest.json"].decode()
+
+    assert set(assets) == {"forest.svg", "forest.json"}
+    assert b"Effects" in assets["forest.svg"]
+    assert b"Beds" in assets["forest.svg"] and b"Baths" in assets["forest.svg"]
+    assert '"analysis":"fit"' in metadata
+    assert '"variant":"robust"' in metadata
+    assert '"term":"proxy"' in metadata and '"base_term":"beds"' in metadata
+    assert '"selectors":[{"analysis":"fit","label":"Beds","term":"beds",' in metadata
+    assert '"estimate":1.0' in metadata and '"ci_lo":0.25' in metadata
+    assert '"ci_level":0.95' in metadata and '"ci_method":"wald"' in metadata
+    assert '"inference_method":"classical"' in metadata
+    assert '"ticks":[-4,-2,0,2,4]' in metadata
+    assert b"wald / classical" in assets["forest.svg"]
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"ci_hi": None}, "unavailable interval"),
+        ({"ci_lo": 2.0}, "invalid interval"),
+        ({"ci_hi": 3.0}, "Extend the first or last tick"),
+    ],
+)
+def test_forest_result_figure_rejects_unavailable_or_invalid_intervals(change, message):
+    estimate = {
+        "analysis": "fit", "variant": "base", "term": "beds", "estimate": 1.0,
+        "ci_lo": 0.25, "ci_hi": 1.75, "ci_level": 0.95, "ci_method": "wald",
+        "inference_method": "classical",
+    }
+    estimate.update(change)
+
+    with pytest.raises(ValueError, match=message):
+        render_result_figure(
+            {"id": "forest", "kind": "forest_plot", "title": "Effects", "units": "pp",
+             "rows": [{"analysis": "fit", "term": "beds", "label": "Beds"}],
+             "ticks": [-2, -1, 0, 1, 2]},
+            [estimate],
+        )
 
 
 def test_empty_figure_has_title_ticks_and_no_estimate_message():
