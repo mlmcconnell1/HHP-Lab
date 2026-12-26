@@ -1,18 +1,19 @@
 """Typed redistribution terms and artifact-inclusion decisions.
 
 The contracts here are independent of source providers and result packaging.
-Unknown terms remain conservative by default; only aggregate artifacts may
-use the explicit unknown-aggregate override. Private bundles may include all
-artifacts while recording that private distribution choice.
+Identified sources with unknown terms record assumed permission. Missing
+lineage, disclosure limits and known restrictions are separate checks.
 """
 
 from __future__ import annotations
 
+import ipaddress
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import MappingProxyType
 from typing import Any
 from urllib.parse import urlsplit
@@ -52,6 +53,443 @@ class PermissionTermsOrigin(StrEnum):
     DEFAULT_UNKNOWN = "default_unknown"
 
 
+class UseCategory(StrEnum):
+    INTERNAL_RESEARCH = "internal_research"
+    ORIGINAL_REDISTRIBUTION = "original_redistribution"
+    TRANSFORMED_OBSERVATIONS = "transformed_observations"
+    AGGREGATES = "aggregates"
+    MODEL_OUTPUTS = "model_outputs"
+    SAMPLE_MEMBERSHIP = "sample_membership"
+    NARRATIVE_FIGURES = "narrative_figures"
+
+
+class RuleStatus(StrEnum):
+    ALLOWED = "allowed"
+    UNKNOWN = "unknown"
+    RESTRICTED = "restricted"
+    CONDITIONAL = "conditional"
+
+
+@dataclass(frozen=True)
+class LicenseCondition:
+    condition_id: str
+    description: str
+    satisfied: bool | None = None
+    basis: str = ""
+
+    def __post_init__(self) -> None:
+        _require_string(self.condition_id, name="license condition id")
+        _require_string(self.description, name="license condition description")
+        if not isinstance(self.satisfied, bool) and self.satisfied is not None:
+            raise ResultContractError("license condition satisfied must be true, false, or null")
+        if not isinstance(self.basis, str):
+            raise ResultContractError("license condition basis must be a string")
+
+    def to_dict(self) -> dict[str, object]:
+        return {"condition_id": self.condition_id, "description": self.description,
+                "satisfied": self.satisfied, "basis": self.basis}
+
+
+_CREDIT_FIELDS = (
+    "producer", "title", "version", "vintage", "distributor", "source_url", "doi",
+    "access_date", "license_name", "license_version", "license_url", "credit",
+    "credit_type", "modification_notice", "placement",
+)
+
+
+def validate_credit_url(url: str) -> None:
+    """Allow durable public links, never credentials or signed download requests."""
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").rstrip(".").lower()
+        _ = parts.port  # validate port syntax and range
+    except ValueError as exc:
+        raise ResultContractError("invalid credit URL") from exc
+    if (parts.scheme not in {"http", "https"} or not host or parts.username is not None
+            or parts.password is not None or parts.query or "\\" in url
+            or any(c.isspace() or ord(c) < 32 for c in url)
+            or host.endswith((".local", ".localhost", ".internal", ".ts.net"))):
+        raise ResultContractError("credit URL must be a public, stable HTTP(S) link")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if "." not in host or all(part.isdigit() for part in host.split(".")):
+            raise ResultContractError("invalid public credit hostname") from None
+    else:
+        if not address.is_global:
+            raise ResultContractError("nonpublic credit address")
+
+
+def _public_attribution(value: Mapping[str, str]) -> Mapping[str, str]:
+    data = _require_mapping(value, context="public attribution")
+    _require_exact_keys(data, required=(), optional=_CREDIT_FIELDS, context="public attribution")
+    for key, text in data.items():
+        _require_string(text, name=f"attribution {key}")
+        if key in {"source_url", "license_url", "doi"}:
+            validate_credit_url(text)
+    if data.get("credit_type", "courtesy") not in {"required", "requested", "courtesy"}:
+        raise ResultContractError("invalid credit_type")
+    if data.get("credit_type") == "required" and not data.get("credit", "").strip():
+        raise ResultContractError("required attribution must specify exact credit text")
+    return MappingProxyType(dict(data))
+
+
+@dataclass(frozen=True)
+class LicenseRule:
+    rule_id: str
+    source_id: str
+    use: UseCategory
+    status: RuleStatus
+    evidence: tuple[RedistributionEvidence, ...] = ()
+    conditions: tuple[LicenseCondition, ...] = ()
+    transformations: tuple[str, ...] = ()
+    artifact_scopes: tuple[str, ...] = ()
+    attribution: Mapping[str, str] | None = None
+    document_sha256: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_string(self.rule_id, name="license rule id")
+        _require_string(self.source_id, name="license rule source id")
+        try:
+            object.__setattr__(self, "use", UseCategory(self.use))
+            object.__setattr__(self, "status", RuleStatus(self.status))
+        except (TypeError, ValueError) as exc:
+            raise ResultContractError(f"invalid license rule category or status: {exc}") from exc
+        evidence = tuple(self.evidence)
+        if any(not isinstance(item, RedistributionEvidence) for item in evidence):
+            raise ResultContractError("license rule evidence must contain evidence records")
+        for item in evidence:
+            _validate_permission_evidence(item)
+        conditions = tuple(self.conditions)
+        if any(not isinstance(item, LicenseCondition) for item in conditions):
+            raise ResultContractError("license rule conditions must contain condition records")
+        if self.status is RuleStatus.CONDITIONAL and not conditions:
+            raise ResultContractError("conditional license rule requires at least one condition")
+        if self.status is not RuleStatus.CONDITIONAL and conditions:
+            raise ResultContractError("only conditional license rules may carry conditions")
+        transformations = _sorted_strings(self.transformations, "transformations")
+        scopes = _sorted_strings(self.artifact_scopes, "artifact scopes")
+        object.__setattr__(self, "evidence", evidence)
+        object.__setattr__(self, "conditions", conditions)
+        object.__setattr__(self, "transformations", transformations)
+        object.__setattr__(self, "artifact_scopes", scopes)
+        if self.attribution is not None:
+            object.__setattr__(self, "attribution", _public_attribution(self.attribution))
+        if self.document_sha256 is not None:
+            digest = _require_string(self.document_sha256, name="license document digest")
+            if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                raise ResultContractError("expected a lowercase SHA-256 license document digest")
+            if any(e.evidence_sha256 != digest for e in evidence):
+                raise ResultContractError("license evidence is for a different document")
+
+    def to_dict(self) -> dict[str, object]:
+        result: dict[str, object] = {"rule_id": self.rule_id, "source_id": self.source_id,
+            "use": self.use.value, "status": self.status.value,
+            "evidence": [item.to_dict() for item in self.evidence],
+            "conditions": [item.to_dict() for item in self.conditions]}
+        if self.attribution is not None:
+            result["attribution"] = dict(self.attribution)
+        if self.document_sha256 is not None:
+            result["document_sha256"] = self.document_sha256
+        if self.transformations or self.artifact_scopes:
+            result["applies_to"] = {"transformations": list(self.transformations),
+                                    "artifact_scopes": list(self.artifact_scopes)}
+        return result
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> LicenseRule:
+        value = _require_mapping(value, context="license rule")
+        _require_exact_keys(value, required=("rule_id", "source_id", "use", "status"),
+                            optional=("evidence", "conditions", "applies_to", "attribution",
+                                      "document_sha256"),
+                            context="license rule")
+        evidence = value.get("evidence", [])
+        conditions = value.get("conditions", [])
+        applies = _require_mapping(
+            value.get("applies_to", {}), context="license rule applicability"
+        )
+        _require_exact_keys(applies, required=(), optional=("transformations", "artifact_scopes"),
+                            context="license rule applicability")
+        if not isinstance(evidence, list) or not isinstance(conditions, list):
+            raise ResultContractError("license rule evidence and conditions must be lists")
+        normalized_conditions = []
+        for item in conditions:
+            item = _require_mapping(item, context="license condition")
+            _require_exact_keys(item, required=("condition_id", "description"),
+                                optional=("satisfied", "basis"), context="license condition")
+            normalized_conditions.append(LicenseCondition(
+                item["condition_id"], item["description"], item.get("satisfied"),
+                item.get("basis", ""),
+            ))
+        return cls(
+            value["rule_id"], value["source_id"], value["use"], value["status"],
+            tuple(RedistributionEvidence.from_dict(item) for item in evidence),
+            tuple(normalized_conditions),
+            _sorted_strings(applies.get("transformations", []), "transformations"),
+            _sorted_strings(applies.get("artifact_scopes", []), "artifact scopes"),
+            value.get("attribution"),
+            value.get("document_sha256"),
+        )
+
+
+@dataclass(frozen=True)
+class LicensePolicy:
+    policy_version: str
+    rules: tuple[LicenseRule, ...]
+    schema_version: str = "license-rules/1"
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "license-rules/1":
+            raise ResultContractError(f"unsupported license rules schema: {self.schema_version!r}")
+        _require_string(self.policy_version, name="license policy version")
+        rules = tuple(self.rules)
+        if any(not isinstance(rule, LicenseRule) for rule in rules):
+            raise ResultContractError("license policy rules must be LicenseRule values")
+        ids = [rule.rule_id for rule in rules]
+        if len(ids) != len(set(ids)):
+            raise ResultContractError("license rule ids must be unique")
+        object.__setattr__(self, "rules", tuple(sorted(rules, key=lambda x: x.rule_id)))
+
+    def to_dict(self) -> dict[str, object]:
+        return {"schema_version": self.schema_version, "policy_version": self.policy_version,
+                "rules": [rule.to_dict() for rule in self.rules]}
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> LicensePolicy:
+        value = _require_mapping(value, context="license policy")
+        _require_exact_keys(value, required=("schema_version", "policy_version", "rules"),
+                            context="license policy")
+        if not isinstance(value["rules"], list):
+            raise ResultContractError("license policy rules must be a list")
+        return cls(_require_string(value["policy_version"], name="license policy version"),
+                   tuple(LicenseRule.from_dict(item) for item in value["rules"]),
+                   _require_string(value["schema_version"], name="license rules schema"))
+
+
+@dataclass(frozen=True)
+class SourceUseFinding:
+    source_id: str
+    rule_ids: tuple[str, ...]
+    status: str
+    assumed: bool
+    obligations: tuple[str, ...]
+    reasons: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        return {"source_id": self.source_id, "rule_ids": list(self.rule_ids),
+                "status": self.status, "assumed": self.assumed,
+                "obligations": list(self.obligations), "reasons": list(self.reasons)}
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> SourceUseFinding:
+        value = _require_mapping(value, context="source use finding")
+        _require_exact_keys(
+            value,
+            required=("source_id", "rule_ids", "status", "assumed", "obligations", "reasons"),
+            context="source use finding",
+        )
+        for key in ("rule_ids", "obligations", "reasons"):
+            if not isinstance(value[key], list) or any(
+                not isinstance(item, str) for item in value[key]
+            ):
+                raise ResultContractError(f"source use finding {key} must be a string list")
+        if not isinstance(value["assumed"], bool):
+            raise ResultContractError("source use finding assumed must be boolean")
+        return cls(
+            _require_string(value["source_id"], name="finding source id"),
+            tuple(value["rule_ids"]),
+            _require_string(value["status"], name="finding status"),
+            value["assumed"], tuple(value["obligations"]), tuple(value["reasons"]),
+        )
+
+
+@dataclass(frozen=True)
+class UseDecision:
+    policy_version: str
+    use: UseCategory
+    effective_action: str
+    findings: tuple[SourceUseFinding, ...]
+
+    @property
+    def assumed_sources(self) -> tuple[str, ...]:
+        return tuple(item.source_id for item in self.findings if item.assumed)
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "policy_version": self.policy_version,
+            "use": self.use.value,
+            "effective_action": self.effective_action,
+            "findings": [item.to_dict() for item in self.findings],
+        }
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> UseDecision:
+        value = _require_mapping(value, context="use decision")
+        _require_exact_keys(
+            value,
+            required=("policy_version", "use", "effective_action", "findings"),
+            context="use decision",
+        )
+        if not isinstance(value["findings"], list):
+            raise ResultContractError("use decision findings must be a list")
+        action = _require_string(value["effective_action"], name="use decision action")
+        if action not in {"allow", "withhold", "private_only"}:
+            raise ResultContractError("invalid use decision action")
+        findings = tuple(SourceUseFinding.from_dict(item) for item in value["findings"])
+        source_ids = tuple(item.source_id for item in findings)
+        if source_ids != tuple(sorted(set(source_ids))):
+            raise ResultContractError("use decision findings must be sorted by unique source")
+        return cls(
+            _require_string(value["policy_version"], name="use decision policy version"),
+            UseCategory(value["use"]), action, findings,
+        )
+
+
+def _sorted_strings(values, name: str) -> tuple[str, ...]:
+    if not isinstance(values, (tuple, list)):
+        raise ResultContractError(f"license {name} must be an array")
+    values = tuple(values)
+    for value in values:
+        _require_string(value, name=f"license {name} item")
+    if values != tuple(sorted(set(values))):
+        raise ResultContractError(f"license {name} must be sorted and unique")
+    return values
+
+
+def load_license_rules(path: str | Path) -> LicensePolicy:
+    """Load reviewed source rules from an explicit JSON file."""
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ResultContractError(f"cannot load license rules from {path}: {exc}") from exc
+    return LicensePolicy.from_dict(document)
+
+
+def evaluate_use(
+    policy: LicensePolicy,
+    source_ids,
+    use: UseCategory | str,
+    *,
+    artifact_scope: ArtifactScope | str | None = None,
+    transformations=(),
+    private: bool = False,
+) -> UseDecision:
+    """Evaluate one use deterministically; unknown terms are permitted with an assumption."""
+    if not isinstance(policy, LicensePolicy):
+        raise ResultContractError("policy must be a LicensePolicy")
+    try:
+        use = UseCategory(use)
+        scope = ArtifactScope(artifact_scope) if artifact_scope is not None else None
+    except (TypeError, ValueError) as exc:
+        raise ResultContractError(f"invalid use category or artifact scope: {exc}") from exc
+    if not isinstance(private, bool):
+        raise ResultContractError("private must be boolean")
+    requested = tuple(source_ids)
+    if not requested:
+        raise ResultContractError("at least one identified source is required")
+    if any(not isinstance(item, str) or not item.strip() for item in requested):
+        raise ResultContractError("source ids must be non-empty strings")
+    transforms = frozenset(transformations)
+    if any(not isinstance(item, str) or not item for item in transforms):
+        raise ResultContractError("transformations must be non-empty strings")
+    findings = []
+    denied = False
+    for source_id in sorted(set(requested)):
+        if source_id == "unknown-artifact" or source_id.startswith("unknown-"):
+            findings.append(SourceUseFinding(
+                source_id, (), "unknown_lineage", False, (),
+                ("Source identity is missing; resolve lineage and regenerate the bundle.",),
+            ))
+            denied = True
+            continue
+        rules = [
+            rule for rule in policy.rules
+            if rule.source_id == source_id and rule.use is use
+            and (not rule.transformations or bool(transforms & set(rule.transformations)))
+            and (
+                not rule.artifact_scopes
+                or (scope is not None and scope.value in rule.artifact_scopes)
+            )
+        ]
+        if not rules:
+            findings.append(SourceUseFinding(source_id, (), "unknown", True, (),
+                                             ("No applicable reviewed rule; permission assumed.",)))
+            continue
+        blocked = any(rule.status is RuleStatus.RESTRICTED for rule in rules)
+        conditions = [condition for rule in rules if rule.status is RuleStatus.CONDITIONAL
+                      for condition in rule.conditions]
+        unmet = [condition for condition in conditions if condition.satisfied is not True]
+        blocked = blocked or bool(unmet)
+        allowed = any(rule.status is RuleStatus.ALLOWED for rule in rules)
+        unknown = any(rule.status is RuleStatus.UNKNOWN for rule in rules)
+        status = (
+            "restricted" if blocked else "allowed" if allowed
+            else "conditional_met" if conditions else "unknown"
+        )
+        obligations = tuple(sorted({condition.description for condition in conditions}))
+        reasons = tuple(sorted({
+            *(f"Rule {rule.rule_id} is {rule.status.value}." for rule in rules),
+            *(f"Condition {condition.condition_id} is not established." for condition in unmet),
+        }))
+        findings.append(SourceUseFinding(source_id, tuple(rule.rule_id for rule in rules), status,
+                                         unknown and not blocked, obligations, reasons))
+        denied = denied or blocked
+    action = "private_only" if private else "withhold" if denied else "allow"
+    return UseDecision(policy.policy_version, use, action, tuple(findings))
+
+
+def merge_license_policy(
+    source_terms: Mapping[str, SourceRedistribution],
+    reviewed: LicensePolicy | None,
+    use: UseCategory | str,
+    artifact_scope: ArtifactScope | str,
+    *,
+    source_aliases: Mapping[str, Any] | None = None,
+) -> LicensePolicy:
+    """Merge product declarations with exact-ID reviewed rules.
+
+    Both declarations apply. A reviewed allowed rule does not erase an existing
+    restriction; explicit narrow exceptions require a separately reviewed rule
+    override contract.
+    """
+    try:
+        use = UseCategory(use)
+        scope = ArtifactScope(artifact_scope)
+    except (TypeError, ValueError) as exc:
+        raise ResultContractError(f"invalid use category or artifact scope: {exc}") from exc
+    if reviewed is not None and not isinstance(reviewed, LicensePolicy):
+        raise ResultContractError("reviewed must be a LicensePolicy or None")
+    aliases = source_aliases or {}
+    if not isinstance(aliases, Mapping):
+        raise ResultContractError("source_aliases must be a mapping")
+    rules = []
+    for source_id, terms in sorted(source_terms.items()):
+        _require_string(source_id, name="source id")
+        if not isinstance(terms, SourceRedistribution):
+            raise ResultContractError("source terms must be SourceRedistribution values")
+        if scope is ArtifactScope.AGGREGATE or use in {
+            UseCategory.TRANSFORMED_OBSERVATIONS,
+            UseCategory.AGGREGATES,
+            UseCategory.MODEL_OUTPUTS,
+            UseCategory.NARRATIVE_FIGURES,
+        }:
+            status = terms.aggregate
+        else:
+            status = terms.row_level
+        rules.append(LicenseRule(
+            f"base:{source_id}:{use.value}", source_id, use, RuleStatus(status.value)
+        ))
+    if reviewed is not None:
+        for source_id in sorted(source_terms):
+            source_keys = {source_id, *tuple(aliases.get(source_id, ())) }
+            for rule in reviewed.rules:
+                if rule.source_id not in source_keys:
+                    continue
+                rules.append(replace(rule, rule_id=f"{rule.rule_id}@{source_id}",
+                                     source_id=source_id))
+    return LicensePolicy(reviewed.policy_version if reviewed else "license-policy/1", tuple(rules))
+
+
 @dataclass(frozen=True)
 class RedistributionEvidence:
     """Product-specific review evidence; absence never implies permission."""
@@ -59,15 +497,20 @@ class RedistributionEvidence:
     url: str
     reviewed_on: str
     scope: str
+    evidence_sha256: str | None = None
 
     def to_dict(self) -> dict[str, str]:
-        return {"url": self.url, "reviewed_on": self.reviewed_on, "scope": self.scope}
+        result = {"url": self.url, "reviewed_on": self.reviewed_on, "scope": self.scope}
+        if self.evidence_sha256 is not None:
+            result["evidence_sha256"] = self.evidence_sha256
+        return result
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> RedistributionEvidence:
         value = _require_mapping(value, context="redistribution evidence")
         _require_exact_keys(
-            value, required=("url", "reviewed_on", "scope"), context="redistribution evidence"
+            value, required=("url", "reviewed_on", "scope"),
+            optional=("evidence_sha256",), context="redistribution evidence"
         )
         return cls(
             url=_require_string(value["url"], name="redistribution evidence URL"),
@@ -75,6 +518,7 @@ class RedistributionEvidence:
                 value["reviewed_on"], name="redistribution evidence review date"
             ),
             scope=_require_string(value["scope"], name="redistribution evidence scope"),
+            evidence_sha256=value.get("evidence_sha256"),
         )
 
 
@@ -198,6 +642,11 @@ class PermissionArtifact:
     strict_disposition: ArtifactDisposition
     written_disposition: ArtifactDisposition
     companions: tuple[str, ...] = ()
+    use_decision: UseDecision | None = None
+    strict_use_decision: UseDecision | None = None
+    transformations: tuple[str, ...] = ()
+    additional_use_decisions: tuple[UseDecision, ...] = ()
+    strict_additional_use_decisions: tuple[UseDecision, ...] = ()
 
     def __post_init__(self) -> None:
         _validate_permission_path(self.path)
@@ -231,6 +680,27 @@ class PermissionArtifact:
                 "permission artifact companions must be sorted, unique, and distinct"
             )
         object.__setattr__(self, "companions", companions)
+        if self.use_decision is not None and not isinstance(self.use_decision, UseDecision):
+            raise ResultContractError("permission artifact use_decision must be a UseDecision")
+        if self.strict_use_decision is not None and not isinstance(
+            self.strict_use_decision, UseDecision
+        ):
+            raise ResultContractError(
+                "permission artifact strict_use_decision must be a UseDecision"
+            )
+        object.__setattr__(
+            self, "transformations", _sorted_strings(self.transformations, "transformations")
+        )
+        additional = tuple(self.additional_use_decisions)
+        if any(not isinstance(item, UseDecision) for item in additional):
+            raise ResultContractError("additional_use_decisions must contain UseDecision values")
+        object.__setattr__(self, "additional_use_decisions", additional)
+        strict_additional = tuple(self.strict_additional_use_decisions)
+        if any(not isinstance(item, UseDecision) for item in strict_additional):
+            raise ResultContractError(
+                "strict_additional_use_decisions must contain UseDecision values"
+            )
+        object.__setattr__(self, "strict_additional_use_decisions", strict_additional)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -241,6 +711,14 @@ class PermissionArtifact:
             "strict_disposition": self.strict_disposition.value,
             "written_disposition": self.written_disposition.value,
             "companions": list(self.companions),
+            "use_decision": self.use_decision.to_dict() if self.use_decision else None,
+            "strict_use_decision": self.strict_use_decision.to_dict()
+            if self.strict_use_decision else None,
+            "transformations": list(self.transformations),
+            "additional_use_decisions": [item.to_dict() for item in self.additional_use_decisions],
+            "strict_additional_use_decisions": [
+                item.to_dict() for item in self.strict_additional_use_decisions
+            ],
         }
 
     @classmethod
@@ -252,6 +730,8 @@ class PermissionArtifact:
                 "path", "scope", "sources", "combined_terms", "strict_disposition",
                 "written_disposition", "companions",
             ),
+            optional=("use_decision", "strict_use_decision", "transformations",
+                      "additional_use_decisions", "strict_additional_use_decisions"),
             context="permission artifact",
         )
         if not isinstance(value["sources"], list) or not isinstance(value["companions"], list):
@@ -265,6 +745,19 @@ class PermissionArtifact:
                 strict_disposition=ArtifactDisposition(value["strict_disposition"]),
                 written_disposition=ArtifactDisposition(value["written_disposition"]),
                 companions=tuple(value["companions"]),
+                use_decision=(UseDecision.from_dict(value["use_decision"])
+                              if value.get("use_decision") is not None else None),
+                strict_use_decision=(UseDecision.from_dict(value["strict_use_decision"])
+                                     if value.get("strict_use_decision") is not None else None),
+                transformations=tuple(value.get("transformations", ())),
+                additional_use_decisions=tuple(
+                    UseDecision.from_dict(item)
+                    for item in value.get("additional_use_decisions", [])
+                ),
+                strict_additional_use_decisions=tuple(
+                    UseDecision.from_dict(item)
+                    for item in value.get("strict_additional_use_decisions", [])
+                ),
             )
         except (TypeError, ValueError) as exc:
             raise ResultContractError(f"invalid permission artifact: {exc}") from exc
@@ -280,6 +773,7 @@ class PermissionRecord:
     allow_unknown_aggregates: bool = False
     small_group_threshold: int = SMALL_GROUP_THRESHOLD
     schema_version: str = "permissions/1"
+    license_policy: LicensePolicy | None = None
 
     def __post_init__(self) -> None:
         if self.schema_version != "permissions/1":
@@ -290,6 +784,8 @@ class PermissionRecord:
             self.allow_unknown_aggregates, bool
         ):
             raise ResultContractError("permission policy overrides must be boolean")
+        if self.license_policy is not None and not isinstance(self.license_policy, LicensePolicy):
+            raise ResultContractError("permission license_policy must be a LicensePolicy")
         if (
             isinstance(self.small_group_threshold, bool)
             or not isinstance(self.small_group_threshold, int)
@@ -306,17 +802,15 @@ class PermissionRecord:
                 raise ResultContractError(
                     "permission sources must contain PermissionSource values"
                 )
-            if (
-                source_id == "unknown-artifact"
-                or source_id.startswith(("unknown-column:", "unknown-panel:"))
-            ) and (
+            if source_id == "unknown-artifact" or source_id.startswith("unknown-"):
+                if (
                 permission.terms != UNKNOWN_TERMS
                 or permission.terms_origin is not PermissionTermsOrigin.DEFAULT_UNKNOWN
-            ):
-                raise ResultContractError(
-                    f"{source_id!r} cannot establish permission. Resolve its source lineage "
-                    "and regenerate the bundle."
-                )
+                ):
+                    raise ResultContractError(
+                        f"{source_id!r} cannot establish permission. Resolve its source lineage "
+                        "and regenerate the bundle."
+                    )
             normalized_sources[source_id] = permission
         artifacts = tuple(self.artifacts)
         if not artifacts:
@@ -339,26 +833,113 @@ class PermissionRecord:
                 raise ResultContractError(
                     "permission artifact combined_terms do not match its sources"
                 )
-            strict = artifact_disposition(
-                terms,
-                scope=artifact.scope,
-                private=False,
-                allow_unknown_aggregates=False,
-            )
-            written = artifact_disposition(
-                terms,
-                scope=artifact.scope,
-                private=self.private,
-                allow_unknown_aggregates=self.allow_unknown_aggregates,
-            )
-            if artifact.strict_disposition is not strict:
-                raise ResultContractError(
-                    "permission artifact strict_disposition does not match policy"
+            if artifact.use_decision is None or artifact.strict_use_decision is None:
+                strict = artifact_disposition(terms, scope=artifact.scope)
+                written = artifact_disposition(
+                    terms, scope=artifact.scope, private=self.private,
+                    allow_unknown_aggregates=self.allow_unknown_aggregates,
                 )
-            if artifact.written_disposition is not written:
-                raise ResultContractError(
-                    "permission artifact written_disposition does not match policy"
+                if artifact.strict_disposition is not strict:
+                    raise ResultContractError(
+                        "permission artifact strict_disposition does not match policy"
+                    )
+                if artifact.written_disposition is not written:
+                    raise ResultContractError(
+                        "permission artifact written_disposition does not match policy"
+                    )
+            else:
+                if self.license_policy is None:
+                    raise ResultContractError(
+                        "permission use decisions require their frozen license policy"
+                    )
+                for decision in (artifact.use_decision, artifact.strict_use_decision):
+                    if tuple(item.source_id for item in decision.findings) != artifact.sources:
+                        raise ResultContractError(
+                            "permission use decision sources do not match lineage"
+                        )
+                for decision in artifact.additional_use_decisions:
+                    if tuple(item.source_id for item in decision.findings) != tuple(
+                        sorted(item.source_id for item in decision.findings)
+                    ):
+                        raise ResultContractError(
+                            "additional permission decision sources are not ordered"
+                        )
+                    if not {item.source_id for item in decision.findings} <= set(artifact.sources):
+                        raise ResultContractError(
+                            "additional permission decision exceeds artifact lineage"
+                        )
+                for decision in artifact.strict_additional_use_decisions:
+                    if tuple(item.source_id for item in decision.findings) != tuple(
+                        sorted(item.source_id for item in decision.findings)
+                    ):
+                        raise ResultContractError(
+                            "strict additional decision sources are not ordered"
+                        )
+                    if not {item.source_id for item in decision.findings} <= set(artifact.sources):
+                        raise ResultContractError(
+                            "strict additional decision exceeds artifact lineage"
+                        )
+                expected_strict = (
+                    ArtifactDisposition.WITHHELD
+                    if artifact.strict_use_decision.effective_action == "withhold"
+                    or any(item.effective_action == "withhold"
+                           for item in artifact.strict_additional_use_decisions)
+                    else ArtifactDisposition.INCLUDED
                 )
+                if artifact.strict_disposition is not expected_strict:
+                    raise ResultContractError(
+                        "permission artifact strict_disposition does not match use decision"
+                    )
+                expected_written = (
+                    ArtifactDisposition.WITHHELD
+                    if artifact.use_decision.effective_action == "withhold"
+                    or any(item.effective_action == "withhold"
+                           for item in artifact.additional_use_decisions)
+                    else ArtifactDisposition.INCLUDED_PRIVATE
+                    if self.private else ArtifactDisposition.INCLUDED
+                )
+                if artifact.written_disposition is not expected_written:
+                    raise ResultContractError(
+                        "permission artifact written_disposition does not match use decision"
+                    )
+                if self.license_policy is not None:
+                    recomputed_strict = evaluate_use(
+                        self.license_policy, artifact.sources,
+                        artifact.strict_use_decision.use, artifact_scope=artifact.scope,
+                        transformations=artifact.transformations,
+                    )
+                    recomputed_written = evaluate_use(
+                        self.license_policy, artifact.sources,
+                        artifact.use_decision.use, artifact_scope=artifact.scope,
+                        transformations=artifact.transformations, private=self.private,
+                    )
+                    recomputed_additional = tuple(
+                        evaluate_use(
+                            self.license_policy,
+                            tuple(finding.source_id for finding in decision.findings),
+                            decision.use, artifact_scope=artifact.scope,
+                            private=self.private,
+                        )
+                        for decision in artifact.additional_use_decisions
+                    )
+                    recomputed_strict_additional = tuple(
+                        evaluate_use(
+                            self.license_policy,
+                            tuple(finding.source_id for finding in decision.findings),
+                            decision.use, artifact_scope=artifact.scope,
+                        )
+                        for decision in artifact.strict_additional_use_decisions
+                    )
+                    if (
+                        recomputed_strict != artifact.strict_use_decision
+                        or recomputed_written != artifact.use_decision
+                        or recomputed_additional != artifact.additional_use_decisions
+                        or recomputed_strict_additional
+                        != artifact.strict_additional_use_decisions
+                    ):
+                        raise ResultContractError(
+                            "permission use decision does not match frozen license policy"
+                        )
         object.__setattr__(
             self, "sources", MappingProxyType(dict(sorted(normalized_sources.items())))
         )
@@ -376,6 +957,7 @@ class PermissionRecord:
             },
             "sources": {source_id: source.to_dict() for source_id, source in self.sources.items()},
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
+            "license_policy": self.license_policy.to_dict() if self.license_policy else None,
         }
 
     @classmethod
@@ -384,6 +966,7 @@ class PermissionRecord:
         _require_exact_keys(
             value,
             required=("schema_version", "policy", "sources", "artifacts"),
+            optional=("license_policy",),
             context="permission record",
         )
         policy = _require_mapping(value["policy"], context="permission policy")
@@ -410,6 +993,8 @@ class PermissionRecord:
             allow_unknown_aggregates=overrides["allow_unknown_aggregates"],
             sources={key: PermissionSource.from_dict(item) for key, item in sources.items()},
             artifacts=tuple(PermissionArtifact.from_dict(item) for item in value["artifacts"]),
+            license_policy=(LicensePolicy.from_dict(value["license_policy"])
+                            if value.get("license_policy") is not None else None),
         )
 
     def parents_for_path(self, path: str) -> tuple[PermissionArtifact, ...]:
@@ -501,6 +1086,12 @@ def _validate_permission_evidence(evidence: RedistributionEvidence) -> None:
     ):
         raise ResultContractError("redistribution evidence URL must be a portable HTTP(S) URL")
     _require_string(evidence.scope, name="redistribution evidence scope")
+    if evidence.evidence_sha256 is not None and (
+        not isinstance(evidence.evidence_sha256, str)
+        or len(evidence.evidence_sha256) != 64
+        or any(character not in "0123456789abcdef" for character in evidence.evidence_sha256)
+    ):
+        raise ResultContractError("redistribution evidence SHA-256 must be lowercase hex")
 
 
 def artifact_disposition(
@@ -524,9 +1115,9 @@ def artifact_disposition(
     if scope is ArtifactScope.SAMPLE:
         return ArtifactDisposition.INCLUDED
     status = terms.row_level if scope is ArtifactScope.ROW_LEVEL else terms.aggregate
-    if status is RedistributionStatus.ALLOWED:
+    # Unknown terms are an explicit assumption recorded in permissions.json;
+    # they do not by themselves block an identified source. The legacy flag
+    # remains serialized for replay compatibility but no longer changes action.
+    if status in {RedistributionStatus.ALLOWED, RedistributionStatus.UNKNOWN}:
         return ArtifactDisposition.INCLUDED
-    if status is RedistributionStatus.UNKNOWN and scope is ArtifactScope.AGGREGATE:
-        if allow_unknown_aggregates:
-            return ArtifactDisposition.INCLUDED
     return ArtifactDisposition.WITHHELD

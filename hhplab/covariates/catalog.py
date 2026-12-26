@@ -46,7 +46,13 @@ from hhplab.sources.census.bps.census_bps_contract import (
     CENSUS_BPS_SOURCE_ID,
     CENSUS_BPS_SOURCE_PAGE,
 )
-from hhplab.sources.coverage import BLS_DATA_EVIDENCE, CENSUS_DATA_EVIDENCE
+from hhplab.sources.coverage import (
+    BLS_DATA_EVIDENCE,
+    CENSUS_DATA_EVIDENCE,
+    MPI_EVIDENCE,
+    RESEARCH_OUTPUT_TERMS,
+    VERA_EVIDENCE,
+)
 from hhplab.sources.irs.irs_soi_contract import (
     IRS_SOI_COUNTY_MEASURE_COLUMNS,
     IRS_SOI_FIRST_YEAR,
@@ -124,7 +130,9 @@ class CovariateSourceSpec:
 
     def to_dict(self) -> dict:
         """Serialize to a JSON-ready dictionary."""
-        return asdict(self)
+        record = asdict(self)
+        record["redistribution_evidence"] = tuple(e.to_dict() for e in self.redistribution_evidence)
+        return record
 
 
 COVARIATE_SOURCE_SPECS: dict[str, CovariateSourceSpec] = {
@@ -400,6 +408,8 @@ COVARIATE_SOURCE_SPECS: dict[str, CovariateSourceSpec] = {
         ),
     ),
     VERA_JAIL_SOURCE_ID: CovariateSourceSpec(
+        redistribution=RESEARCH_OUTPUT_TERMS,
+        redistribution_evidence=(VERA_EVIDENCE,),
         source_id=VERA_JAIL_SOURCE_ID,
         provider=VERA_PROVIDER,
         product=VERA_JAIL_PRODUCT,
@@ -422,6 +432,8 @@ COVARIATE_SOURCE_SPECS: dict[str, CovariateSourceSpec] = {
         ),
     ),
     VERA_PRISON_SOURCE_ID: CovariateSourceSpec(
+        redistribution=RESEARCH_OUTPUT_TERMS,
+        redistribution_evidence=(VERA_EVIDENCE,),
         source_id=VERA_PRISON_SOURCE_ID,
         provider=VERA_PROVIDER,
         product=VERA_PRISON_PRODUCT,
@@ -442,6 +454,8 @@ COVARIATE_SOURCE_SPECS: dict[str, CovariateSourceSpec] = {
         ),
     ),
     MPI_SOURCE_ID: CovariateSourceSpec(
+        redistribution=RESEARCH_OUTPUT_TERMS,
+        redistribution_evidence=(MPI_EVIDENCE,),
         source_id=MPI_SOURCE_ID,
         provider=MPI_PROVIDER,
         product=MPI_PRODUCT,

@@ -2,13 +2,38 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from typing import Protocol
 
 from hhplab.schema.redistribution import (
     PUBLIC_DATA_TERMS,
     UNKNOWN_TERMS,
     RedistributionEvidence,
     SourceRedistribution,
+)
+
+# Owner decisions for HHP-Lab research. Independent outputs rely on the
+# unknown-use default, not an affirmative grant from either provider.
+RESEARCH_OUTPUT_TERMS = SourceRedistribution("restricted", "unknown")
+REVIEWED_RESEARCH_PRODUCTS = frozenset({
+    "vera_jail_incarceration", "vera_prison_incarceration", "mpi_unauthorized_immigrants",
+})
+VERA_EVIDENCE = RedistributionEvidence(
+    "https://github.com/vera-institute/incarceration-trends/blob/"
+    "a8ea66125617b40e5e2f687b01cb0ae2ad88266d/License.pdf",
+    "2026-12-26",
+    "Incarceration Trends 3.1, sections 1–2 and Exhibit A. Noncommercial nonprofit "
+    "research only. Withhold original and reconstructable observations. HHP-Lab "
+    "extends that safeguard to 2025–26 jail additions. Check upstream exceptions.",
+    "616afa6d045289a72045baa1f6d19cd93b2bd79350e4a1d7712d7a3532f77636",
+)
+MPI_EVIDENCE = RedistributionEvidence(
+    "https://www.migrationpolicy.org/copyright-and-use-policy",
+    "2026-12-26",
+    "Mid-2023 topline workbook. Permission required for whole datasets and MPI "
+    "tables or figures. HHP-Lab also withholds original and reconstructable "
+    "observations. Cite MPI for independent research outputs.",
 )
 
 CENSUS_DATA_EVIDENCE = RedistributionEvidence(
@@ -129,7 +154,9 @@ class SourceCoverageSpec:
 
     def to_dict(self) -> dict[str, object]:
         """Serialize to a JSON-ready dictionary."""
-        return asdict(self)
+        record = asdict(self)
+        record["redistribution_evidence"] = tuple(e.to_dict() for e in self.redistribution_evidence)
+        return record
 
 
 CORE_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
@@ -328,3 +355,166 @@ def list_core_source_coverage() -> list[SourceCoverageSpec]:
     return [
         CORE_SOURCE_COVERAGE_SPECS[source_id] for source_id in sorted(CORE_SOURCE_COVERAGE_SPECS)
     ]
+
+
+class CreditProduct(Protocol):
+    """Public catalog fields without importing a domain catalog into contracts."""
+
+    @property
+    def provider(self) -> str: ...
+
+    @property
+    def product(self) -> str: ...
+
+    @property
+    def source_page(self) -> str: ...
+
+
+_CORE_ALIASES = {f"{s.provider}/{s.product}": k for k, s in CORE_SOURCE_COVERAGE_SPECS.items()}
+_PRODUCERS = {
+    "bls": "U.S. Bureau of Labor Statistics",
+    "census": "U.S. Census Bureau",
+    "hud": "U.S. Department of Housing and Urban Development",
+    "hhplab": "HHP-Lab",
+    "curated": "HHP-Lab",
+    "local": "Okaloosa Walton HHA",
+    "zillow": "Zillow",
+    "california_department_of_education": "California Department of Education",
+    "eviction_lab": "Eviction Lab",
+    "kff": "KFF",
+    "prism": "PRISM Climate Group",
+    "cdc": "Centers for Disease Control and Prevention",
+    "vera": "Vera Institute of Justice",
+    "migration_policy_institute": "Migration Policy Institute",
+    "irs": "Internal Revenue Service",
+    "saiz": "Albert Saiz",
+}
+_ACS = "https://www.census.gov/programs-surveys/acs.html"
+_PEP = "https://www.census.gov/programs-surveys/popest.html"
+_LAUS = "Local Area Unemployment Statistics"
+# A product page and terms are separate references. A product-only link
+# (e.g. local PIT) must never become a license by position in an evidence list.
+_DATASETS = {
+    "pit": ("Point-in-Time Counts", HUD_COUNT_PRODUCT_EVIDENCE.url),
+    "hic": ("Housing Inventory Counts", HUD_COUNT_PRODUCT_EVIDENCE.url),
+    "acs1": ("American Community Survey, 1-year estimates", _ACS),
+    "acs5": ("American Community Survey, 5-year estimates", _ACS),
+    "pep": ("Population Estimates Program, county estimates", _PEP),
+    "laus": (_LAUS, BLS_LAUS_EVIDENCE.url),
+    "zori": ("Zillow Observed Rent Index", ZILLOW_ZORI_RESEARCH_EVIDENCE.url),
+    "right_to_shelter": ("Right-to-shelter jurisdiction coding", ""),
+    "hud/coc_boundaries": ("Continuum of Care boundaries", HUD_COC_BOUNDARY_PRODUCT_EVIDENCE.url),
+    "census/tiger": ("TIGER/Line geography", CENSUS_TIGER_EVIDENCE.url),
+    "census/tiger_county": ("TIGER/Line counties", CENSUS_TIGER_EVIDENCE.url),
+    "census/blocks_2020": ("2020 Census blocks", CENSUS_TIGER_EVIDENCE.url),
+    "census/msa_2023": ("2023 metropolitan area delineations",
+                        "https://www.census.gov/programs-surveys/metro-micro.html"),
+    "census/pep_subcounty": ("Subcounty population estimates", _PEP),
+    "usda/ers_county_laus": (_LAUS, ERS_COUNTY_LAUS_EVIDENCE.url),
+    "fred/bls_laus_supplement": (_LAUS, BLS_LAUS_EVIDENCE.url),
+    "local/hha_pit_override": ("Local PIT count", HHA_PIT_OVERRIDE_EVIDENCE.url),
+    "hhplab/augmented_msa_count_curation": ("Augmented MSA count curation", ""),
+    "hhplab/augmented_msa_roster": ("Augmented MSA roster", ""),
+}
+_DISTRIBUTORS = {
+    "usda/ers_county_laus": "USDA Economic Research Service",
+    "fred/bls_laus_supplement": "FRED, Federal Reserve Bank of St. Louis",
+}
+_POLICIES = {
+    "census": ("Census Data Dissemination Policy", CENSUS_DATA_EVIDENCE.url, "requested"),
+    "hud": ("HUD Web Publication Standards", HUD_COUNT_EVIDENCE.url, "courtesy"),
+    "bls": ("BLS copyright information", BLS_DATA_EVIDENCE.url, "requested"),
+    "fred": ("FRED Terms of Use", FRED_BLS_LAUS_EVIDENCE.url, "requested"),
+    "hhplab": ("CC BY 4.0", HHP_CURATION_LICENSE_EVIDENCE.url, "required"),
+    "zillow": ("Zillow Terms of Use", ZILLOW_TERMS_EVIDENCE.url, "courtesy"),
+}
+
+
+def source_policy_basis(source_id: str) -> str:
+    """Distinguish the owner's decisions from third-party declarations."""
+    key = _CORE_ALIASES.get(source_id, source_id)
+    if key in REVIEWED_RESEARCH_PRODUCTS:
+        return "owner_restriction"
+    if key == "zori":
+        return "owner_restriction"
+    if key in {"hhplab/augmented_msa_count_curation", "hhplab/augmented_msa_roster"}:
+        return "owner_license"
+    spec = CORE_SOURCE_COVERAGE_SPECS.get(key) or STUDY_SOURCE_COVERAGE_SPECS.get(key)
+    return "reviewed_evidence" if spec and spec.redistribution != UNKNOWN_TERMS else "unknown"
+
+
+def source_credit(
+    source_id: str, *, catalog: Mapping[str, CreditProduct] | None = None,
+) -> dict[str, str]:
+    """Public credits only. Release and access dates belong to individual inputs."""
+    key = _CORE_ALIASES.get(source_id, source_id)
+    if key == "vera":
+        return {
+            "producer": "Vera Institute of Justice",
+            "title": "Incarceration Trends (county data)",
+            "source_url": "https://github.com/vera-institute/incarceration-trends",
+            "license_name": "Incarceration Trends Data Access License",
+            "license_url": VERA_EVIDENCE.url,
+            "credit_type": "courtesy",
+            "credit": "Vera Institute of Justice. Incarceration Trends, county data.",
+        }
+    spec = CORE_SOURCE_COVERAGE_SPECS.get(key) or STUDY_SOURCE_COVERAGE_SPECS.get(key)
+    if spec:
+        title, url = _DATASETS[key]
+        provider = "bls" if key in _DISTRIBUTORS else spec.provider
+    else:
+        entry = next((s for name, s in (catalog or {}).items()
+                      if key in (name, f"{s.provider}/{s.product}")), None)
+        if not entry:
+            return {}
+        if entry.provider == "vera" and entry.product in {
+            "incarceration_trends_jail", "incarceration_trends_prison",
+        }:
+            kind = "jail" if entry.product.endswith("_jail") else "prison"
+            return {
+                "producer": "Vera Institute of Justice",
+                "title": f"Incarceration Trends ({kind})",
+                "version": "3.1",
+                "source_url": entry.source_page,
+                "license_name": "Incarceration Trends Data Access License",
+                "license_url": VERA_EVIDENCE.url,
+                "credit_type": "courtesy",
+                "credit": f"Vera Institute of Justice. Incarceration Trends, v3.1 ({kind}).",
+            }
+        if (entry.provider, entry.product) == (
+            "migration_policy_institute", "unauthorized_immigrant_topline_estimates",
+        ):
+            return {
+                "producer": "Migration Policy Institute",
+                "title": "National and County Estimates of the Unauthorized Immigrant Population",
+                "vintage": "Mid-2023",
+                "source_url": entry.source_page,
+                "license_name": "MPI Copyright and Use Policy",
+                "license_url": MPI_EVIDENCE.url,
+                "credit_type": "required",
+                "placement": "source_list",
+                "credit": (
+                    "Originally published by the Migration Policy Institute. Julia Gelatt, "
+                    "Ariel G. Ruiz Soto, and James D. Bachmeier, Changing Origins, Rising "
+                    "Numbers: Unauthorized Immigrants in the United States (Washington, DC, "
+                    "October 2025), companion workbook, mid-2023 estimates."
+                ),
+            }
+        provider, title, url = entry.provider, entry.product.replace("_", " "), entry.source_page
+    producer = _PRODUCERS.get(provider, provider)
+    distributor = _DISTRIBUTORS.get(key)
+    credit = f"{producer}. {title}."
+    if distributor:
+        credit += f" Distributed by {distributor}."
+    result = {"producer": producer, "title": title, "credit": credit, "credit_type": "courtesy"}
+    if url:
+        result["source_url"] = url
+    if distributor:
+        result["distributor"] = distributor
+    policy = _POLICIES.get("fred" if key == "fred/bls_laus_supplement" else provider)
+    if policy and (spec or (provider, title) in {
+        ("bls", "quarterly census of employment and wages"),
+        ("census", "building permits survey"),
+    }):
+        result["license_name"], result["license_url"], result["credit_type"] = policy
+    return result
