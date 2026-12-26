@@ -9,7 +9,7 @@ overdose/HIC correlations. Private artifacts are under `$RUN_ROOT`. Follow
 | Workflow | Current vs retained evidence | Status and remaining gap |
 | --- | --- | --- |
 | Top-50 PIT/contract rent | Current: 100 rows, 50 MSAs, 2010/2020, 49 columns. Matches retained grain, non-PR top-50 cohort and years. | Repeat passed. No retained numerical artifact/digest for value comparison; structural match only. |
-| Poverty | Retained note reports 150 MSAs, 2010–2025 excluding 2021, FD `n=1090`. The candidate panel has 1,750 levels rows and 1,450 adjacent-year differences. | Both model sample counts match. The levels result crosses the .05 threshold in the candidate analysis below. |
+| Poverty | Retained note reports 150 MSAs, 2010–2025 excluding 2021, FD `n=1090`. The candidate panel has 1,750 levels rows and 1,450 adjacent-year differences. | Both sample counts match. The initial comparison omitted the population control. See the matched specifications below. |
 | Overdose lag | Current levels/FD: 750/450 rows, 150 MSAs, 2020 and 2022–2025. Counts/window match retained screen. | Repeat passed. No retained parquet for row-level numeric comparison. |
 | Overdose/HIC correlations | Seven pooled and 35 year results match retained coefficients, partial correlations, p-values and `n` at displayed precision. | Repeat passed; same-year correlation only, not causal evidence or recipe parity. |
 
@@ -40,16 +40,58 @@ different fixed effects for the two designs. Both Results bundles passed
 integrity and replay. Included MSA-year keys matched the complete cases in
 the candidate inputs. Their agreement with the original keys is unknown.
 
-| Comparison | Report | Candidate |
+| Comparison | Report | Initial candidate without population control |
 |---|---|---|
 | First differences, year effects, 1,090 rows | Rent 1.921, adjusted 1.940 | Rent 1.914, adjusted 1.936 |
 | First differences, state-year effects, adjusted | Rent 1.809, poverty 0.500 | Rent 1.803, poverty 0.538 |
 | Levels, MSA and year effects, 1,364 rows | Rent 0.936 (p=.034), adjusted 0.874 (p=.068) | Rent 0.835 (p=.062), adjusted 0.787 (p=.111) |
 
-The first-difference interpretation holds on the candidate sample. The
-secondary levels check no longer supports describing a loss of significance
-after adjustment. Verify the original model specification, members,
-vintages and uncertainty convention before using that claim.
+### Population control audit (coclab-e5g8g.45)
+
+The initial comparison mixed specifications. The [companion study](composition_rent_population_findings.md)
+reports both 0.835 without log population and 0.936 with it. The poverty
+note labels the latter “base” without explicitly listing this control.
+On the same 1,364 MSA-years (137 metros, 2015–20 and 2022–25), holding
+MSA and year effects fixed, the population term accounts for the entire
+apparent 10.7% decline at the report's precision.
+
+| Controls besides log rent and fixed effects | Rent slope | Explicit dummy OLS, clustered p | Results clustered p |
+|---|---:|---:|---:|
+| None | 0.835269 | .07391 | .06164 |
+| Poverty | 0.786537 | .12821 | .11104 |
+| Log population | 0.935712 | .03369 | .02675 |
+| Log population and poverty | 0.873345 | .06778 | .05619 |
+
+Both fits cluster on MSA. Explicit dummy OLS uses statsmodels' cluster
+correction and normal tails. Results uses its own degrees-of-freedom
+correction and cluster t inference. Slopes agree across implementations.
+Adding poverty to the population-controlled model moves the rent p-value
+across .05 under both conventions. This does not test whether the two
+slopes differ significantly or establish that poverty explains the association.
+
+The adjusted estimate rounds to .873, short of the retained .874. For
+each included key the candidate unsheltered count equals the floor of
+the allocated PIT count (B2018 through 2019, B2020 in 2020, B2024 after
+2021, C2023). As a sensitivity check, keep the fractional count just for
+the top 50, recompute log unsheltered per 1,000 and adjacent differences,
+and leave population, rent, poverty and the other 100 metros unchanged.
+With log population the base slope becomes .935951. With poverty it is
+.874057 (p=.0674944, slightly below the rounding boundary for .068) and
+the poverty term is −1.021580 (p=.733667). This explains a plausible
+source of the residual difference without proving historical preprocessing.
+
+On 1,090 adjacent changes include change in log population instead.
+Under the same sensitivity check the year-effects rent slope moves from
+1.921343 to 1.939854 when adding poverty. With state-by-year effects it
+moves from 1.795359 to 1.808846. The primary interpretation holds.
+Verify original keys, input precision and specifications before certifying
+parity. Do not adopt mixed precision solely to match a target.
+
+Private evidence in `$HOME/HHP-Output/poverty-45-DcqVPfWx` includes
+`verify.py` and `verify.log` (Results sample-key assertions, integrity and
+replay passed for both bundles) and `compare.py` and `compare.log` (OLS
+controls and sensitivity). Run from the repo with `PYTHONPATH=.` and
+`HHPLAB_OUTPUT_ROOT=$HOME/HHP-Output/historical-vintage-0kEk7xG2`.
 
 ### Remaining checks
 

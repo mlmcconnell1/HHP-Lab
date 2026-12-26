@@ -40,6 +40,16 @@ The state-year p-value is .01124 using cluster t inference, compared with
 .01017 using normal tails. The convention alone cannot explain the change
 from the historical coefficient.
 
+The [population control audit](historical-panel.md#population-control-audit-coclab-e5g8g45)
+identified a likely missing predictor. Adding change in log population on
+the same 1,090 rows gives 1.795573 (SE .692294, normal p=.009496,
+Results cluster t p=.010536). Also preserving fractional allocated PIT
+counts for the top 50 yields 1.795359 (SE .692639, normal p=.009540)
+and year-effects 1.921343 (SE .425302). These match the reported slopes
+and state-year p at printed precision. Confirm the original specification
+and count handling independently before changing the workflow. A claim at
+the 1% threshold remains sensitive to the inference convention.
+
 ## Exact next steps
 
 1. Treat the reconstructed top-50/top-150 panels as provisional candidates. Rerun the historical IV specifications on them and compare exact samples, estimates, standard errors, first-stage diagnostics, and AR sets with the retained report. Keep the earlier missing-file attempt as a separate run record; no original-file identity has been proved.
