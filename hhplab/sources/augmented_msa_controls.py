@@ -346,7 +346,7 @@ def aggregate_documented_laus(counts: pd.DataFrame) -> pd.DataFrame:
     result["missing_counties"] = ""
     result["coverage_ratio"] = 1.0
     result["source_vintage"] = "BLS LAUS New Hampshire state extract"
-    result["source_ref"] = "https://download.bls.gov/pub/time.series/la/la.data.33.NewHampshire"
+    result["source_ref"] = "https://download.bls.gov/pub/time.series/la/la.data.36.NewHampshire"
     result["source_digests"] = ""
     result["allocation_method"] = "direct_sum_of_documented_municipal_laus_counts"
     result["allocation_status"] = "documented_municipal_footprint"
@@ -1022,9 +1022,23 @@ def fetch_laus_county(
                         f"{response_data.get('message', [])}"
                     )
                 digest = hashlib.sha256(raw_bytes).hexdigest()
-                if cache_meta.get("raw_sha256", digest) != digest:
+                if cache_meta.get("raw_sha256") not in (None, digest):
                     raise ValueError(f"BLS LAUS cache digest mismatch: {raw_path}")
-                fetched_at = cache_meta.get("retrieved_at", "unknown_cached_retrieval_time")
+                fetched_at = cache_meta.get("retrieved_at")
+                if fetched_at is not None:
+                    try:
+                        retrieved_at = datetime.fromisoformat(
+                            str(fetched_at).replace("Z", "+00:00")
+                        )
+                    except ValueError:
+                        fetched_at = None
+                    else:
+                        if (
+                            retrieved_at.tzinfo is None
+                            or retrieved_at.utcoffset() is None
+                            or retrieved_at.utcoffset().total_seconds() != 0
+                        ):
+                            fetched_at = None
                 for series in response_data.get("Results", {}).get("series", []):
                     series_id = series["seriesID"]
                     county = series_id[5:10]

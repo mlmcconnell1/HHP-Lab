@@ -1,5 +1,5 @@
 {
-  "curation_version": "augmented_msa_counts_v1",
+  "curation_version": "augmented_msa_counts_v2",
   "year_range": [2010, 2025],
   "masked_years": [2021],
   "endpoint_rules": {
@@ -8167,8 +8167,8 @@
       "last_year": 2024,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: Austin’s January 2024 City Council transcript states ECHO did not do an unsheltered PIT count in 2024 and planned the next one in January 2025. The local record identifies no observed unsheltered PIT count for the missing endpoint, so no replacement is supportable.",
-      "evidence": "https://services.austintexas.gov/edims/document.cfm?id=440540 | https://www.austinecho.org/reports-archive/ | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_TX-503-2024_TX_2024.pdf",
+      "reason": "Held: At the November 6, 2024 Public Health Committee meeting (PDF p. 5, 10:55), ECHO confirmed there was no unsheltered PIT count in January 2024 and that the next count was planned for January 2025. The local record identifies no observed unsheltered PIT count for the missing endpoint, so no replacement is supportable.",
+      "evidence": "https://services.austintexas.gov/edims/document.cfm?id=440540#page=5 | https://www.austinecho.org/reports-archive/ | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_TX-503-2024_TX_2024.pdf",
       "flags": "unsheltered_count_carried_forward:TX-503:2024"
     },
     {
@@ -8177,8 +8177,8 @@
       "last_year": 2025,
       "disposition": "held",
       "pit_disposition": "held",
-      "reason": "Held: Austin’s January 2024 City Council transcript states ECHO did not conduct an unsheltered PIT count in 2024 and planned the next one for January 2025. The local source confirms no observed unsheltered count for TX-503 in the missing endpoint year, so no local override is available.",
-      "evidence": "https://services.austintexas.gov/edims/document.cfm?id=440540 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_TX-503-2024_TX_2024.pdf",
+      "reason": "Held: At the November 6, 2024 Public Health Committee meeting (PDF p. 5, 10:55), ECHO confirmed there was no unsheltered PIT count in January 2024 and that the next count was planned for January 2025. The local source confirms no observed unsheltered count for TX-503 in the missing endpoint year, so no local override is available.",
+      "evidence": "https://services.austintexas.gov/edims/document.cfm?id=440540#page=5 | https://files.hudexchange.info/reports/published/CoC_PopSub_CoC_TX-503-2024_TX_2024.pdf",
       "flags": "unsheltered_count_carried_forward:TX-503:2024"
     },
     {

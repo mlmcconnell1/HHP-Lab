@@ -432,6 +432,7 @@ def test_documented_laus_sums_counts_before_rate(
 
     result = aggregate_documented_laus(counts).iloc[0]
 
+    assert result["source_ref"] == "https://download.bls.gov/pub/time.series/la/la.data.36.NewHampshire"
     assert result["period"] == expected_period
     assert result["unemployed"] == 110
     assert result["labor_force"] == 1100
