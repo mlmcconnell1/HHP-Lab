@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
+import math
+import os
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,13 +16,26 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from hhplab.results.lineage import declared_source_terms
+from hhplab.results.lineage import (
+    RESEARCH_EVIDENCE,
+    RESEARCH_MEASURES,
+    declared_source_terms,
+    mpi_count_fields,
+    policy_rules_for_sources,
+)
+from hhplab.results.source_records import SOURCE_CREDITS_SCHEMA, _safe_public_url
 from hhplab.schema.measures import PANEL_MEASURE_DICTIONARY
 from hhplab.schema.redistribution import (
     ArtifactScope,
+    LicensePolicy,
+    PermissionRecord,
     RedistributionStatus,
     SourceRedistribution,
+    UseCategory,
     combine_source_terms,
+    evaluate_use,
+    load_license_rules,
+    merge_license_policy,
 )
 from hhplab.schema.results import LAGGED_ASSOCIATIONS_COLUMNS
 
@@ -210,6 +227,153 @@ _RESULT_AGGREGATE_FILES = frozenset(
     }
 )
 
+_BACKING_NOTE_CITATION_COLUMNS = (
+    "investigation",
+    "method_reference",
+    "method_sha256",
+    "source_sha256",
+    "row_selector",
+    "fields",
+    "values_sha256",
+)
+_BACKING_NOTE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def _is_backing_note_citation_path(relative: str) -> bool:
+    parts = relative.split("/")
+    return (
+        len(parts) == 6
+        and parts[0] == "findings"
+        and bool(_BACKING_NOTE_ID.fullmatch(parts[1]))
+        and parts[2] == "backing-notes"
+        and bool(_BACKING_NOTE_ID.fullmatch(parts[3]))
+        and parts[4] == "assets"
+        and bool(parts[5])
+    )
+
+
+def _citation_json(value: str, *, field: str) -> Any:
+    def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, item in pairs:
+            if key in result:
+                raise ValueError(f"duplicate key in {field}")
+            result[key] = item
+        return result
+
+    try:
+        return json.loads(value, object_pairs_hook=unique_pairs)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValueError(f"invalid JSON in citation {field}") from exc
+
+
+def _citation_reference(path: Path, relative: str) -> str:
+    """Find the one sidecar that declares this investigation-named evidence asset."""
+    if not _is_backing_note_citation_path(relative):
+        raise ValueError("unexpected Backing Note citation path")
+    parts = relative.split("/")
+    note_id, asset_name = parts[3], parts[5]
+    note_root = path.parent.parent
+    matches: list[str] = []
+    digest = _file_sha256(path)
+    sidecars = sorted(note_root.glob("r*.json"))
+    for sidecar in sidecars:
+        if sidecar.is_symlink():
+            raise ValueError("Backing Note citation sidecar must not be a symlink")
+        revision_match = re.fullmatch(r"r([1-9][0-9]*)\.json", sidecar.name)
+        if revision_match is None:
+            continue
+        try:
+            record = _citation_json(sidecar.read_text(encoding="utf-8"), field="sidecar")
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("invalid Backing Note citation sidecar") from exc
+        if (not isinstance(record, dict) or record.get("note_id") != note_id
+                or type(record.get("revision")) is not int
+                or record.get("revision") != int(revision_match.group(1))):
+            continue
+        note_asset_path = "/".join(parts[2:])
+        assets = record.get("assets")
+        if not isinstance(assets, list) or assets.count(note_asset_path) != 1:
+            continue
+        for investigation in record.get("investigation_records", []):
+            if not isinstance(investigation, dict):
+                continue
+            identifier = investigation.get("id")
+            revision = investigation.get("revision")
+            evidence = investigation.get("evidence", [])
+            if (identifier != Path(asset_name).stem or type(revision) is not int
+                    or revision < 1 or not isinstance(evidence, list)):
+                continue
+            reference = f"{identifier}@{revision}"
+            if (not isinstance(record.get("investigations"), list)
+                    or record["investigations"].count(reference) != 1):
+                continue
+            if any(
+                isinstance(item, dict)
+                and isinstance(item.get("path"), str)
+                and Path(item["path"]).name == asset_name
+                and item.get("permission") == "public"
+                and item.get("sha256") == digest
+                for item in evidence
+            ):
+                matches.append(reference)
+    if len(matches) != 1:
+        raise ValueError("citation index needs one matching public Backing Note evidence record")
+    return matches[0]
+
+
+def _validate_citation_index(path: Path, relative: str, columns: list[str]) -> int:
+    """Validate the closed citation-index format and its Backing Note bindings."""
+    if columns != list(_BACKING_NOTE_CITATION_COLUMNS):
+        raise ValueError("untrusted Backing Note citation index schema or path")
+
+    table_rows: list[dict[str, str]] = []
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        for row_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f"citation row {row_number} has missing or extra fields")
+            table_rows.append(row)
+    if not table_rows:
+        raise ValueError("Backing Note citation index must contain at least one reference")
+
+    reference = _citation_reference(path, relative)
+    for row_number, row in enumerate(table_rows, start=2):
+        for name in _BACKING_NOTE_CITATION_COLUMNS:
+            if not row[name].strip():
+                raise ValueError(f"citation row {row_number} has an empty {name}")
+        ref = row["investigation"]
+        match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)@([1-9][0-9]*)", ref)
+        if match is None or ref != reference:
+            raise ValueError(f"citation row {row_number} has an invalid investigation reference")
+        method_reference = row["method_reference"]
+        method_parts = method_reference.split("/")
+        if ("\\" in method_reference or ":" in method_reference or method_reference.startswith("/")
+                or any(part in {"", ".", ".."} for part in method_parts)):
+            raise ValueError(f"citation row {row_number} has an unsafe method reference")
+        if not _SHA256.fullmatch(row["method_sha256"]):
+            raise ValueError(f"citation row {row_number} has an invalid method digest")
+        if not _SHA256.fullmatch(row["source_sha256"]):
+            raise ValueError(f"citation row {row_number} has an invalid source digest")
+        selector = _citation_json(row["row_selector"], field="row_selector")
+        if (not isinstance(selector, dict) or not selector
+                or any(not isinstance(key, str) or not key.strip() for key in selector)
+                or any(not isinstance(value, (str, int, float, bool))
+                       or isinstance(value, str) and not value.strip()
+                       or isinstance(value, float) and not math.isfinite(value)
+                       for value in selector.values())):
+            raise ValueError(f"citation row {row_number} has an invalid row selector")
+        fields = _citation_json(row["fields"], field="fields")
+        if (not isinstance(fields, list) or not fields
+                or any(not isinstance(value, str) or not value.strip() for value in fields)
+                or fields != sorted(set(fields)) or set(fields) & set(selector)):
+            raise ValueError(f"citation row {row_number} has invalid or unordered fields")
+        if not _SHA256.fullmatch(row["values_sha256"]):
+            raise ValueError(f"citation row {row_number} has an invalid values digest")
+
+    return len(table_rows)
+
 
 @dataclass(frozen=True)
 class PackageAuditReport:
@@ -220,6 +384,10 @@ class PackageAuditReport:
     audited_tables_sha256: str
     files: tuple[dict[str, Any], ...]
     errors: tuple[str, ...] = ()
+    column_map_sha256: str | None = None
+    credit_source_count: int = 0
+    credit_warnings: tuple[str, ...] = ()
+    source_credits: dict[str, Any] | None = None
 
     @property
     def exit_code(self) -> int:
@@ -233,7 +401,11 @@ class PackageAuditReport:
             "file_count": len(self.files),
             "files": [dict(item) for item in self.files],
             "errors": list(self.errors),
+            "credit_source_count": self.credit_source_count,
+            "credit_warnings": list(self.credit_warnings),
+            **({"source_credits": self.source_credits} if self.source_credits is not None else {}),
             "exit_code": self.exit_code,
+            **({"column_map_sha256": self.column_map_sha256} if self.column_map_sha256 else {}),
         }
 
 
@@ -270,6 +442,9 @@ def _column_candidates(column: str) -> tuple[str, ...]:
 def _measure_mapping(column: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
     candidates = _column_candidates(column)
     for candidate in candidates:
+        if candidate in RESEARCH_MEASURES:
+            product = RESEARCH_MEASURES[candidate]
+            return (f"{product}:{candidate}",), (product,)
         exact_sources = _EXACT_COLUMN_SOURCES.get(candidate)
         if exact_sources is not None:
             return _EXACT_COLUMN_MEASURES[candidate], exact_sources
@@ -404,9 +579,68 @@ def _package_digest(root: Path, paths: list[Path]) -> str:
     return digest.hexdigest()
 
 
-def _audit_file(root: Path, path: Path) -> dict[str, Any]:
+def _reviewed_columns(
+    path: Path, table_digest: str,
+) -> tuple[dict[tuple[str, str], list[str]], str]:
+    """Accept only explicit dependencies for exact package paths and table bytes."""
+    raw = path.read_bytes()
+    review = json.loads(raw)
+    if (not isinstance(review, dict) or not table_digest
+            or review.get("audited_tables_sha256") != table_digest):
+        raise ValueError("Column map does not match audited tables")
+    rules = review.get("rules")
+    if not isinstance(rules, list) or not rules:
+        raise ValueError("Missing column map rules")
+    mapped = {}
+    for rule in rules:
+        if (not isinstance(rule, dict) or set(rule) != {"paths", "columns", "inputs"}
+                or not all(isinstance(v, list) and v and all(isinstance(s, str) and s for s in v)
+                           for v in rule.values())):
+            raise ValueError("Expected paths, columns and inputs in each column map rule")
+        for name in rule["inputs"]:
+            if _measure_mapping(name) is None:
+                raise ValueError(f"Unknown source measure column: {name}")
+        for relative in rule["paths"]:
+            for column in rule["columns"]:
+                if (relative, column) in mapped:
+                    raise ValueError(f"Duplicate column mapping: {relative} {column}")
+                mapped[relative, column] = rule["inputs"]
+    return mapped, hashlib.sha256(raw).hexdigest()
+
+
+def _mpi_singletons(path: Path, fields: dict[str, str]) -> set[str]:
+    """Read contributor diagnostics without retaining any source values."""
+    if not fields:
+        return set()
+    if path.suffix.lower() == ".parquet":
+        with pq.ParquetFile(path) as table:
+            return {
+                name for batch in table.iter_batches(columns=list(fields.values()))
+                for name, field in fields.items() if 1 in batch.column(field).to_pylist()
+            }
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return {
+            name for row in csv.DictReader(stream)
+            for name, field in fields.items() if float(row[field] or 0) == 1
+        }
+
+
+def _audit_file(
+    root: Path, path: Path, reviewed: dict[tuple[str, str], list[str]] | None = None,
+    *, reviewed_table_digest: bool = False,
+    use_decision: Any | None = None,
+    license_policy: LicensePolicy | None = None,
+) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
     columns, is_empty = _table_schema(path)
+    counters = mpi_count_fields(columns)
+    singletons = _mpi_singletons(path, counters)
+    citation_count = 0
+    if (path.suffix.lower() == ".csv" and _is_backing_note_citation_path(relative)
+            and {"method_sha256", "values_sha256", "row_selector"}.intersection(columns)):
+        if not reviewed_table_digest:
+            raise ValueError("citation index exemption requires a reviewed package table digest")
+        citation_count = _validate_citation_index(path, relative, columns)
     scope = _scope_for(path, columns)
     metadata = _publication_metadata(path, columns)
     if _is_canonical_empty_lagged_table(path, columns, is_empty):
@@ -416,8 +650,25 @@ def _audit_file(root: Path, path: Path) -> dict[str, Any]:
     structural: list[str] = []
     terms_by_source: dict[str, SourceRedistribution] = {}
     decisions: list[bool] = []
+    assumptions: set[str] = set()
     for column in columns:
+        if citation_count or column in counters.values():
+            structural.append(column)
+            continue
         mapping = _measure_mapping(column)
+        if reviewed and (relative, column) in reviewed:
+            if (mapping is not None or column in metadata
+                    or _structural_name(column) in NON_MEASURE_COLUMNS):
+                raise ValueError(f"Column map cannot override a known column: {column}")
+            measures: set[str] = set()
+            products: set[str] = set()
+            for name in reviewed.pop((relative, column)):
+                dependency = _measure_mapping(name)
+                if dependency is None:
+                    raise ValueError(f"Unknown source measure column: {name}")
+                measures.update(dependency[0])
+                products.update(dependency[1])
+            mapping = tuple(sorted(measures)), tuple(sorted(products))
         if mapping is None:
             if column not in metadata and _structural_name(column) not in NON_MEASURE_COLUMNS:
                 unmapped.append(column)
@@ -427,13 +678,82 @@ def _audit_file(root: Path, path: Path) -> dict[str, Any]:
             continue
         measure_ids, sources = mapping
         source_terms = declared_source_terms(sources)
-        combined = combine_source_terms(source_terms)
         terms_by_source.update(source_terms)
-        allowed = (
-            combined.row_level is RedistributionStatus.ALLOWED
-            if scope is ArtifactScope.ROW_LEVEL
-            else combined.aggregate is RedistributionStatus.ALLOWED
+        transformations = _column_transformations(column)
+        table_use = (
+            UseCategory.MODEL_OUTPUTS
+            if any(
+                token in relative.lower()
+                for token in ("coefficient", "regression", "estimate", "model")
+            )
+            else UseCategory.TRANSFORMED_OBSERVATIONS
+            if transformations
+            else UseCategory.AGGREGATES
+            if scope is ArtifactScope.AGGREGATE
+            else UseCategory.ORIGINAL_REDISTRIBUTION
         )
+        policy_findings = {
+            finding.source_id: finding for finding in getattr(use_decision, "findings", ())
+        }
+        if use_decision is not None:
+            policy_sources = [policy_findings.get(source_id) for source_id in sources]
+            statuses = [
+                source_terms[source_id].row_level
+                if scope is ArtifactScope.ROW_LEVEL else source_terms[source_id].aggregate
+                for source_id in sources
+            ]
+            source_allowed = {
+                source_id: (
+                    item is not None and item.status != "restricted"
+                    and status is not RedistributionStatus.RESTRICTED
+                )
+                for source_id, item, status in zip(
+                    sources, policy_sources, statuses, strict=True
+                )
+            }
+            assumptions.update(
+                item.source_id for item in policy_sources if item is not None and item.assumed
+            )
+        else:
+            policy = merge_license_policy(source_terms, None, table_use, scope)
+            if license_policy is not None:
+                policy = LicensePolicy(
+                    license_policy.policy_version,
+                    (*policy.rules, *policy_rules_for_sources(license_policy, sources)),
+                )
+            evaluated = evaluate_use(
+                policy, sources, table_use,
+                artifact_scope=scope,
+                transformations=transformations,
+            )
+            statuses = [
+                source_terms[source_id].row_level
+                if scope is ArtifactScope.ROW_LEVEL else source_terms[source_id].aggregate
+                for source_id in sources
+            ]
+            findings = {item.source_id: item for item in evaluated.findings}
+            source_allowed = {
+                source_id: (
+                    findings[source_id].status != "restricted"
+                    and status is not RedistributionStatus.RESTRICTED
+                )
+                for source_id, status in zip(sources, statuses, strict=True)
+            }
+            assumptions.update(
+                source_id for source_id, status in zip(sources, statuses, strict=True)
+                if status is RedistributionStatus.UNKNOWN
+            )
+            assumptions.update(evaluated.assumed_sources)
+        # A named input field remains source data even in a file named like
+        # a model table. A reviewed dependency on it is a different case.
+        exposed = next((
+            RESEARCH_MEASURES[name] for name in _column_candidates(column)
+            if name in RESEARCH_MEASURES
+        ), None)
+        if exposed:
+            source_allowed[exposed] = False
+            assumptions.discard(exposed)
+        allowed = all(source_allowed.values())
         decisions.append(allowed)
         for source_id in sources:
             columns_by_source[source_id].append(
@@ -441,13 +761,21 @@ def _audit_file(root: Path, path: Path) -> dict[str, Any]:
                     "column": column,
                     "measure": list(measure_ids),
                     "terms": source_terms[source_id].to_dict(),
-                    "scope_allowed": allowed,
+                    "scope_allowed": source_allowed[source_id],
+                    **({"exposure": "source_observation"} if source_id == exposed else {}),
+                    **({"single_source": True} if column in singletons else {}),
+                    **({"permission_assumption": True} if source_id in assumptions else {}),
                 }
             )
     terms = combine_source_terms(terms_by_source).to_dict() if terms_by_source else None
     status = "pass" if all(decisions) and not unmapped else "fail"
     return {
         "path": relative,
+        **({"citation_index": {
+            "references": citation_count,
+            "binding": "reviewed_table_digest_and_note_evidence",
+            "source_values_recomputed": False,
+        }} if citation_count else {}),
         "scope": scope.value,
         "columns_by_source": {
             source: columns_by_source[source] for source in sorted(columns_by_source)
@@ -455,11 +783,14 @@ def _audit_file(root: Path, path: Path) -> dict[str, Any]:
         "terms": terms,
         "non_measure_columns": sorted(structural),
         "unmapped_columns": sorted(unmapped),
+        "permission_assumptions": sorted(assumptions),
         "status": status,
     }
 
 
-def audit_package(package_dir: Path | str) -> PackageAuditReport:
+def audit_package(
+    package_dir: Path | str, *, column_map: Path | str | None = None,
+) -> PackageAuditReport:
     """Audit all CSV and Parquet table schemas in a package directory."""
     requested_root = Path(package_dir)
     if requested_root.is_symlink():
@@ -483,14 +814,52 @@ def audit_package(package_dir: Path | str) -> PackageAuditReport:
         for path in sorted(descendants)
         if path.is_symlink()
     )
+    reviewed: dict[tuple[str, str], list[str]] = {}
+    map_digest = None
+    if column_map is not None and not errors:
+        original_digest = _package_digest(root, [p for p in paths if p.is_file()])
+        reviewed, map_digest = _reviewed_columns(Path(column_map), original_digest)
     file_reports: list[dict[str, Any]] = []
+    reviewed_table_digest = map_digest is not None
+    permission_record = None
+    license_policy = None
+    configured_policy = os.environ.get("HHPLAB_LICENSE_RULES")
+    if configured_policy:
+        try:
+            license_policy = load_license_rules(configured_policy)
+        except (OSError, ValueError) as exc:
+            errors.append(f"could not load HHPLAB_LICENSE_RULES: {type(exc).__name__}: {exc}")
+    permission_path = root / "permissions.json"
+    if permission_path.exists():
+        try:
+            permission_record = PermissionRecord.from_dict(
+                json.loads(permission_path.read_text(encoding="utf-8"))
+            )
+        except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            errors.append(f"permissions.json: invalid frozen permission record: {exc}")
+    if license_policy is None and permission_record is not None:
+        license_policy = permission_record.license_policy
     for path in paths:
         if path.is_symlink():
             continue
         try:
             if not path.is_file():
                 raise ValueError("tabular package path is not a regular file")
-            file_reports.append(_audit_file(root, path))
+            file_reports.append(
+                _audit_file(
+                    root, path, reviewed, reviewed_table_digest=reviewed_table_digest,
+                    use_decision=(
+                        next(
+                            ((artifact.strict_use_decision or artifact.use_decision)
+                             for artifact in permission_record.artifacts
+                             if artifact.path == path.relative_to(root).as_posix()),
+                            None,
+                        )
+                        if permission_record is not None else None
+                    ),
+                    license_policy=license_policy,
+                )
+            )
         except (OSError, ValueError, TypeError, csv.Error) as exc:
             errors.append(f"{path.relative_to(root).as_posix()}: {type(exc).__name__}: {exc}")
     try:
@@ -500,6 +869,62 @@ def audit_package(package_dir: Path | str) -> PackageAuditReport:
     except OSError as exc:
         audited_digest = ""
         errors.append(f"could not compute audited table digest: {type(exc).__name__}: {exc}")
+    if reviewed:
+        errors.append(f"Unused column mappings: {sorted(reviewed)}")
+    if map_digest and original_digest != audited_digest:
+        errors.append("Package tables changed during column review")
+    credit_source_count, credit_warnings, credit_errors, source_credits = _audit_source_credits(
+        root, file_reports, license_policy=license_policy,
+    )
+    errors.extend(credit_errors)
+    nested_warnings = []
+    nested_records = []
+    for provenance in sorted(root.rglob("provenance.json")):
+        finding = provenance.parent
+        if finding == root:
+            continue
+        prefix = finding.relative_to(root).as_posix() + "/"
+        reports = [item for item in file_reports if item["path"].startswith(prefix)]
+        _, notices, problems, nested = _audit_source_credits(
+            finding, reports, license_policy=license_policy,
+        )
+        if nested and not problems:
+            nested_records.append((prefix, nested))
+        errors.extend(prefix + problem for problem in problems)
+        nested_warnings.extend(prefix + notice for notice in notices)
+    if not credit_source_count and not credit_errors:
+        try:
+            source_credits = _inferred_source_credits(
+                file_reports, license_policy=license_policy,
+            )
+        except ValueError as exc:
+            errors.append(f"could not build source credits: {exc}")
+            source_credits = None
+        if source_credits is not None:
+            credit_source_count = len(source_credits["sources"])
+            credit_warnings = tuple(source_credits["warnings"])
+    credit_warnings = tuple(credit_warnings) + tuple(nested_warnings)
+    if nested_records:
+        combined = {}
+        if source_credits:
+            nested_records.append(("", source_credits))
+        for prefix, record in nested_records:
+            for source in record["sources"]:
+                identity = tuple(source.get(field) for field in (
+                    "source_id", "version", "vintage", "license_name", "license_version",
+                    "license_url", "credit", "credit_type", "placement", "modification_notice",
+                ))
+                entry = combined.setdefault(identity, {**source, "artifacts": []})
+                for artifact in source["artifacts"]:
+                    ref = {"id": prefix + artifact["id"], "path": prefix + artifact["path"]}
+                    if ref not in entry["artifacts"]:
+                        entry["artifacts"].append(ref)
+        credit_source_count = len(combined)
+        source_credits = {
+            "schema_version": SOURCE_CREDITS_SCHEMA,
+            "status": "partial" if credit_warnings else "complete",
+            "sources": list(combined.values()), "warnings": list(credit_warnings),
+        }
     passed = bool(paths) and not errors and all(
         report["status"] == "pass" for report in file_reports
     )
@@ -509,4 +934,255 @@ def audit_package(package_dir: Path | str) -> PackageAuditReport:
         audited_tables_sha256=audited_digest,
         files=tuple(file_reports),
         errors=tuple(errors),
+        column_map_sha256=map_digest,
+        credit_source_count=credit_source_count,
+        credit_warnings=tuple(credit_warnings),
+        source_credits=source_credits,
     )
+
+
+def _audit_source_credits(
+    root: Path, file_reports: list[dict[str, Any]],
+    *, license_policy: LicensePolicy | None = None,
+) -> tuple[int, list[str], list[str], dict[str, Any] | None]:
+    """Validate an additive public source-credit sidecar when one is present."""
+    path = root / "sources.json"
+    decisions = []
+    if (root / "provenance.json").is_symlink():
+        return 0, [], ["provenance.json must be a regular file"], None
+    if path.exists() and (root / "provenance.json").exists():
+        return 0, [], ["Conflicting source credit locations in finding"], None
+    if not path.exists():
+        provenance_path = root / "provenance.json"
+        if not provenance_path.exists():
+            return 0, [], [], None
+        try:
+            provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+            decisions = provenance.get("permission_decisions", [])
+            if not isinstance(decisions, list) or any(
+                not isinstance(item, dict) or not isinstance(item.get("sources", {}), dict)
+                for item in decisions
+            ):
+                raise ValueError("invalid permission decisions")
+            if sum("source_credits" in item for item in decisions) > 1:
+                raise ValueError("duplicate source credit records")
+            record = next(
+                (
+                    item["source_credits"] for item in decisions
+                    if isinstance(item, dict) and isinstance(item.get("source_credits"), dict)
+                ),
+                None,
+            )
+        except (OSError, UnicodeError, ValueError, AttributeError, TypeError):
+            return 0, [], ["provenance.json: could not read embedded source credits"], None
+        if record is None:
+            known_sources = {
+                source_id for item in decisions if isinstance(item, dict)
+                for source_id in item.get("sources", {})
+            }
+            return (
+                0,
+                [],
+                [f"Source credits are missing for contributing sources: {sorted(known_sources)}"]
+                if known_sources else [],
+                None,
+            )
+    else:
+        record = None
+    errors: list[str] = []
+    warnings: list[str] = []
+    try:
+        if path.exists():
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("source credit record must be a regular file")
+            record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or record.get("schema_version") != SOURCE_CREDITS_SCHEMA:
+            raise ValueError("unsupported source credit schema")
+        sources = record.get("sources")
+        if not isinstance(sources, list):
+            raise ValueError("source credit record has no sources list")
+        seen = set()
+        attribution_by_source = _rule_attributions(license_policy, {
+            item.get("source_id") for item in sources if isinstance(item, dict)
+        })
+        from hhplab.results.source_records import build_public_source_credits
+
+        expected = {
+            item["source_id"]: item
+            for item in build_public_source_credits(
+                [item.get("source_id") for item in sources if isinstance(item, dict)],
+                attribution_by_source=attribution_by_source,
+            )["sources"]
+        }
+        for source in sources:
+            if not isinstance(source, dict):
+                raise ValueError("source credit entries must be objects")
+            source_id = source.get("source_id")
+            if not isinstance(source_id, str) or not source_id.strip() or source_id in seen:
+                raise ValueError("source credit IDs must be unique non-empty strings")
+            seen.add(source_id)
+            for field in (
+                "producer", "title", "credit", "credit_type", "license_status", "version",
+                "vintage", "license_name", "license_version", "license_url", "modification_notice",
+            ):
+                if field in source and not isinstance(source[field], str):
+                    raise ValueError(f"source credit {field} must be text")
+            if source.get("credit_type") not in {"required", "requested", "courtesy"}:
+                raise ValueError(f"invalid credit type for {source_id}")
+            placement = source.get("placement", "source_list")
+            if placement not in {"source_list", "download_metadata", "all_public_outputs",
+                                 "tables_and_figures"}:
+                raise ValueError(f"invalid credit placement for {source_id}")
+            if source.get("credit_type") == "required" and placement not in {
+                "source_list", "download_metadata"
+            }:
+                errors.append(
+                    f"{source_id}: required credit placement {placement!r} cannot be verified."
+                )
+            for field in ("source_url", "license_url", "doi"):
+                if source.get(field):
+                    _safe_public_url(source[field], field=field)
+            expected_source = expected.get(source_id, {})
+            if source_id in RESEARCH_EVIDENCE:
+                for field in ("redistribution", "use_notice", "version", "vintage"):
+                    if source.get(field) != expected_source.get(field):
+                        errors.append(f"{source_id}: incorrect public {field}")
+            for field in (
+                "producer", "title", "distributor", "source_url", "license_name",
+                "license_version", "license_url", "credit", "credit_type",
+                "modification_notice", "placement",
+            ):
+                if field in expected_source and source.get(field) != expected_source[field]:
+                    errors.append(
+                        f"{source_id}: public credit {field} differs from reviewed metadata."
+                    )
+            artifacts = source.get("artifacts", [])
+            if not isinstance(artifacts, list):
+                raise ValueError(f"artifact mappings are invalid for {source_id}")
+            for artifact in artifacts:
+                if (not isinstance(artifact, dict)
+                        or not isinstance(artifact.get("id"), str)
+                        or not isinstance(artifact.get("path"), str)):
+                    raise ValueError(f"artifact mappings are invalid for {source_id}")
+                artifact_path = artifact["path"]
+                target = root / artifact_path
+                if (Path(artifact_path).is_absolute() or ".." in Path(artifact_path).parts
+                        or not target.resolve().is_relative_to(root.resolve())):
+                    raise ValueError(f"unsafe artifact path for {source_id}")
+                if not target.is_file():
+                    errors.append(f"{source_id}: missing credited artifact {artifact_path}")
+            if not source.get("producer") or not source.get("title"):
+                warnings.append(f"{source_id}: producer or dataset title is incomplete.")
+            if source.get("credit_type") == "required" and placement == "source_list":
+                page = root / "index.md"
+                if not page.is_file() or source.get("credit", "") not in page.read_text(
+                    encoding="utf-8"
+                ):
+                    errors.append(f"{source_id}: required credit wording is missing from index.md")
+        covered = {
+            source_id
+            for report in file_reports
+            for source_id in report.get("columns_by_source", {})
+        }
+        covered.update(source for item in decisions for source in item.get("sources", {}))
+        for decision in decisions:
+            for source_id, terms in decision.get("sources", {}).items():
+                if source_id not in RESEARCH_EVIDENCE:
+                    continue
+                uses = [
+                    use for use in decision.get("source_uses", [])
+                    if isinstance(use, dict) and use.get("source_id") == source_id
+                ]
+                if (not isinstance(terms, dict) or terms.get("row_level") != "restricted"
+                        or decision.get("strict_disposition") != "included"
+                        or not uses or any(
+                            use.get("action") != "allow"
+                            or use.get("use") not in {
+                                UseCategory.AGGREGATES, UseCategory.MODEL_OUTPUTS,
+                                UseCategory.NARRATIVE_FIGURES, UseCategory.TRANSFORMED_OBSERVATIONS,
+                            }
+                            or not use.get("policy_version")
+                            or not isinstance(use.get("assumed"), bool)
+                            for use in uses
+                        )
+                        or any(use["assumed"] for use in uses)
+                        != (source_id in decision.get("assumed_sources", []))):
+                    errors.append(f"{source_id}: invalid or missing public use decision")
+        missing = covered - seen
+        if missing:
+            errors.append(f"Source credits omit contributing sources: {sorted(missing)}")
+        warnings.extend(item for item in record.get("warnings", []) if isinstance(item, str))
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        errors.append(f"sources.json: invalid public source credits: {exc}")
+        return 0, warnings, errors, None
+    return len(sources), sorted(set(warnings)), errors, record
+
+
+def _inferred_source_credits(
+    file_reports: list[dict[str, Any]], *, license_policy: LicensePolicy | None = None,
+) -> dict[str, Any] | None:
+    """Return portable credit metadata in an audit report for legacy packages."""
+    from hhplab.results.source_records import build_public_source_credits
+
+    source_ids = {
+        source_id
+        for report in file_reports
+        for source_id in report.get("columns_by_source", {})
+    }
+    if not source_ids:
+        return None
+    artifacts: dict[str, list[str]] = defaultdict(list)
+    terms: dict[str, dict[str, str]] = {}
+    for report in file_reports:
+        for source_id, columns in report.get("columns_by_source", {}).items():
+            artifacts[source_id].append(report["path"])
+            for column in columns:
+                source_terms = column.get("terms", {})
+                terms[source_id] = {
+                    "row_level": source_terms.get("row_level", "unknown"),
+                    "aggregate": source_terms.get("aggregate", "unknown"),
+                }
+    return build_public_source_credits(
+        source_ids,
+        artifacts_by_source=artifacts,
+        terms_by_source=terms,
+        attribution_by_source=_rule_attributions(license_policy, source_ids),
+    )
+
+
+def _rule_attributions(
+    license_policy: LicensePolicy | None, source_ids: set[str],
+) -> dict[str, dict[str, str]]:
+    if license_policy is None:
+        return {}
+    values: dict[str, dict[str, str]] = {}
+    for source_id in sorted(source_ids):
+        for rule in policy_rules_for_sources(license_policy, [source_id]):
+            if not rule.attribution:
+                continue
+            current = values.setdefault(source_id, {})
+            for key, value in rule.attribution.items():
+                previous = current.get(key)
+                if previous is not None and previous != value:
+                    raise ValueError(
+                        f"{source_id}: conflicting required public attribution in license rules"
+                    )
+                current[key] = value
+    return values
+
+
+def _column_transformations(column: str) -> tuple[str, ...]:
+    """Conservatively name common transforms visible in exported column names."""
+    transformations = set()
+    candidates = _column_candidates(column)
+    if len(candidates) > 1:
+        transformations.add("derived")
+    if column.startswith("d_") or column.endswith("_diff"):
+        transformations.add("difference")
+    if column.startswith(("log_", "ln_")):
+        transformations.add("log")
+    if column.endswith(("_ratio", "_per_100", "_per_capita", "_share")):
+        transformations.add("ratio")
+    if column.endswith(("_annual_mean", "_annual_m13", "_calendar_mean")):
+        transformations.add("annual_mean")
+    return tuple(sorted(transformations))

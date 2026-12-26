@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from typer.testing import CliRunner
 from hhplab.cli.results_sources import sources_app
 from hhplab.registry.source_registry import register_source
 from hhplab.results.source_records import (
+    HUD_ENDPOINT,
+    HUD_PARAMS,
     ExternalSourceRecordError,
     build_external_source_record,
     fetch_recorded_source,
@@ -23,6 +26,7 @@ from hhplab.results.source_records import (
     write_external_source_record,
 )
 from hhplab.schema.redistribution import RedistributionEvidence, SourceRedistribution
+from hhplab.storage.raw_snapshot import hash_zip_contents
 
 SHA256 = hashlib.sha256(b"zillow source bytes").hexdigest()
 OTHER_SHA256 = hashlib.sha256(b"different curated bytes").hexdigest()
@@ -111,6 +115,45 @@ def test_source_record_binds_exact_hash_and_inventories_both_manifest_sections(t
     }
     assert source["manifest_inputs"][0]["path"] != "/private/machine/cache/zori.csv"
     assert "fetch" in source["acquisition_command"]
+
+
+def test_reference_review_is_bound_to_candidate_and_exact_input_hash(tmp_path):
+    manifest = _manifest(tmp_path / "candidate.json")
+    review = {
+        "candidate": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+        "inventory": "1" * 64,
+        "hold": True,
+        "inputs": {
+            "roster/source_files/zori_download": {
+                "sha256": SHA256, "scope": "Prepared source download"
+            }
+        },
+        "source_links": {},
+        "separate_evidence": ["controls/inputs/zori"],
+    }
+    review_path = tmp_path / "reference-review.json"
+    review_path.write_text(json.dumps(review))
+    registry_path = tmp_path / "registry.parquet"
+    _registry(registry_path)
+    record = build_external_source_record(
+        manifest, registry_path=registry_path, reference_review=review_path
+    )
+    source = record["source_records"][0]
+    refs = {item["reference"]: item for item in source["manifest_inputs"]}
+    assert refs["roster/source_files/zori_download"]["input_class"] == "verified_download"
+    assert refs["roster/source_files/zori_download"]["reviewed_reference_evidence"][
+        "scope"
+    ] == "Prepared source download"
+    assert refs["controls/inputs/zori"]["reviewed_reference_evidence"][
+        "evidence_kind"
+    ] == "study_owned_or_derived"
+    assert record["reference_review"]["candidate_sha256"] == review["candidate"]
+
+    review["inputs"]["roster/source_files/zori_download"]["sha256"] = OTHER_SHA256
+    review_path.write_text(json.dumps(review))
+    with pytest.raises(ExternalSourceRecordError, match="does not match candidate input"):
+        build_external_source_record(manifest, registry_path=registry_path,
+                                     reference_review=review_path)
     assert "external-sources.json" not in record["release"]
 
 
@@ -358,7 +401,7 @@ def test_derived_artifact_path_does_not_select_between_revised_raw_hashes(tmp_pa
     assert "multiple distinct source-registry" in record["unresolved_inputs"][0]["reason"]
 
 
-def test_unreviewed_terms_make_record_incomplete(tmp_path):
+def test_unreviewed_terms_are_reported_as_a_nonblocking_assumption(tmp_path):
     manifest_path = _manifest(tmp_path / "release_manifest.json")
     registry_path = tmp_path / "registry.parquet"
     register_source(
@@ -373,10 +416,19 @@ def test_unreviewed_terms_make_record_incomplete(tmp_path):
 
     record = build_external_source_record(manifest_path, registry_path=registry_path)
 
-    assert record["status"] == "incomplete"
+    assert record["status"] == "complete"
     assert record["source_records"][0]["redistribution_status"] == "unknown"
     assert record["source_records"][0]["terms_links"] == []
-    assert any("terms are unknown" in reason for reason in record["incomplete_reasons"])
+    assert not record["incomplete_reasons"]
+    assert any(
+        "uncertainty is recorded as an assumption" in warning
+        for warning in record["warnings"]
+    )
+    assert record["source_credits"]["sources"][0]["permission_assumption"]
+    assert not any(
+        "no public source URL" in warning
+        for warning in record["source_credits"]["warnings"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -496,6 +548,160 @@ def test_reader_owned_source_check_refuses_missing_source_and_unreadable_file(tm
         )
 
 
+@pytest.mark.parametrize(
+    "fault", ["none", "credentials", "changed", "date", "response", "endpoint"]
+)
+def test_bls_post_capture_and_replay(tmp_path, monkeypatch, fault):
+    endpoint = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+    series = "LAUCN040130000000004"
+    body = {"seriesid": [series], "annualaverage": True, "startyear": "2023", "endyear": "2025"}
+    if fault == "credentials":
+        body["registrationkey"] = "must-never-appear"
+    response = tmp_path / "county.json"
+    response.write_text(json.dumps({
+        "status": "REQUEST_SUCCEEDED",
+        "Results": {"series": [{"seriesID": series if fault != "response" else "other"}]},
+    }))
+    sha = hashlib.sha256(response.read_bytes()).hexdigest()
+    when = "2025-01-01T00:00:00+00:00"
+    meta = response.with_suffix(".meta.json")
+    meta.write_text(json.dumps(dict(endpoint=endpoint, request=body, retrieved_at=when,
+                                    raw_sha256=sha, response_status="REQUEST_SUCCEEDED")))
+    registry = tmp_path / "registry.parquet"
+    register_source("bls/laus", endpoint, sha, local_path=response, registry_path=registry,
+                    metadata={"downloaded_at": when, "receipt_sha256":
+                              hashlib.sha256(meta.read_bytes()).hexdigest()})
+    item = dict(path=str(response), sha256=sha, requires_post=True, source_id="bls/laus",
+                endpoint=endpoint, request=body, retrieved_at=when)
+    if fault == "changed":
+        meta.write_text(meta.read_text() + " ")
+    if fault == "date":
+        item["retrieved_at"] = "2025-01-02T00:00:00+00:00"
+    if fault == "endpoint":
+        item["endpoint"] = SOURCE_URL
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"inputs": {"source_manifests": {
+        "bls": {"source_files": {"county": item}}}}}))
+    if fault != "none":
+        with pytest.raises(ExternalSourceRecordError):
+            build_external_source_record(manifest, registry_path=registry)
+        return
+    inventory = build_external_source_record(manifest, registry_path=registry)
+    row, = inventory["source_records"]
+    assert row["access_date"] == "2025-01-01"
+    record = tmp_path / "inventory.json"
+    record.write_text(json.dumps(inventory))
+
+    def replay(request, timeout):
+        assert request.get_method() == "POST"
+        assert request.full_url == endpoint
+        assert request.get_header("Content-type") == "application/json"
+        assert json.loads(request.data) == body
+        return io.BytesIO(response.read_bytes())
+
+    monkeypatch.setattr("urllib.request.urlopen", replay)
+    result = fetch_recorded_source(record, row["record_id"], tmp_path / "copy.json")
+    assert result["status"] == "verified"
+    assert json.loads(Path(result["receipt"]).read_text())["request"] == body
+    row["url"] = SOURCE_URL
+    record.write_text(json.dumps(inventory))
+    with pytest.raises(ExternalSourceRecordError):
+        fetch_recorded_source(record, row["record_id"], tmp_path / "other.json")
+
+
+@pytest.mark.parametrize("fault", ["none", "missing", "extra", "null", "digest"])
+def test_prepared_table_requires_all_declared_row_sources(tmp_path, fault):
+    path = tmp_path / "rows.parquet"
+    values = [f"{SHA256},{OTHER_SHA256}", SHA256]
+    if fault == "missing":
+        values = [SHA256]
+    if fault == "extra":
+        values.append("0" * 64)
+    if fault == "null":
+        values.append(None)
+    pq.write_table(pa.table({"raw_sha256": values}), path)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    registry = tmp_path / "registry.parquet"
+    files = {"derived": {"path": str(path), "sha256": digest}}
+    for i, sha in enumerate((SHA256, OTHER_SHA256)):
+        files[str(i)] = {"path": f"raw{i}.csv", "sha256": sha}
+        register_source("bls/laus", SOURCE_URL, sha, registry_path=registry,
+                        metadata={"row_source_tables": [digest]})
+    if fault == "digest":
+        path.write_bytes(b"changed")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"inputs": {"source_manifests": {
+        "tables": {"source_files": files}}}}))
+    result = build_external_source_record(manifest, registry_path=registry)
+    assert bool(result["unresolved_inputs"]) == (fault != "none")
+    assert [len(r["manifest_inputs"]) for r in result["source_records"]] == (
+        [2, 2] if fault == "none" else [1, 1]
+    )
+
+
+@pytest.mark.parametrize("fault", ["none", "page_count", "query", "changed_page", "missing"])
+def test_hud_query_replays_only_verified_pages(tmp_path, monkeypatch, fault):
+    from urllib.parse import parse_qs, urlsplit
+
+    pages = [{"features": [{"id": i} for i in range(n)]} for n in (50, 2)]
+    pages[1]["features"][0]["name"] = "Mayagüez"
+    raw = tmp_path / "response.ndjson"
+    raw.write_bytes(b"".join(
+        json.dumps(p, sort_keys=True, ensure_ascii=False).encode() + b"\n" for p in pages
+    ))
+    sha = hashlib.sha256(raw.read_bytes()).hexdigest()
+    when = "2025-01-01T00:00:00+00:00"
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "retrieved_at": when, "page_count": 3 if fault == "page_count" else 2,
+        "record_count": 52, "ndjson_bytes": raw.stat().st_size, "ndjson_sha256": sha,
+    }))
+    query = {"url": HUD_ENDPOINT, "params": HUD_PARAMS, "page_size": 50}
+    if fault == "query":
+        query["params"] = {**HUD_PARAMS, "token": "never-export"}
+    (tmp_path / "request.json").write_text(json.dumps(query))
+    registry = tmp_path / "registry.parquet"
+    register_source("hud/coc_boundaries", HUD_ENDPOINT, sha, local_path=raw,
+                    registry_path=registry, metadata={"downloaded_at": when})
+    item = dict(path=str(raw), sha256=sha, url=HUD_ENDPOINT,
+                requires_specific_query=True, request_path="request.json")
+    manifest = tmp_path / "candidate.json"
+    manifest.write_text(json.dumps({"inputs": {"source_manifests": {
+        "external": {"source_files": {"hud": item}}}}}))
+    if fault in {"page_count", "query"}:
+        with pytest.raises(ExternalSourceRecordError):
+            build_external_source_record(manifest, registry_path=registry)
+        return
+    inventory = build_external_source_record(manifest, registry_path=registry)
+    source, = inventory["source_records"]
+    if fault == "missing":
+        source.pop("arcgis_query")
+    record = tmp_path / "record.json"
+    record.write_text(json.dumps(inventory))
+    offsets = []
+
+    def replay(request, timeout):
+        params = parse_qs(urlsplit(request.full_url).query)
+        offsets.append(int(params.pop("resultOffset")[0]))
+        assert params == {k: [str(v)] for k, v in HUD_PARAMS.items()}
+        return io.BytesIO(json.dumps(pages[len(offsets) - 1]).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", replay)
+    output = tmp_path / "new.ndjson"
+    if fault == "missing":
+        with pytest.raises(ExternalSourceRecordError):
+            fetch_recorded_source(record, source["record_id"], output)
+        assert not offsets
+        return
+    if fault == "changed_page":
+        pages[1]["features"].pop()
+    result = fetch_recorded_source(record, source["record_id"], output)
+    assert offsets == [0, 50]
+    if fault == "changed_page":
+        assert result["status"] == "hash_mismatch" and not output.exists()
+    else:
+        assert output.read_bytes() == raw.read_bytes()
+
+
 def test_fetch_reports_hash_mismatch_without_writing(tmp_path, monkeypatch):
     manifest_path = _manifest(tmp_path / "release_manifest.json")
     registry_path = tmp_path / "registry.parquet"
@@ -583,6 +789,74 @@ def test_verified_fetch_receipt_recovers_only_missing_access_date(tmp_path, monk
     assert "verified re-download" in (dest / "external-sources.md").read_text()
 
 
+@pytest.mark.parametrize(
+    ("compression", "contents", "expected"),
+    [
+        (zipfile.ZIP_STORED, b"county", "verified"),
+        (zipfile.ZIP_DEFLATED, b"county", "hash_mismatch"),
+        (zipfile.ZIP_STORED, b"revised county", "hash_mismatch"),
+    ],
+    ids=["original", "repacked", "different-content"],
+)
+def test_tiger_archive_replay_checks_bytes(tmp_path, compression, contents, expected):
+    def archive(method, data):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as output:
+            output.writestr(zipfile.ZipInfo("county.shp"), data, compress_type=method)
+        return stream.getvalue()
+
+    original = archive(zipfile.ZIP_STORED, b"county")
+    content_digest = hash_zip_contents(original)
+    file_digest = hashlib.sha256(original).hexdigest()
+    registry = tmp_path / "registry.parquet"
+    register_source(
+        "census_county", SOURCE_URL, content_digest, registry_path=registry,
+        metadata={"file_sha256": file_digest, "year": 2020},
+    )
+    manifest = tmp_path / "candidate.json"
+    manifest.write_text(json.dumps({"inputs": {"source_manifests": {"tiger": {"inputs": {
+        "county": {"path": "county.zip", "sha256": file_digest},
+    }}}}}))
+    record = build_external_source_record(manifest, registry_path=registry)
+    source = record["source_records"][0]
+    assert source["registry_raw_sha256"] == content_digest
+    record_path = tmp_path / "record.json"
+    record_path.write_text(json.dumps(record))
+    local = tmp_path / "county.zip"
+    with pytest.raises(ExternalSourceRecordError, match="cannot read local source"):
+        verify_local_source(record_path, source["record_id"], local)
+    local.write_bytes(archive(compression, contents))
+    assert (hash_zip_contents(local.read_bytes()) == content_digest) == (contents == b"county")
+    assert verify_local_source(record_path, source["record_id"], local)["status"] == expected
+
+
+def test_geometry_inventory_binds_every_state_archive_to_the_prepared_input(tmp_path):
+    registry = tmp_path / "registry.parquet"
+    files = [
+        {"source_url": f"https://example.org/{state}.zip", "path": f"{state}.zip",
+         "file_sha256": hashlib.sha256(state.encode()).hexdigest(), "downloaded_at": date}
+        for state, date in (("01", "2026-01-02T03:00:00Z"), ("02", None))
+    ]
+    geometry = tmp_path / "blocks.parquet"
+    metadata = {"file_acquisitions": files, "raw_sha256": SHA256}
+    pq.write_table(pa.table({"id": [1]}).replace_schema_metadata({
+        b"hhplab_provenance": json.dumps({"extra": metadata}).encode(),
+    }), geometry)
+    register_source("census_block_geometry", SOURCE_URL, SHA256, registry_path=registry,
+                    metadata={**metadata, "year": 2020, "curated_path": str(geometry)})
+    manifest = tmp_path / "candidate.json"
+    manifest.write_text(json.dumps({"inputs": {"source_manifests": {"tiger": {"inputs": {
+        "geometry": {
+            "path": str(geometry), "sha256": hashlib.sha256(geometry.read_bytes()).hexdigest(),
+        },
+    }}}}}))
+    inventory = build_external_source_record(manifest, registry_path=registry)
+    assert {item["sha256"]: item["access_date"] for item in inventory["source_records"]} == {
+        files[0]["file_sha256"]: "2026-01-02", files[1]["file_sha256"]: "",
+    }
+    assert inventory["status"] == "incomplete"
+
+
 def test_tiger_file_hash_is_used_for_publisher_replay(tmp_path):
     registry = tmp_path / "registry.parquet"
     register_source(
@@ -591,6 +865,20 @@ def test_tiger_file_hash_is_used_for_publisher_replay(tmp_path):
     )
     record = build_external_source_record(_manifest(tmp_path / "m.json"), registry_path=registry)
     assert record["source_records"][0]["sha256"] == SHA256
+
+
+def test_legacy_tiger_content_hash_does_not_verify_archive_bytes(tmp_path):
+    registry = tmp_path / "registry.parquet"
+    register_source(
+        "census_county", SOURCE_URL, SHA256, registry_path=registry,
+        metadata={"year": 2020},
+    )
+    record = build_external_source_record(
+        _manifest(tmp_path / "m.json"), registry_path=registry
+    )
+    assert record["source_records"] == []
+    assert any("retained archive file SHA-256 is missing" in row["reason"]
+               for row in record["unresolved_inputs"])
 
 
 def test_fetch_refuses_missing_or_ambiguous_record_before_network_access(tmp_path, monkeypatch):

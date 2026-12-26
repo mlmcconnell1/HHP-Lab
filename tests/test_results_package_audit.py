@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import hashlib
 import json
 
 import pandas as pd
@@ -26,6 +28,352 @@ PRE_FIX_SIDEFILE_COLUMNS = (
 POST_FIX_SIDEFILE_COLUMNS = ("area_id", "year", "d_unsheltered")
 PUBLISH_KEYS = ("analysis", "variant", "result_key", "row_address")
 PLOT_COLUMNS = (*PUBLISH_KEYS, "term", "estimate", "units", "finding_id")
+CITATION_COLUMNS = (
+    "investigation", "method_reference", "method_sha256", "source_sha256",
+    "row_selector", "fields", "values_sha256",
+)
+
+
+def _citation_package(root, *, columns=CITATION_COLUMNS, row_overrides=None, bind=True,
+                      finding_slug="other-study"):
+    asset_dir = (root / "findings" / finding_slug / "backing-notes"
+                 / "shelter-beds-same-year" / "assets")
+    asset_dir.mkdir(parents=True)
+    citation = asset_dir / "shelter-after-rise.csv"
+    row = {
+        "investigation": "shelter-after-rise@1",
+        "method_reference": "verification/shelter_backing.py",
+        "method_sha256": "a" * 64,
+        "source_sha256": "b" * 64,
+        "row_selector": '{"window":"2022-2025"}',
+        "fields": '["annual","ids"]',
+        "values_sha256": "c" * 64,
+    }
+    row.update(row_overrides or {})
+    with citation.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(columns)
+        writer.writerow([row.get(name, "") for name in columns])
+    digest = hashlib.sha256(citation.read_bytes()).hexdigest()
+    record = {
+        "note_id": "shelter-beds-same-year",
+        "revision": 1,
+        "path": "backing-notes/shelter-beds-same-year/r1.md",
+        "assets": ["backing-notes/shelter-beds-same-year/assets/shelter-after-rise.csv"],
+        "investigations": ["shelter-after-rise@1"],
+        "investigation_records": [{
+            "id": "shelter-after-rise",
+            "revision": 1,
+            "evidence": ([{"path": "source/shelter-after-rise.csv", "permission": "public",
+                           "sha256": digest}] if bind else []),
+        }],
+    }
+    (asset_dir.parent / "r1.json").write_text(json.dumps(record))
+    return citation
+
+
+def _reviewed_citation_package_map(root, tmp_path):
+    pd.DataFrame({"area_id": ["a"], "delta_rate": [1]}).to_csv(
+        root / "reviewed-support.csv", index=False,
+    )
+    digest = audit_package(root).audited_tables_sha256
+    mapping = tmp_path / "review.json"
+    mapping.write_text(json.dumps({
+        "audited_tables_sha256": digest,
+        "rules": [{"paths": ["reviewed-support.csv"], "columns": ["delta_rate"],
+                   "inputs": ["pit_unsheltered"]}],
+    }))
+    return mapping
+
+
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    [
+        pytest.param("valid", "pass", id="declared-citation-index"),
+        pytest.param("selector", "fail", id="malformed-selector"),
+        pytest.param("digest", "fail", id="malformed-source-digest"),
+        pytest.param("fields", "fail", id="unexpected-field-order"),
+        pytest.param("columns", "fail", id="hidden-column"),
+        pytest.param("stale", "fail", id="stale-evidence-digest"),
+        pytest.param("binding", "fail", id="citation-not-bound-to-note"),
+        pytest.param("lookalike", "fail", id="untrusted-lookalike-path"),
+        pytest.param("unreviewed", "fail", id="self-asserted-without-review-digest"),
+    ],
+)
+def test_backing_note_citation_index_schema_and_bindings(tmp_path, case, expected):
+    root = tmp_path / "package"
+    root.mkdir()
+    kwargs = {}
+    bind = True
+    if case == "selector":
+        kwargs["row_overrides"] = {"row_selector": "[]"}
+    elif case == "digest":
+        kwargs["row_overrides"] = {"source_sha256": "not-a-digest"}
+    elif case == "fields":
+        kwargs["row_overrides"] = {"fields": '["ids","annual"]'}
+    elif case == "columns":
+        kwargs["columns"] = (*CITATION_COLUMNS, "hidden_value")
+        kwargs["row_overrides"] = {"hidden_value": "restricted"}
+    elif case == "binding":
+        bind = False
+    citation = _citation_package(root, bind=bind, **kwargs)
+    if case == "stale":
+        with citation.open("a") as stream:
+            csv.writer(stream).writerow([
+                "shelter-after-rise@1", "verification/shelter_backing.py", "a" * 64,
+                "b" * 64, '{"window":"2010-2025"}', '["annual","ids"]', "c" * 64,
+            ])
+    if case == "lookalike":
+        citation.rename(citation.with_name("index.csv"))
+    mapping = None if case == "unreviewed" else _reviewed_citation_package_map(root, tmp_path)
+
+    report = audit_package(root, column_map=mapping)
+
+    assert report.status == expected
+    if expected == "fail":
+        assert (
+            report.errors
+            or report.files[0]["unmapped_columns"]
+            or report.files[0]["status"] == "fail"
+        )
+
+
+def test_embedded_credits_cover_sources_and_optional_gaps_do_not_block(tmp_path, monkeypatch):
+    from hhplab.results.source_records import build_public_source_credits
+
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({"area_id": ["a"], "unsheltered": [5]}).to_csv(
+        root / "result.csv", index=False,
+    )
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("test:measure",), ("unknown/source",))
+        if column == "unsheltered" else None,
+    )
+    monkeypatch.setattr(
+        "hhplab.sources.coverage.source_credit",
+        lambda source_id, catalog=None: {"producer": "HUD", "title": "Point-in-Time"},
+    )
+    credits = build_public_source_credits(
+        ["unknown/source"],
+        artifacts_by_source={"unknown/source": ["result.csv"]},
+        terms_by_source={"unknown/source": {"aggregate": "unknown", "row_level": "unknown"}},
+    )
+    (root / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{"source_credits": credits}],
+    }))
+
+    report = audit_package(root)
+
+    assert report.status == "pass"
+    assert report.credit_source_count == 1
+    assert report.credit_warnings
+    assert report.files[0]["permission_assumptions"] == ["unknown/source"]
+
+
+def test_nested_finding_cannot_reference_missing_credited_artifact(tmp_path):
+    from hhplab.results.source_records import build_public_source_credits
+
+    finding = tmp_path / "findings" / "example"
+    finding.mkdir(parents=True)
+    credits = build_public_source_credits(
+        ["hud/pit"], artifacts_by_source={"hud/pit": ["missing.csv"]},
+    )
+    (finding / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{"source_credits": credits, "sources": {"hud/pit": {}}}],
+    }))
+    report = audit_package(tmp_path)
+    assert any("missing credited artifact" in error for error in report.errors)
+
+
+def test_mpi_singleton_in_model_file_remains_source_data(tmp_path):
+    from hhplab.results.package_audit import _audit_file
+
+    path = tmp_path / "model.csv"
+    measure = "unauthorized_immigrant_population"
+    path.write_text(f"{measure},{measure}_source_count\n100,2\n50,1\n")
+    report = _audit_file(tmp_path, path)
+    entry, = report["columns_by_source"]["mpi_unauthorized_immigrants"]
+    assert entry["single_source"] and not entry["scope_allowed"]
+    assert entry["exposure"] == "source_observation"
+
+
+def test_embedded_credits_must_cover_each_audited_source(tmp_path, monkeypatch):
+    from hhplab.results.source_records import build_public_source_credits
+
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({"area_id": ["a"], "unsheltered": [5]}).to_csv(
+        root / "result.csv", index=False,
+    )
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("test:measure",), ("hud/pit",))
+        if column == "unsheltered" else None,
+    )
+    monkeypatch.setattr(
+        "hhplab.sources.coverage.source_credit",
+        lambda source_id, catalog=None: {"producer": "HUD", "title": "Point-in-Time"},
+    )
+    credits = build_public_source_credits(["other/source"])
+    (root / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{"source_credits": credits}],
+    }))
+
+    report = audit_package(root)
+
+    assert report.status == "fail"
+    assert any("omit contributing sources" in error for error in report.errors)
+
+
+def test_missing_credits_for_audited_source_fail(tmp_path, monkeypatch):
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({"area_id": ["a"], "unsheltered": [5]}).to_csv(
+        root / "result.csv", index=False,
+    )
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("test:measure",), ("hud/pit",))
+        if column == "unsheltered" else None,
+    )
+    (root / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{
+            "sources": {"hud/pit": {"row_level": "allowed", "aggregate": "allowed"}}
+        }],
+    }))
+
+    report = audit_package(root)
+
+    assert report.status == "fail"
+    assert any("credits are missing" in error for error in report.errors)
+
+
+def test_mixed_source_table_reports_scope_decision_per_source(tmp_path, monkeypatch):
+    from hhplab.schema.redistribution import SourceRedistribution
+
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({
+        "area_id": ["a"],
+        "allowed_measure": [1],
+        "restricted_measure": [2],
+    }).to_csv(root / "mixed.csv", index=False)
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("test:measure",), (f"test/{column}",))
+        if column in {"allowed_measure", "restricted_measure"} else None,
+    )
+    monkeypatch.setattr(
+        "hhplab.results.package_audit.declared_source_terms",
+        lambda sources: {
+            source_id: SourceRedistribution(
+                "allowed" if source_id.endswith("allowed_measure") else "restricted",
+                "allowed" if source_id.endswith("allowed_measure") else "restricted",
+            )
+            for source_id in sources
+        },
+    )
+
+    report = audit_package(root)
+    sources = report.files[0]["columns_by_source"]
+
+    assert report.status == "fail"
+    assert sources["test/allowed_measure"][0]["scope_allowed"] is True
+    assert sources["test/restricted_measure"][0]["scope_allowed"] is False
+
+
+def test_backing_note_citation_accepts_an_independently_pinned_other_finding_slug(tmp_path):
+    root = tmp_path / "package"
+    root.mkdir()
+    citation = _citation_package(root, finding_slug="a-different-study")
+    mapping = _reviewed_citation_package_map(root, tmp_path)
+
+    report = audit_package(root, column_map=mapping)
+
+    assert report.status == "pass"
+    citation_report = next(
+        item for item in report.files if item["path"].endswith(citation.name)
+    )
+    assert citation_report["unmapped_columns"] == []
+    assert citation_report["citation_index"] == {
+        "references": 1,
+        "binding": "reviewed_table_digest_and_note_evidence",
+        "source_values_recomputed": False,
+    }
+
+
+@pytest.mark.parametrize("field", ["method_sha256", "source_sha256", "values_sha256"])
+def test_citation_digest_substitution_invalidates_review_even_with_new_sidecar(tmp_path, field):
+    root = tmp_path / "package"
+    citation = _citation_package(root)
+    mapping = _reviewed_citation_package_map(root, tmp_path)
+    with citation.open(newline="") as stream:
+        row = next(csv.DictReader(stream))
+    row[field] = "f" * 64
+    with citation.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=CITATION_COLUMNS)
+        writer.writeheader()
+        writer.writerow(row)
+    sidecar = citation.parent.parent / "r1.json"
+    record = json.loads(sidecar.read_bytes())
+    record["investigation_records"][0]["evidence"][0]["sha256"] = hashlib.sha256(
+        citation.read_bytes()
+    ).hexdigest()
+    sidecar.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="does not match audited tables"):
+        audit_package(root, column_map=mapping)
+
+
+def test_ordinary_backing_note_csv_assets_keep_source_terms_checks(tmp_path):
+    root = tmp_path / "package"
+    root.mkdir()
+    asset_dir = root / "findings" / "some-study" / "backing-notes" / "some-note" / "assets"
+    asset_dir.mkdir(parents=True)
+    pd.DataFrame({"area_id": ["a"], "zori": [2000]}).to_csv(asset_dir / "estimate.csv", index=False)
+
+    report = audit_package(root)
+
+    assert report.status == "fail"
+    item = report.files[0]
+    assert "zillow/zori" in item["columns_by_source"]
+    assert item["columns_by_source"]["zillow/zori"][0]["scope_allowed"] is False
+
+
+@pytest.mark.parametrize("fault", ["none", "changed", "override", "extra", "unknown", "restricted"])
+def test_reviewed_columns_are_bound_to_package_and_never_grant_terms(tmp_path, fault):
+    root = tmp_path / "review"
+    root.mkdir()
+    path = root / "cases.csv"
+    path.write_text("area_id,delta_rate,zori\na,3,2\n" if fault == "override"
+                    else "area_id,delta_rate\na,3\n")
+    baseline = audit_package(root)
+    assert baseline.status == "fail"
+    rule = {"paths": ["cases.csv"], "columns": ["delta_rate"],
+            "inputs": ["pit_unsheltered", "population"]}
+    if fault == "override":
+        rule["columns"].append("zori")
+    if fault == "extra":
+        rule["paths"].append("missing.csv")
+    if fault == "unknown":
+        rule["inputs"].append("unknown_factor")
+    if fault == "restricted":
+        rule["inputs"].append("zori")
+    if fault == "changed":
+        path.write_text("area_id,delta_rate\na,4\n")
+    mapping = tmp_path / "review.json"
+    mapping.write_text(json.dumps({"audited_tables_sha256": baseline.audited_tables_sha256,
+                                   "rules": [rule]}))
+    if fault in {"unknown", "changed"}:
+        with pytest.raises(ValueError):
+            audit_package(root, column_map=mapping)
+        return
+    report = audit_package(root, column_map=mapping)
+    assert report.column_map_sha256
+    assert report.status == ("pass" if fault == "none" else "fail")
+    if fault == "none":
+        assert set(report.files[0]["columns_by_source"]) == {"hud/pit", "census/pep"}
 
 
 @pytest.mark.parametrize(

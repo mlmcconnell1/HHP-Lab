@@ -17,6 +17,7 @@ from hhplab.results.lineage import (
     descriptive_scope,
     distribution_plan,
     permission_record,
+    policy_rules_for_sources,
     resolve_permission_sources,
     sample_lineage_sources,
     union_lineage,
@@ -25,16 +26,23 @@ from hhplab.schema.redistribution import (
     PUBLIC_DATA_TERMS,
     SMALL_GROUP_THRESHOLD,
     UNKNOWN_TERMS,
+    ArtifactDisposition,
     ArtifactScope,
+    LicenseCondition,
+    LicensePolicy,
+    LicenseRule,
     PermissionArtifact,
     PermissionRecord,
     PermissionSource,
     PermissionTermsOrigin,
     RedistributionEvidence,
     RedistributionStatus,
+    RuleStatus,
     SourceRedistribution,
-    artifact_disposition,
+    UseCategory,
     combine_source_terms,
+    evaluate_use,
+    load_license_rules,
 )
 from hhplab.schema.results import ResultContractError
 from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS, STUDY_SOURCE_COVERAGE_SPECS
@@ -48,9 +56,9 @@ PERMISSION_PROPERTY_SEEDS = range(64)
     [
         (PUBLIC_DATA_TERMS, "row_level", False, False, True),
         (RESTRICTED, "aggregate", True, False, False),
-        (UNKNOWN_TERMS, "aggregate", False, False, False),
+        (UNKNOWN_TERMS, "aggregate", False, False, True),
         (UNKNOWN_TERMS, "aggregate", True, False, True),
-        (UNKNOWN_TERMS, "row_level", True, False, False),
+        (UNKNOWN_TERMS, "row_level", True, False, True),
         (RESTRICTED, "row_level", False, True, True),
         (UNKNOWN_TERMS, "sample", False, False, True),
     ],
@@ -407,7 +415,7 @@ def test_permission_record_revalidates_written_override_disposition():
         allow_unknown_aggregates=True,
     ).to_dict()
     artifact = record["artifacts"][0]
-    assert artifact["strict_disposition"] == "withheld"
+    assert artifact["strict_disposition"] == "included"
     assert artifact["written_disposition"] == "included"
 
     wrong_disposition = {
@@ -438,10 +446,115 @@ def test_permission_record_dispositions_equal_the_policy_for_generated_source_te
     artifact, = PermissionRecord.from_dict(record.to_dict()).artifacts
     combined = combine_source_terms(terms)
     assert artifact.combined_terms == combined
-    assert artifact.strict_disposition == artifact_disposition(combined, scope=scope)
-    assert artifact.written_disposition == artifact_disposition(
-        combined, scope=scope, private=private, allow_unknown_aggregates=override
+    assert artifact.strict_disposition == (
+        ArtifactDisposition.WITHHELD
+        if artifact.strict_use_decision.effective_action == "withhold"
+        else ArtifactDisposition.INCLUDED
     )
+    assert artifact.written_disposition == (
+        ArtifactDisposition.INCLUDED_PRIVATE if private
+        else ArtifactDisposition.WITHHELD
+        if artifact.use_decision.effective_action == "withhold"
+        else ArtifactDisposition.INCLUDED
+    )
+
+
+@pytest.mark.parametrize(
+    "status,condition,expected",
+    [
+        ("allowed", None, "allow"),
+        ("unknown", None, "allow"),
+        ("restricted", None, "withhold"),
+        ("conditional", True, "allow"),
+        ("conditional", False, "withhold"),
+        ("conditional", None, "withhold"),
+    ],
+)
+def test_evaluate_use_decisions(status, condition, expected):
+    conditions = () if status != "conditional" else (
+        LicenseCondition("consent", "Obtain written consent.", condition, "owner review"),
+    )
+    policy = LicensePolicy("test/1", (
+        LicenseRule("rule-1", "source-a", UseCategory.AGGREGATES, RuleStatus(status),
+                    conditions=conditions),
+    ))
+    result = evaluate_use(policy, ("source-a",), UseCategory.AGGREGATES,
+                          artifact_scope=ArtifactScope.AGGREGATE)
+    assert result.effective_action == expected
+    assert result.findings[0].assumed is (status == "unknown")
+
+
+def test_mixed_sources_restriction_wins_and_unknown_is_assumed():
+    policy = LicensePolicy("test/1", (
+        LicenseRule("allow", "source-a", UseCategory.AGGREGATES, RuleStatus.ALLOWED),
+        LicenseRule("deny", "source-b", UseCategory.AGGREGATES, RuleStatus.RESTRICTED),
+    ))
+    result = evaluate_use(policy, ("source-a", "source-b", "source-c"),
+                          UseCategory.AGGREGATES, artifact_scope="aggregate")
+    assert result.effective_action == "withhold"
+    assert result.assumed_sources == ("source-c",)
+
+
+def test_policy_rules_match_exact_catalog_provider_product_aliases():
+    policy = LicensePolicy("review/1", (
+        LicenseRule("pit-rule", "pit", UseCategory.AGGREGATES, RuleStatus.RESTRICTED),
+    ))
+    matched = LicensePolicy("review/1", policy_rules_for_sources(policy, ("hud/pit",)))
+    assert evaluate_use(matched, ("hud/pit",), "aggregates").effective_action == "withhold"
+    unrelated = LicensePolicy(
+        "review/1", policy_rules_for_sources(policy, ("local/hha_pit_override",))
+    )
+    assert evaluate_use(
+        unrelated, ("local/hha_pit_override",), "aggregates"
+    ).effective_action == "allow"
+
+
+def test_license_rules_json_loads_frozen_policy(tmp_path):
+    import json
+
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps({
+        "schema_version": "license-rules/1",
+        "policy_version": "review-2026-12",
+        "rules": [{"rule_id": "r1", "source_id": "source-a", "use": "aggregates",
+                   "status": "conditional",
+                   "conditions": [{"condition_id": "credit", "description": "Credit source.",
+                                   "satisfied": True, "basis": "report citation"}]}],
+    }))
+    policy = load_license_rules(path)
+    assert policy.policy_version == "review-2026-12"
+    assert evaluate_use(policy, ("source-a",), "aggregates").effective_action == "allow"
+
+
+def test_permission_record_recomputes_frozen_policy_and_binds_evidence_hash():
+    reviewed = LicensePolicy("review/1", (
+        LicenseRule("reviewed-allow", "source-a", UseCategory.AGGREGATES,
+                    RuleStatus.ALLOWED,
+                    evidence=(RedistributionEvidence(
+                        "https://example.org/terms", "2026-12-26", "exact product",
+                        "a" * 64,
+                    ),)),
+    ))
+    source = PermissionSource(
+        RedistributionStatus.RESTRICTED, RedistributionStatus.RESTRICTED,
+        PermissionTermsOrigin.CATALOG,
+    )
+    record = permission_record(
+        [ArtifactLineage("results/table.json", ("source-a",), ArtifactScope.AGGREGATE)],
+        {"source-a": source}, license_policy=reviewed,
+    )
+    assert record.artifacts[0].written_disposition.value == "withheld"
+    serialized = record.to_dict()
+    restored = PermissionRecord.from_dict(serialized)
+    assert restored.license_policy.rules[1].evidence[0].evidence_sha256 == "a" * 64
+
+    tampered = dict(serialized)
+    tampered["license_policy"] = {
+        **serialized["license_policy"],
+        "rules": [serialized["license_policy"]["rules"][-1]],
+    }
+    with pytest.raises(ResultContractError, match="frozen license policy"):
+        PermissionRecord.from_dict(tampered)
 
 @pytest.mark.parametrize(
     "path",
