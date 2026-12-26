@@ -50,11 +50,76 @@ and state-year p at printed precision. Confirm the original specification
 and count handling independently before changing the workflow. A claim at
 the 1% threshold remains sensitive to the inference convention.
 
+The prepared poverty panels also support an opt-in model check,
+`tests/test_historical_core_rent.py`. It compares MSA-year membership, slopes,
+clustered standard errors, Results cluster-t p-values, and integrity/replay for
+the population and population-plus-poverty models. Explicit-dummy statsmodels
+fits are checked alongside Results for sample membership and slopes. Their
+clustered standard errors use different finite-sample corrections, and their
+normal-tail p-values are recorded separately from Results' cluster-t p-values.
+Run it with
+`HHPLAB_HISTORICAL_CORE_RENT_DIR` set to the private
+`poverty_longitudinal` directory and
+`HHPLAB_HISTORICAL_CORE_RENT_OUTPUTS` set to a new or empty private directory:
+
+```bash
+HHPLAB_HISTORICAL_CORE_RENT_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2/poverty_longitudinal" \
+HHPLAB_HISTORICAL_CORE_RENT_OUTPUTS="$HOME/HHP-Output/core-rent-results-check-fresh" \
+.venv/bin/pytest -q tests/test_historical_core_rent.py
+```
+
+The output directory receives Results bundles and a model/sample comparison
+JSON. A separate test checks that the candidate counts equal truncated
+allocations and then restores fractional allocations for the top 50.
+It verifies both sets of printed benchmark slopes, standard errors and
+normal-tail significance on unchanged keys. The first model difference
+in the controlled replay is omission of population growth. On the integer
+sample, adding it alone moves normal p below .01, while Results p remains
+above .01. Retain the positive association at 5% and avoid a 1% claim
+under Results. The tests check the reconstructed candidate panels and cannot establish
+that their original source keys or PIT count precision match the retained
+historical inputs.
+
+## Prepared IRS and rent-growth comparisons
+
+For a fresh comparison from the repository root, set `V` to the private
+`historical-vintage-0kEk7xG2` directory and `D` to a new private output
+directory. These tests retain their private Results bundles and evidence.
+
+```bash
+HHPLAB_HISTORICAL_IRS_DIR="$V/irs_migration_pooled" \
+HHPLAB_HISTORICAL_IRS_OUTPUTS="$D/irs" \
+HHPLAB_HISTORICAL_R2_DIR="$V" HHPLAB_HISTORICAL_R2_OUTPUTS="$D/r2" \
+.venv/bin/pytest -q tests/test_historical_irs.py tests/test_historical_r2.py
+```
+
+All 15 IRS income models use the same 959 observations across 137 metros.
+The five specifications each use year, region-by-year and state-by-year
+effects in turn. Across 33 coefficient rows, including population growth,
+the absolute slope and standard error differences from the full-precision
+reference parquet are below 1e-10. The shift from normal to cluster-t tails
+changes no 5% decisions. For example, in the joint state-by-year model the
+inflow term moves from p=.04051 to .04243. The separate outflow model
+moves from .000073 to .000118, so a claim at .0001 would change.
+The historical outflow robustness family still requires separate comparison.
+
+Each of the five rent-growth regressions uses the same 281 observations
+from 106 metros in 2016–2018. The first model represents year effects with
+explicit 2017 and 2018 indicators and an intercept. The others absorb year
+effects. Their ordered R² values round to .067, .242, .492, .526 and .589.
+Results omits adjusted R². Computing it independently with the rank of
+the complete design reproduces the retained values, including .554281
+for the last model. See coclab-e5g8g.47.
+
+Both checks compare exact included keys and verify the bundles offline.
+They use prepared frames. Assembly of the source panels, coverage reports
+and upstream provenance still need end-to-end recipe verification.
+
 ## Exact next steps
 
 1. Treat the reconstructed top-50/top-150 panels as provisional candidates. Rerun the historical IV specifications on them and compare exact samples, estimates, standard errors, first-stage diagnostics, and AR sets with the retained report. Keep the earlier missing-file attempt as a separate run record; no original-file identity has been proved.
-2. For core rent shock, reconcile the retained/current base panel and estimation inputs; rerun after identifying the cause of the two documented coefficient/SE differences.
-3. Compare retained and current IRS/R² tables row by row, including sample keys, model order, schemas, and values; record any unrounded differences in the private manifest.
+2. Verify historical population controls and count precision before adopting a replacement for the core rent shock study. Preserve the separate sensitivity check.
+3. Verify the remaining IRS outflow checks, rent-growth coverage and adjusted R² report, and source lineage from the CLI.
 4. Keep raw inputs, numerical tables, manifests, and hashes under the private output root. Publish only reviewed qualitative status here; follow the manifest and regeneration conventions in `docs/historical-baselines.md`.
 
 No workflow in this note is certified byte-for-byte equivalent. IRS and R²

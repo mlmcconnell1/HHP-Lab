@@ -29,6 +29,41 @@ The private `roundtrip-evidence.json` records panel and manifest digests, bundle
 membership hashes, estimates, standard errors, p-values, significance claims,
 and verification status. It is intentionally outside the repository.
 
+## Lag eligibility and sensitivity
+
+The [original screen](overdose_homelessness_lag_screen.md) distinguishes
+previous observations from adjacent years. In the B2020 candidate root,
+the levels artifact has 750 unique MSA-years for 2020 and 2022–25. A key
+intersection with the same MSA at year minus one reproduces the 450 FD
+keys exactly (2023–25). Requiring a second adjacent predecessor leaves
+300 keys (2024–25) before coverage and model-specific exclusions.
+
+The PSH levels helper uses the previous observed year. Of 372 included
+rows, 98 use 2020 PSH with 2022 outcomes. To isolate this gap, run
+`analyze_overdose_psh_state_year_robustness.fit_spec` on the full levels
+frame and again on `frame.loc[frame.year_gap.eq(1)]` for each entry in
+`SPECS`. This filters already constructed lags. Do not recompute them
+after dropping years. Using the historical covariance and tails gives
+the following comparison.
+
+| PSH specification | Previous observation, n / slope / p | Adjacent years only, n / slope / p |
+|---|---|---|
+| Levels, year effects | 372 / .09348 / .07949 | 274 / .09567 / .11189 |
+| Levels, state-year effects | 372 / .01875 / .56110 | 274 / .04101 / .37398 |
+| FD, year effects | 175 / .10150 / .06443 | 175 / .10150 / .06443 |
+| FD, state-year effects | 175 / .03851 / .42982 | 175 / .03851 / .42982 |
+
+The levels year-effects comparison crosses .10. All four stay above .05.
+The FD models already enforce two adjacent transitions. Preserve the mixed
+gap label in historical comparisons. The 274-row sensitivity isolates just
+the current gap and does not reproduce the original study's separate B1
+screen for other outcomes. This check covers eligibility, not CLI assembly.
+
+The SHA-256 digests for `overdose_lag_levels.parquet` and
+`overdose_lag_fd.parquet` are respectively
+`685d009c091bc3d1d7f89b60d6868709d1631e64d603046b80dee6b4948a2245`
+and `48b4f8e8a24d51e1c81e024c115fbd6723a5583098f17623d18c77392f14020e`.
+
 ## Rerun
 
 Choose a new, empty private output directory for each run. Set the configured

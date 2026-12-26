@@ -71,3 +71,48 @@ panel, module artifacts, and HIC rollups are private under `$RUN_ROOT`;
 `reconstruct.py` records the candidate panel construction. Keep raw inputs,
 hash manifests, numerical tables, and future original-identity evidence in the
 private run area, not in this repository.
+
+## RecipeV2 parity test
+
+`tests/test_historical_correlations.py` exercises the Vera jail and HIC
+correlation comparison through the RecipeV2 Results correlation analysis. The
+opt-in test uses the prepared MSA panel and reference tables in the private
+historical evidence directory. Set `HHPLAB_HISTORICAL_VERA_DIR` to that
+directory and `HHPLAB_HISTORICAL_VERA_OUTPUT_ROOT` to a new private directory
+to run it. The output root must not already exist.
+
+The test compares the reference annual and pooled Pearson coefficients and
+pair counts for seven HIC bed measures against the Vera jail rate. Inputs are
+the positive per-capita measures after natural-log transformation. Zero or
+missing rates are excluded pairwise, matching the retained study's cleaning
+rule. RecipeV2 correlation analyses support these estimands directly, and the
+test verifies each generated bundle's integrity and reproducibility. This is
+candidate-input parity, not proof of original source identity.
+
+The Vera test compares exact pair membership by MSA and year for all 56
+annual and seven pooled rows. It independently checks the reference p-values
+with SciPy. RecipeV2 correlation output provides `n` and `r`.
+
+## Population adjustment and overdose comparison
+
+Run `tests/test_historical_partial.py` with `HHPLAB_HISTORICAL_PARTIAL_DIR`
+set to the same B2020 candidate directory and
+`HHPLAB_HISTORICAL_PARTIAL_OUTPUT_ROOT` set to a fresh private path.
+The test includes 35 annual and seven pooled overdose comparisons and
+seven pooled partial correlations for each study. Each category uses
+its own positive, complete log-rate pairs. For the partials, regress
+both log rates separately on an intercept and log population over that
+pair's rows. Feed the two residual columns to Results. Compare included
+keys, category labels, sample sizes, coefficients and bundle replay.
+Synthetic constant and all-missing groups must yield explicit undefined
+results.
+
+The independent p-value checks reproduce the retained two-sided Pearson
+calculation with n−2 degrees of freedom, including for the residuals.
+Allowing for the fitted population control instead gives n−3 for a
+classical partial correlation. Eleven of the 14 partial correlations
+meet the 5% threshold under either calculation, with no classification
+changes. Neither calculation models dependence among repeated metro
+observations. Interpret these as descriptive screens. Residual construction
+and p-value calculations still occur outside the recipe. Preserve them
+and their lineage before replacing either reference workflow.

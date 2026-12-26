@@ -87,6 +87,29 @@ with the run. The following procedure explains what was reconstructed.
 
 ### Boundary sensitivity and preferred comparison
 
+The cohort audit in `tests/test_historical_window.py` uses
+`HHPLAB_HISTORICAL_VINTAGE_DIR=$HOME/HHP-Output/historical-vintage-0kEk7xG2`.
+It checks every candidate MSA-year against the 2020 PEP ranking of the
+150-metro input. The top 50 agree with a separate non-PR contract-rent
+panel ranked by 2020 Census population. The next 100 are the complement
+of the top 50 in the reconstructed source. Their agreement with the split
+file is an internal check because the same source generated both files.
+Their 130 missing rent observations and 56 metros meeting 80% coverage in
+all ten years agree with the replication evidence. All top-50 rent values
+are present from 2015 onward in the included years. The 2025-08-05 DOJ
+snapshot marks 21 and 27 metros respectively. These labels are fixed across
+years and cannot establish policy status in an earlier year.
+
+The following SHA-256 values identify the candidate files only. Original
+source identity and approval of a replacement remain separate decisions.
+
+| Candidate file | SHA-256 |
+|---|---|
+| 150-metro source | `24b4d4ac4259524cc1be9cacfea5bd29ff6664e976d43b490fb8dd618f046802` |
+| Top 50, 2010–25 | `4b8539c529f2374ec9da5f13807a2f9eec70cd56726e38412882321d3b0b991e` |
+| Top 50, 2015–25 | `29c537e9566cb3497f80f0e74aed795e30d911672bcfc8a04319fb94757a8ed8` |
+| Ranks 51–150 | `2655717aad26a258e20be9ead3642621c39536e5751d94cd5dd597c343a51bd3` |
+
 The [Vera study note](../devdocs/vera_jail_hic_pit_correlations.md) specifies
 B2020 for HIC in 2015–2019, unlike the PIT panel's B2018. A fourth isolated
 run at `$HOME/HHP-Output/historical-vintage-0kEk7xG2` held the candidate

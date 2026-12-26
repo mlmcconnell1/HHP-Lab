@@ -49,6 +49,44 @@ all 25 years, excludes the 2000 base year from log changes and compares the
 24 remaining years by key. Both Pearson coefficients matched the reference
 within the same tolerance (annual 0.520868, cross-section 0.154582 rounded).
 
+## Private CLI trials with prepared inputs
+
+Run from the repository root with a fresh private output directory.
+
+```bash
+HHPLAB_HISTORICAL_VINTAGE_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2" \
+HHPLAB_HISTORICAL_CLI_OUTPUTS="$FRESH_PRIVATE_OUTPUT_ROOT" \
+.venv/bin/pytest -q tests/test_historical_prepared_cli.py
+```
+
+The test stages a separate project for each input. Each contains its own
+`recipe.yaml`, the input parquet and the Census 2023 MSA definitions.
+Identity resampling before the join supplies the missing intermediate.
+For the BPS cross-section, preparation adds 2014 as the explicit end of
+the 2010–2014 period and records the parent digest. It leaves the original
+cross-section untouched. For poverty, the annual panel needs no new key.
+Both tests invoke Results check, lock, private run and verify through the
+CLI. They require a matching lock, exact included keys and successful
+offline replay. The BPS correlation matches at 316 metros and the rent
+slope with population and poverty controls is 0.873345 on 1,364 rows.
+
+This probe exposes a lineage gap. The private run accepts an unregistered
+`hhplab/prepared_panel` product. The permissions record contains this
+generic source with default unknown terms. The observed lock match alone
+does not establish upstream parent identity. Before relying on this route,
+validate the preparation and parent digests, key uniqueness, expected
+columns and period, and propagate source-specific permissions and citations
+through the bundle. Keep these trials private. See coclab-e5g8g.43.
+
+The [prepared-panel working intent](../.elements/plans/prepared-panel.intent.json)
+assigns these responsibilities to existing modules. The adapter declares
+the contract. The input resolver checks actual bytes, parents, schema,
+keys and time semantics at preflight and execution. The planner binds
+declared digests and preparation details into the specification. The runner
+preserves column sources for permissions and citations. The verifier must
+distinguish verified parent bytes from a declaration that cannot be checked
+offline. This is a pinned design for the remaining work.
+
 ## Inference decisions for regenerated references
 
 Keep the historical helper outputs as the record of the original methods.
