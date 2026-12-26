@@ -1940,8 +1940,9 @@ def test_mpi_static_county_covariate_aggregates_to_msa_with_coverage_diagnostics
 
     result = pd.read_parquet(panel)
     assert result["year"].tolist() == [2024]
-    assert result["unauthorized_immigrant_population"].tolist() == pytest.approx([1_300.0])
-    assert result["unauthorized_immigrant_share_of_us_total"].tolist() == pytest.approx([0.013])
+    assert result[list(MPI_MEASURE_COLUMNS)].isna().all().all()
+    assert not result["mpi_coverage_complete"].any()
+    assert result["mpi_covered_county_fips"].tolist() == ["01001,01003"]
     assert result["source_estimate_year"].tolist() == [2023]
     assert result["coverage_ratio"].tolist() == pytest.approx([2 / 3])
     assert result["population_weight_denominator"].tolist() == pytest.approx([400.0])
@@ -1959,6 +1960,12 @@ def test_mpi_static_county_covariate_aggregates_to_msa_with_coverage_diagnostics
         "target_years": [2024],
     }
     assert provenance.extra["coverage_diagnostics"]["partial_target_count"] == 1
+    assert provenance.extra["mpi_msa_source_geography"]["definition"].startswith("OMB Bulletin")
+    with pytest.raises(ValueError, match="verified county coverage"):
+        aggregate_covariate_source(
+            MPI_SOURCE_ID, curated_path=curated, output_path=panel, target_geo="msa",
+            years=[2024], msa_definition_version="different_vintage",
+        )
 
     filtered_panel = aggregate_covariate_source(
         MPI_SOURCE_ID,
@@ -2464,19 +2471,75 @@ def test_county_covariate_msa_rollup_allows_missing_population_for_extensive_sum
     assert row["coverage_ratio"] == pytest.approx(1.0)
 
 
+@pytest.mark.parametrize(("msa", "name", "label", "members", "independent", "covered"), [
+    ("12700", "Barnstable Town, MA", "Barnstable Town MSA,++ Massachusetts",
+     ["25001"], [], 1),
+    ("49340", "Worcester, MA", "Worcester MSA,++ Massachusetts-Connecticut",
+     ["25027"], [], 1),
+    ("14460", "Boston-Cambridge-Newton, MA-NH",
+     "Boston-Cambridge-Newton MSA,++ Massachusetts-New Hampshire",
+     ["25009", "25017", "25021", "25023", "25025", "33015", "33017"], [], 5),
+    ("39300", "Providence-Warwick, RI-MA",
+     "Providence-Warwick MSA,++ Rhode Island-Massachusetts",
+     ["25005", "44001", "44003", "44005", "44007", "44009"], ["44007"], 2),
+    ("49340", "Worcester, MA", "Worcester MSA,++ Massachusetts-Connecticut",
+     ["25027"], ["25027"], 1),
+], ids=["barnstable", "worcester", "boston-partial", "providence-partial", "overlap"])
+def test_mpi_massachusetts_footprints(msa, name, label, members, independent, covered):
+    measure = "unauthorized_immigrant_population"
+    county = pd.DataFrame({"county_fips": ["06037", *independent], "year": 2024, measure: 100})
+    membership = pd.DataFrame({"msa_id": msa, "county_fips": members})
+    result = aggregate_county_covariate_to_msa(
+        county, measure_columns=[measure], measure_aggregations={measure: "extensive_sum"},
+        msa_definition_version="test", msa_county_membership=membership,
+        msa_definitions=pd.DataFrame({"msa_id": [msa], "msa_name": [name]}),
+        county_population=membership.assign(year=2024, population=500),
+        mpi_msa_rows=[{"county_label": label, "year": 2024, measure: 900}],
+    ).set_index("msa_id").loc[msa]
+    assert result["coverage_ratio"] == pytest.approx(covered / len(members))
+    assert result["population_weight_denominator"] == covered * 500
+    if covered == len(members):
+        assert result[measure] == (100 if independent else 900)
+        assert result[f"{measure}_source_count"] == 1
+    else:
+        assert pd.isna(result[measure])
+
+
+@pytest.mark.parametrize(("label", "group"), [
+    ("Suburban Denver Counties,+ Colorado", ["08014"]),
+    ("Group outside metro", ["08014", "08123"]),
+    ("Group overlaps county", ["08031", "08014"]),
+])
+def test_mpi_incompatible_county_group_cannot_complete_metro(label, group):
+    measure = "unauthorized_immigrant_population"
+    membership = pd.DataFrame({"msa_id": "19740", "county_fips": ["08031", "08014"]})
+    result = aggregate_county_covariate_to_msa(
+        pd.DataFrame({"county_fips": ["08031"], "year": [2024], measure: [100]}),
+        measure_columns=[measure], measure_aggregations={measure: "extensive_sum"},
+        msa_definition_version="test", msa_county_membership=membership,
+        county_population=membership.assign(year=2024, population=500),
+        mpi_multi_county_rows=[{
+            "county_label": label, "year": 2024, "member_county_fips": group, measure: 900,
+        }],
+    ).iloc[0]
+    assert result["coverage_ratio"] == 0.5
+    assert result["mpi_multi_county_source_row_count"] == 0
+    assert pd.isna(result[measure])
+
+
 def test_mpi_native_msa_rows_fill_missing_msa_covariate_rows() -> None:
-    """Recover MPI native MSA rows when they uniquely match the MSA definition name."""
+    """Boston's MA observation and two independent NH counties complete the target."""
     county = pd.DataFrame(
         {
-            "county_fips": ["06037"],
-            "year": [2024],
-            "unauthorized_immigrant_population": [1_101_000],
+            "county_fips": ["06037", "33015", "33017"],
+            "year": [2024] * 3,
+            "unauthorized_immigrant_population": [1_101_000, 100, 200],
         }
     )
     membership = pd.DataFrame(
         {
-            "msa_id": ["31080", "14460", "14460"],
-            "county_fips": ["06037", "25025", "25017"],
+            "msa_id": ["31080"] + ["14460"] * 7,
+            "county_fips": ["06037", "25009", "25017", "25021", "25023", "25025", "33015", "33017"],
         }
     )
     definitions = pd.DataFrame(
@@ -2490,9 +2553,9 @@ def test_mpi_native_msa_rows_fill_missing_msa_covariate_rows() -> None:
     )
     population = pd.DataFrame(
         {
-            "county_fips": ["06037", "25025", "25017"],
-            "year": [2024, 2024, 2024],
-            "population": [9_700_000.0, 700_000.0, 1_600_000.0],
+            "county_fips": membership["county_fips"],
+            "year": [2024] * len(membership),
+            "population": [9_700_000.0] + [500_000.0] * 7,
         }
     )
 
@@ -2517,13 +2580,13 @@ def test_mpi_native_msa_rows_fill_missing_msa_covariate_rows() -> None:
 
     by_msa = result.set_index("msa_id")
     assert set(by_msa.index) == {"14460", "31080"}
-    assert by_msa.loc["14460", "unauthorized_immigrant_population"] == pytest.approx(301_000)
-    assert by_msa.loc["14460", "county_count"] == 2
-    assert by_msa.loc["14460", "membership_county_count"] == 2
+    assert by_msa.loc["14460", "unauthorized_immigrant_population"] == 301_000 + 100 + 200
+    assert by_msa.loc["14460", "county_count"] == 7
+    assert by_msa.loc["14460", "membership_county_count"] == 7
     assert by_msa.loc["14460", "coverage_ratio"] == pytest.approx(1.0)
-    assert by_msa.loc["14460", "population_weight_denominator"] == pytest.approx(2_300_000)
+    assert by_msa.loc["14460", "population_weight_denominator"] == 7 * 500_000
     assert by_msa.loc["14460", "mpi_msa_source_row_count"] == 1
-    assert by_msa.loc["14460", "unauthorized_immigrant_population_source_count"] == 1
+    assert by_msa.loc["14460", "unauthorized_immigrant_population_source_count"] == 3
     assert by_msa.loc["14460", "source_estimate_year"] == 2023
     assert by_msa.loc["14460", "static_year_policy"] == "carry_forward"
 
@@ -2581,10 +2644,11 @@ def test_mpi_native_msa_rows_use_state_qualifier_for_duplicate_names() -> None:
     by_msa = result.set_index("msa_id")
     assert set(by_msa.index) == {"31080", "44140"}
     assert "44100" not in by_msa.index
-    assert by_msa.loc["44140", "unauthorized_immigrant_population"] == pytest.approx(11_000)
-    assert by_msa.loc["44140", "population_weight_denominator"] == pytest.approx(465_000)
-    assert by_msa.loc["44140", "coverage_ratio"] == pytest.approx(1.0)
-    assert by_msa.loc["44140", "mpi_msa_source_row_count"] == 1
+    assert pd.isna(by_msa.loc["44140", "unauthorized_immigrant_population"])
+    assert by_msa.loc["44140", "mpi_native_status"] == "outside_target"
+    assert by_msa.loc["44140", "mpi_native_county_fips"] == "25013,25015"
+    assert by_msa.loc["44140", "coverage_ratio"] == 0
+    assert by_msa.loc["44140", "mpi_msa_source_row_count"] == 0
 
 
 def test_mpi_msa_aggregate_rejects_stale_preview_only_msa_provenance(

@@ -104,6 +104,21 @@ geography, coverage window, and aggregation rules.
 | `mpi_unauthorized_immigrants` | Migration Policy Institute | unauthorized immigrant estimates | county | 2023 snapshot |
 | `irs_soi_migration` | IRS | county-to-county migration flows | county | 2011-ongoing (~2-year lag) |
 
+For MPI metro analysis, use rows with `mpi_coverage_complete=true`. The two
+estimate columns stay null when the contributing counties do not cover the
+target metro exactly. `coverage_ratio` measures the fraction of member counties
+covered. `mpi_covered_county_fips` lists them. Carrying the 2023 snapshot
+forward to a later panel year does not change the estimate year.
+
+The [MPI workbook](https://www.migrationpolicy.org/research/unauthorized-immigrants-us-2025-fact-sheet)
+limits its five Massachusetts metro rows to the in-state portion of the
+[2013 OMB definitions](https://obamawhitehouse.archives.gov/sites/default/files/omb/bulletins/2013/b-13-01.pdf)
+(county sheet, note `++`). Under the 2023 definitions, Barnstable Town and
+Worcester match. Boston and Providence need additional counties. Springfield's
+source footprint includes Hampshire County, outside the target. The suburban
+Denver group includes parts of counties (note `+`) and is excluded.
+Rebuild older MPI metro caches in a fresh output directory before analysis.
+
 For California, stage the [CDE annual files](https://www.cde.ca.gov/ds/ad/fileshse.asp)
 under their original names, such as `hse2324.txt`. Pass one file or its directory.
 

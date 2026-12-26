@@ -63,6 +63,18 @@ __all__ = [
 ]
 
 PRISM_TMIN_SOURCE_ID = "prism_tmin_january"
+# MPI mid-2023 county sheet, note ++. OMB Bulletin 13-01, List 2,
+# restricted to Massachusetts even where the label names a second state.
+MPI_MA_FOOTPRINTS = {
+    "Boston-Cambridge-Newton MSA,++ Massachusetts-New Hampshire":
+        ("25009", "25017", "25021", "25023", "25025"),
+    "Worcester MSA,++ Massachusetts-Connecticut": ("25027",),
+    "Providence-Warwick MSA,++ Rhode Island-Massachusetts": ("25005",),
+    "Springfield MSA,++ Massachusetts": ("25013", "25015"),
+    "Barnstable Town MSA,++ Massachusetts": ("25001",),
+}
+MPI_MSA_POLICY = "complete_disjoint_counties_v1"
+MPI_PARTIAL_DENVER = "Suburban Denver Counties,+ Colorado"
 STATIC_COVARIATE_SOURCE_YEARS = {
     MPI_SOURCE_ID: MPI_ESTIMATE_YEAR,
     SAIZ_SOURCE_ID: SAIZ_ESTIMATE_YEAR,
@@ -165,6 +177,15 @@ def aggregate_covariate_source(
             output_dir=output_dir,
         )
     if destination.exists() and not force:
+        if source_id == MPI_SOURCE_ID and target_geo == "msa":
+            cached = read_provenance(destination)
+            if (cached is None or cached.extra.get("mpi_msa_policy") != MPI_MSA_POLICY
+                    or cached.extra.get("msa_definition_version") != msa_definition_version
+                    or cached.extra.get("years") != requested_years):
+                raise ValueError(
+                    "MPI metro cache lacks matching verified county coverage. "
+                    "Choose a new output path or preserve the old file before using --force."
+                )
         return destination
 
     df = pd.read_parquet(input_path)
@@ -299,6 +320,14 @@ def aggregate_covariate_source(
             "input_provenance": input_provenance.to_dict() if input_provenance else None,
             "coverage_diagnostics": _coverage_diagnostics(result),
             **({
+                "mpi_msa_policy": MPI_MSA_POLICY,
+                "mpi_msa_source_geography": {
+                    "definition": "OMB Bulletin 13-01, Massachusetts portion only",
+                    "url": "https://obamawhitehouse.archives.gov/sites/default/files/"
+                           "omb/bulletins/2013/b-13-01.pdf",
+                    "county_fips_by_label": MPI_MA_FOOTPRINTS,
+                    "excluded_partial_counties": [MPI_PARTIAL_DENVER],
+                },
                 "single_source_rows": {
                     name: int(result[f"{name}_source_count"].eq(1).sum())
                     for name in MPI_MEASURE_COLUMNS if f"{name}_source_count" in result
@@ -1078,6 +1107,11 @@ def aggregate_county_covariate_to_msa(
     county = df[["county_fips", "year", *measure_columns, *optional_lineage_columns]].copy()
     county["county_fips"] = county["county_fips"].astype("string").str.zfill(5)
     county["year"] = pd.to_numeric(county["year"], errors="coerce").astype("Int64")
+    mpi_columns = set(measure_columns).intersection(MPI_MEASURE_COLUMNS)
+    if mpi_columns:
+        if county.duplicated(["county_fips", "year"]).any():
+            raise ValueError("Duplicate MPI county-year observations. Check input geography.")
+        county = county.dropna(subset=sorted(mpi_columns))
     source_counties = set(county["county_fips"].dropna().astype(str))
     ct_alignment = _ct_legacy_to_planning_alignment_map(
         membership=membership,
@@ -1184,7 +1218,6 @@ def aggregate_county_covariate_to_msa(
         membership_counts=membership_counts,
         membership_counties_by_msa=membership_counties_by_msa,
         population=population,
-        source_counties=source_counties,
         msa_definition_version=msa_definition_version,
     )
     _apply_mpi_msa_rows(
@@ -1200,7 +1233,16 @@ def aggregate_county_covariate_to_msa(
     )
 
     for row in rows:
-        row.pop("_covered_county_fips", None)
+        covered = row.pop("_covered_county_fips", set())
+        if mpi_columns:
+            target = membership_counties_by_msa.get(row["msa_id"], set())
+            row["mpi_covered_county_fips"] = ",".join(sorted(covered))
+            row["mpi_coverage_complete"] = bool(target) and covered == target
+            for column in mpi_columns:
+                row.setdefault(f"{column}_source_count", 0)
+                if not row["mpi_coverage_complete"]:
+                    # Keep diagnostics without reporting partial sums as metro totals.
+                    row[column] = float("nan")
     return pd.DataFrame(rows)
 
 
@@ -1214,7 +1256,6 @@ def _apply_mpi_multi_county_msa_rows(
     membership_counts: dict[str, int],
     membership_counties_by_msa: dict[str, set[str]],
     population: pd.DataFrame,
-    source_counties: set[str],
     msa_definition_version: str,
 ) -> None:
     if not mpi_multi_county_rows:
@@ -1222,13 +1263,18 @@ def _apply_mpi_multi_county_msa_rows(
     county_to_msa = membership.set_index("county_fips")["msa_id"].astype(str).to_dict()
     population_lookup = population.set_index(["county_fips", "year"])["population"].to_dict()
     for source_row in mpi_multi_county_rows:
-        member_counties = sorted(
-            {str(value).zfill(5) for value in source_row.get("member_county_fips", [])}
-        )
-        if not member_counties or any(county in source_counties for county in member_counties):
+        # Note + includes portions of six counties, even if a future parser
+        # resolves their names to whole-county FIPS.
+        if source_row.get("county_label") == MPI_PARTIAL_DENVER or any(
+            pd.isna(source_row.get(name)) for name in measure_columns
+        ):
             continue
-        msa_ids = {county_to_msa.get(county) for county in member_counties}
-        msa_ids.discard(None)
+        member_counties = {
+            str(value).zfill(5) for value in source_row.get("member_county_fips") or []
+        }
+        if not member_counties:
+            continue
+        msa_ids = {county_to_msa[c] for c in member_counties if c in county_to_msa}
         if len(msa_ids) != 1:
             continue
         year = int(source_row.get("year", MPI_ESTIMATE_YEAR))
@@ -1247,7 +1293,7 @@ def _apply_mpi_multi_county_msa_rows(
                 "membership_county_count": int(membership_counts.get(msa_id, 0)),
                 "definition_version": msa_definition_version,
                 "unmatched_source_county_count": 0,
-                "coverage_ratio": pd.NA,
+                "coverage_ratio": 0.0,
                 "mpi_multi_county_source_row_count": 0,
                 "mpi_msa_source_row_count": 0,
             }
@@ -1255,6 +1301,15 @@ def _apply_mpi_multi_county_msa_rows(
                 row[column] = 0.0
             rows.append(row)
             row_by_key[key] = row
+        for column in ("source_estimate_year", "static_year_policy"):
+            if column in source_row:
+                row[column] = source_row[column]
+        if not member_counties <= membership_counties_by_msa[msa_id]:
+            row["mpi_excluded_group"] = "outside_target"
+            continue
+        if row["_covered_county_fips"].intersection(member_counties):
+            row["mpi_excluded_group"] = "overlap"
+            continue
         for column in measure_columns:
             previous = row.get(column)
             row[column] = (0.0 if pd.isna(previous) else float(previous)) + float(
@@ -1263,33 +1318,16 @@ def _apply_mpi_multi_county_msa_rows(
             if column in MPI_MEASURE_COLUMNS:
                 counter = f"{column}_source_count"
                 row[counter] = int(row.get(counter, 0)) + 1
-        covered_counties = row.setdefault("_covered_county_fips", set())
-        if not isinstance(covered_counties, set):
-            covered_counties = set()
-            row["_covered_county_fips"] = covered_counties
-        eligible_counties = [
-            county
-            for county in member_counties
-            if county in membership_counties_by_msa.get(msa_id, set())
-        ]
-        newly_covered_counties = [
-            county for county in eligible_counties if county not in covered_counties
-        ]
-        row["population_weight_denominator"] = float(
-            row.get("population_weight_denominator") or 0.0
-        ) + float(
-            sum(population_lookup.get((county, year), 0.0) for county in newly_covered_counties)
+        covered_counties = row["_covered_county_fips"]
+        row["population_weight_denominator"] += sum(
+            population_lookup.get((county, year), 0.0) for county in sorted(member_counties)
         )
-        covered_counties.update(newly_covered_counties)
+        covered_counties.update(member_counties)
         row["county_count"] = len(covered_counties)
         row["mpi_multi_county_source_row_count"] = int(
             row.get("mpi_multi_county_source_row_count") or 0
         ) + 1
-        row["coverage_ratio"] = (
-            min(row["county_count"] / row["membership_county_count"], 1.0)
-            if row["membership_county_count"]
-            else pd.NA
-        )
+        row["coverage_ratio"] = row["county_count"] / row["membership_county_count"]
 
 
 def _apply_mpi_msa_rows(
@@ -1309,13 +1347,21 @@ def _apply_mpi_msa_rows(
     msa_lookup = _unique_msa_name_lookup(definitions)
     population_lookup = population.set_index(["county_fips", "year"])["population"].to_dict()
     for source_row in mpi_msa_rows:
-        lookup_keys = _mpi_msa_label_lookup_keys(str(source_row.get("county_label") or ""))
+        label = str(source_row.get("county_label") or "")
+        footprint = set(MPI_MA_FOOTPRINTS.get(label, ()))
+        if (not footprint or source_row.get("state_name", "Massachusetts") != "Massachusetts"
+                or source_row.get("source_estimate_year", MPI_ESTIMATE_YEAR) != MPI_ESTIMATE_YEAR
+                or any(pd.isna(source_row.get(name)) for name in measure_columns)):
+            continue
+        lookup_keys = _mpi_msa_label_lookup_keys(label)
         msa_id = next((msa_lookup[key] for key in lookup_keys if key in msa_lookup), None)
         if msa_id is None:
             continue
         year = int(source_row.get("year", MPI_ESTIMATE_YEAR))
         key = (msa_id, year)
         member_counties = membership_counties_by_msa.get(msa_id, set())
+        if not member_counties:
+            continue
         row = row_by_key.get(key)
         if row is None:
             row = {
@@ -1326,24 +1372,38 @@ def _apply_mpi_msa_rows(
                 "definition_version": msa_definition_version,
                 "unmatched_source_county_count": 0,
                 "mpi_multi_county_source_row_count": 0,
+                "mpi_msa_source_row_count": 0,
+                "_covered_county_fips": set(),
+                "population_weight_denominator": 0.0,
+                "county_count": 0,
+                "membership_county_count": membership_counts[msa_id],
+                "coverage_ratio": 0.0,
             }
             rows.append(row)
             row_by_key[key] = row
-        for column in measure_columns:
-            row[column] = float(source_row[column])
-            if column in MPI_MEASURE_COLUMNS:
-                row[f"{column}_source_count"] = 1
         for column in ("source_estimate_year", "static_year_policy"):
             if column in source_row:
                 row[column] = source_row[column]
-        row["_covered_county_fips"] = set(member_counties)
-        row["population_weight_denominator"] = float(
-            sum(population_lookup.get((county, year), 0.0) for county in member_counties)
+        covered = row["_covered_county_fips"]
+        row["mpi_native_county_fips"] = ",".join(sorted(footprint))
+        if not footprint <= member_counties:
+            row["mpi_native_status"] = "outside_target"
+            continue
+        if footprint & covered:
+            row["mpi_native_status"] = "overlap"
+            continue
+        row["mpi_native_status"] = "combined" if covered else "native"
+        for column in measure_columns:
+            row[column] = float(row.get(column, 0)) + float(source_row[column])
+            counter = f"{column}_source_count"
+            row[counter] = int(row.get(counter, 0)) + 1
+        covered.update(footprint)
+        row["population_weight_denominator"] += sum(
+            population_lookup.get((county, year), 0.0) for county in sorted(footprint)
         )
-        row["county_count"] = len(member_counties)
-        row["membership_county_count"] = int(membership_counts.get(msa_id, 0))
-        row["coverage_ratio"] = 1.0 if row["membership_county_count"] else pd.NA
-        row["mpi_msa_source_row_count"] = int(row.get("mpi_msa_source_row_count") or 0) + 1
+        row["county_count"] = len(covered)
+        row["coverage_ratio"] = len(covered) / len(member_counties)
+        row["mpi_msa_source_row_count"] += 1
 
 
 def _unique_msa_name_lookup(definitions: pd.DataFrame) -> dict[str, str]:
