@@ -1,6 +1,7 @@
 """TIGER/Line tract geometry ingestion."""
 
 import hashlib
+import io
 import logging
 import re
 import tempfile
@@ -12,11 +13,17 @@ import click
 import geopandas as gpd
 import httpx
 import pandas as pd
+import pyarrow.parquet as pq
 
 from hhplab.geographies.boundaries.census.urls import CENSUS_TIGER_BASE
 from hhplab.registry.source_registry import check_source_changed, register_source
 from hhplab.storage.paths import curated_dir
-from hhplab.storage.raw_snapshot import hash_zip_contents, persist_file_snapshot
+from hhplab.storage.provenance import PROVENANCE_KEY, ProvenanceBlock
+from hhplab.storage.raw_snapshot import (
+    hash_zip_contents,
+    persist_file_snapshot,
+    write_file_acquisition,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +155,7 @@ def _download_state_tracts(
         raise
 
     raw_content = response.content
+    downloaded_at = datetime.now(UTC).isoformat()
     zip_path.write_bytes(raw_content)
 
     # Extract and read
@@ -161,7 +169,9 @@ def _download_state_tracts(
     if not shp_files:
         return None, None
 
-    return gpd.read_file(shp_files[0]), raw_content
+    gdf = gpd.read_file(shp_files[0])
+    gdf.attrs["downloaded_at"] = downloaded_at
+    return gdf, raw_content
 
 
 def _download_state_tracts_2000(
@@ -183,6 +193,7 @@ def _download_state_tracts_2000(
         raise
 
     raw_content = response.content
+    downloaded_at = datetime.now(UTC).isoformat()
     zip_path.write_bytes(raw_content)
 
     extract_dir = tmpdir / state_fips
@@ -195,7 +206,9 @@ def _download_state_tracts_2000(
     if not shp_files:
         return None, None
 
-    return gpd.read_file(shp_files[0]), raw_content
+    gdf = gpd.read_file(shp_files[0])
+    gdf.attrs["downloaded_at"] = downloaded_at
+    return gdf, raw_content
 
 
 def download_tiger_tracts(
@@ -229,6 +242,7 @@ def download_tiger_tracts(
     all_content = []  # Collect all raw content for combined hash
     total_size = 0
     raw_paths: list[Path] = []
+    file_acquisitions: list[dict[str, str]] = []
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmppath = Path(tmpdir)
@@ -265,7 +279,17 @@ def download_tiger_tracts(
                                 raw_root=raw_root,
                             )
                             raw_paths.append(raw_path)
-                return _finalize_tract_download(year, gdfs, all_content, total_size, raw_paths)
+                            file_acquisitions.append(
+                                write_file_acquisition(
+                                    raw_path,
+                                    source_url=_tract_2000_url(state_fips),
+                                    downloaded_at=gdf.attrs["downloaded_at"],
+                                    raw_content=raw_content,
+                                )
+                            )
+                result = _finalize_tract_download(year, gdfs, all_content, total_size, raw_paths)
+                result[0].attrs["file_acquisitions"] = file_acquisitions
+                return result
 
             if show_progress:
                 states = click.progressbar(
@@ -293,8 +317,18 @@ def download_tiger_tracts(
                             raw_root=raw_root,
                         )
                         raw_paths.append(raw_path)
+                        file_acquisitions.append(
+                            write_file_acquisition(
+                                raw_path,
+                                source_url=_tract_url(year, state_fips),
+                                downloaded_at=gdf.attrs["downloaded_at"],
+                                raw_content=raw_content,
+                            )
+                        )
 
-    return _finalize_tract_download(year, gdfs, all_content, total_size, raw_paths)
+    result = _finalize_tract_download(year, gdfs, all_content, total_size, raw_paths)
+    result[0].attrs["file_acquisitions"] = file_acquisitions
+    return result
 
 
 def _finalize_tract_download(
@@ -371,7 +405,19 @@ def save_tracts(gdf: gpd.GeoDataFrame, year: int = 2023) -> Path:
 
     curated_dir("tiger").mkdir(parents=True, exist_ok=True)
     output_path = curated_dir("tiger") / tract_filename(year)
-    gdf.to_parquet(output_path, index=False)
+    # Preserve GeoPandas' geometry metadata when adding the acquisition record.
+    buffer = io.BytesIO()
+    gdf.to_parquet(buffer, index=False)
+    table = pq.read_table(buffer)
+    provenance = ProvenanceBlock(
+        tract_vintage=str(year), geo_type="tract",
+        extra={
+            "raw_sha256": gdf.attrs.get("raw_sha256"),
+            "file_acquisitions": gdf.attrs.get("file_acquisitions", []),
+        },
+    )
+    metadata = {**(table.schema.metadata or {}), PROVENANCE_KEY: provenance.to_json().encode()}
+    pq.write_table(table.replace_schema_metadata(metadata), output_path)
     return output_path
 
 
@@ -402,6 +448,7 @@ def ingest_tiger_tracts(
         show_progress=show_progress,
         raw_root=raw_root,
     )
+    gdf.attrs["raw_sha256"] = combined_sha256
     output_path = save_tracts(gdf, year)
 
     # Check for upstream changes
@@ -433,6 +480,7 @@ def ingest_tiger_tracts(
         file_size=total_size,
         local_path=raw_dir,
         metadata={
+            "file_acquisitions": gdf.attrs.get("file_acquisitions", []),
             "year": year,
             "vintage": str(year),
             "data_source": "US Census Bureau",

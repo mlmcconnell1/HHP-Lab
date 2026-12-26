@@ -28,6 +28,8 @@ from hhplab.storage.paths import raw_root as _raw_root
 
 logger = logging.getLogger(__name__)
 
+ACQUISITION_METADATA_SUFFIX = ".acquisition.json"
+
 RAW_DATA_ROOT = Path("data/raw")  # deprecated; prefer _raw_root()
 
 
@@ -190,6 +192,65 @@ def persist_file_snapshot(
         dest_path, byte_size, sha256_hex[:12],
     )
     return dest_path, sha256_hex, byte_size
+
+
+def write_file_acquisition(
+    path: Path,
+    *,
+    source_url: str,
+    downloaded_at: str,
+    raw_content: bytes,
+) -> dict[str, str]:
+    """Persist exact-byte acquisition evidence beside a raw snapshot.
+
+    This sidecar is kept separate from the downloaded bytes so the raw file's
+    digest and size remain unchanged. Callers can safely reuse the original
+    date when a later ingest reads the same cached bytes.
+    """
+    timestamp = datetime.fromisoformat(downloaded_at.replace("Z", "+00:00"))
+    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        raise ValueError("downloaded_at must include a UTC offset.")
+    if timestamp.utcoffset().total_seconds() != 0:
+        raise ValueError("downloaded_at must be a UTC timestamp.")
+    evidence = {
+        "path": str(path),
+        "source_url": source_url,
+        "file_sha256": hashlib.sha256(raw_content).hexdigest(),
+        "downloaded_at": timestamp.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+    }
+    sidecar = path.with_name(path.name + ACQUISITION_METADATA_SUFFIX)
+    sidecar.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return evidence
+
+
+def read_file_acquisition(path: Path, raw_content: bytes) -> dict[str, str] | None:
+    """Read cached acquisition evidence only when it matches exact raw bytes."""
+    sidecar = path.with_name(path.name + ACQUISITION_METADATA_SUFFIX)
+    if not sidecar.exists():
+        return None
+    try:
+        evidence = json.loads(sidecar.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(evidence, dict):
+        return None
+    if evidence.get("path") != str(path):
+        return None
+    if evidence.get("file_sha256") != hashlib.sha256(raw_content).hexdigest():
+        return None
+    try:
+        timestamp = datetime.fromisoformat(str(evidence["downloaded_at"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return None
+    if (
+        timestamp.tzinfo is None
+        or timestamp.utcoffset() is None
+        or timestamp.utcoffset().total_seconds() != 0
+    ):
+        return None
+    if not isinstance(evidence.get("source_url"), str):
+        return None
+    return evidence
 
 
 # ---------------------------------------------------------------------------

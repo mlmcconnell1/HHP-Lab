@@ -10,6 +10,7 @@ Documentation:
     https://www2.census.gov/geo/pdfs/maps-data/data/rel2020/tract/explanation_tab20_tract20_tract10.pdf
 """
 
+import hashlib
 import io
 import logging
 from datetime import UTC, datetime
@@ -78,6 +79,7 @@ def download_tract_relationship() -> tuple[pd.DataFrame, str, int, Path]:
         response = client.get(RELATIONSHIP_URL, follow_redirects=True)
         response.raise_for_status()
         raw_content = response.content
+        downloaded_at = datetime.now(UTC).isoformat()
 
     # Persist raw snapshot and compute hash
     # Year is "2020" — this is the 2020-vintage relationship file
@@ -136,6 +138,11 @@ def download_tract_relationship() -> tuple[pd.DataFrame, str, int, Path]:
 
     # Sort for consistent output
     result = result.sort_values(["tract_geoid_2010", "tract_geoid_2020"]).reset_index(drop=True)
+    result.attrs["source_provenance"] = {
+        "downloaded_at": downloaded_at,
+        "file_sha256": hashlib.sha256(raw_content).hexdigest(),
+        "raw_path": str(raw_path),
+    }
 
     return result, content_sha256, content_size, raw_path
 
@@ -160,6 +167,7 @@ def save_tract_relationship(df: pd.DataFrame) -> Path:
             "source_url": RELATIONSHIP_URL,
             "row_count": len(df),
             "ingested_at": datetime.now(UTC).isoformat(),
+            **df.attrs.get("source_provenance", {}),
         }
     )
 
@@ -215,6 +223,7 @@ def ingest_tract_relationship(force: bool = False) -> Path:
         file_size=content_size,
         local_path=str(raw_path),
         metadata={
+            **df.attrs.get("source_provenance", {}),
             "from_vintage": "2010",
             "to_vintage": "2020",
             "row_count": len(df),

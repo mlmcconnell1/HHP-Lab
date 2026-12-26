@@ -24,7 +24,13 @@ from hhplab.schema.columns import BLOCK_GEOMETRY_COLUMNS
 from hhplab.sources.census.ingest.decennial_tract_population import STATE_FIPS_CODES
 from hhplab.storage.paths import curated_dir
 from hhplab.storage.provenance import PROVENANCE_KEY, ProvenanceBlock
-from hhplab.storage.raw_snapshot import persist_file_snapshot, raw_dir, raw_path
+from hhplab.storage.raw_snapshot import (
+    persist_file_snapshot,
+    raw_dir,
+    raw_path,
+    read_file_acquisition,
+    write_file_acquisition,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +148,7 @@ def _download_state_blocks(
         time.sleep(float(attempt))
 
     raw_content = response.content
+    downloaded_at = datetime.now(UTC).isoformat()
     zip_path.write_bytes(raw_content)
     extract_dir = tmpdir / state_fips
     extract_dir.mkdir(exist_ok=True)
@@ -150,7 +157,9 @@ def _download_state_blocks(
     shp_files = list(extract_dir.glob("*.shp"))
     if not shp_files:
         return None, None, None
-    return gpd.read_file(shp_files[0]), raw_content, zip_path
+    gdf = gpd.read_file(shp_files[0])
+    gdf.attrs["downloaded_at"] = downloaded_at
+    return gdf, raw_content, zip_path
 
 
 def _read_state_blocks_from_zip(
@@ -316,6 +325,12 @@ def _fetch_or_load_state_blocks(
         _block_zip_name(year, state_fips),
         subdirs=(str(year), "blocks"),
         raw_root=raw_root,
+    )
+    write_file_acquisition(
+        persisted_path,
+        source_url=_block_url(year, state_fips),
+        downloaded_at=gdf.attrs["downloaded_at"],
+        raw_content=raw_content,
     )
     return gdf, raw_content, persisted_path
 
@@ -487,6 +502,12 @@ def download_block_geometry(
                     subdirs=(str(year), "blocks"),
                     raw_root=raw_root,
                 )
+                write_file_acquisition(
+                    raw_path,
+                    source_url=_block_url(year, state_fips),
+                    downloaded_at=gdf.attrs["downloaded_at"],
+                    raw_content=raw_content,
+                )
                 raw_paths.append(raw_path)
 
     if not gdfs:
@@ -598,6 +619,22 @@ def ingest_block_geometry(
             force=force,
         )
     )
+    file_acquisitions = []
+    for raw_file in raw_paths:
+        raw_content = raw_file.read_bytes()
+        evidence = read_file_acquisition(raw_file, raw_content)
+        source_url = _block_url(year, raw_file.name.split("_")[2])
+        if evidence is None or evidence["source_url"] != source_url:
+            file_acquisitions.append(
+                {
+                    "path": str(raw_file),
+                    "source_url": source_url,
+                    "file_sha256": hashlib.sha256(raw_content).hexdigest(),
+                    "downloaded_at": None,
+                }
+            )
+        else:
+            file_acquisitions.append(evidence)
     output_path = save_block_geometry_from_parts(
         sorted(_state_part_path(parts_dir, state_fips) for state_fips in row_counts),
         year,
@@ -606,6 +643,7 @@ def ingest_block_geometry(
         content_size=content_size,
         raw_paths=raw_paths,
         missing_state_fips=missing_state_fips,
+        file_acquisitions=file_acquisitions,
     )
 
     changed, details = check_source_changed(
@@ -641,6 +679,7 @@ def ingest_block_geometry(
             "missing_state_fips": missing_state_fips,
             "parts_dir": str(parts_dir),
             "state_row_counts": row_counts,
+            "file_acquisitions": file_acquisitions,
         },
     )
     return output_path
@@ -655,6 +694,7 @@ def save_block_geometry_from_parts(
     content_size: int | None = None,
     raw_paths: list[Path] | None = None,
     missing_state_fips: list[str] | None = None,
+    file_acquisitions: list[dict[str, str | None]] | None = None,
 ) -> Path:
     """Save canonical tabulation block geometry by streaming per-state parts."""
     output_path = get_block_geometry_output_path(year, output_dir)
@@ -669,6 +709,8 @@ def save_block_geometry_from_parts(
             "content_sha256": content_sha256,
             "content_size": content_size,
             "raw_paths": [str(path) for path in raw_paths or []],
+            "file_acquisitions": file_acquisitions or [],
+            "raw_sha256": content_sha256,
             "missing_state_fips": missing_state_fips or [],
             "part_paths": [str(path) for path in part_paths],
         },

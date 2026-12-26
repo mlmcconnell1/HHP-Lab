@@ -46,8 +46,57 @@ from hhplab.geographies.boundaries.census.ingest.urban_areas import (
     urban_area_source,
 )
 from hhplab.storage.provenance import PROVENANCE_KEY, read_provenance
+from hhplab.storage.raw_snapshot import write_file_acquisition
 
 runner = CliRunner()
+
+
+@pytest.mark.parametrize("state", ["01", "02"], ids=["matching-source", "wrong-source"])
+def test_block_ingest_reuses_cached_acquisition_evidence_in_registry(
+    monkeypatch, tmp_path, state
+) -> None:
+    raw_root = tmp_path / "raw"
+    raw_zip = raw_root / "tiger" / "2020" / "blocks" / "tl_2020_01_tabblock20.zip"
+    raw_zip.parent.mkdir(parents=True)
+    raw_bytes = b"cached-block-zip-bytes"
+    raw_zip.write_bytes(raw_bytes)
+    acquired_at = "2026-11-01T12:13:14Z"
+    write_file_acquisition(
+        raw_zip,
+        source_url=_block_url(2020, state),
+        downloaded_at=acquired_at,
+        raw_content=raw_bytes,
+    )
+    parts_dir = _block_geometry_parts_dir(2020, tmp_path / "curated")
+    _write_state_part(
+        normalize_block_geometry(_raw_block_gdf("01", "1234"), 2020),
+        _state_part_path(parts_dir, "01"),
+        hashlib.sha256(raw_bytes).hexdigest(),
+    )
+    registered = {}
+    monkeypatch.setattr(
+        tiger_blocks,
+        "check_source_changed",
+        lambda **_kwargs: (False, {"is_new": True}),
+    )
+    monkeypatch.setattr(
+        tiger_blocks,
+        "register_source",
+        lambda **kwargs: registered.update(kwargs),
+    )
+
+    tiger_blocks.ingest_block_geometry(
+        2020,
+        output_dir=tmp_path / "curated",
+        raw_root=raw_root,
+        state_fips_codes=("01",),
+    )
+
+    [evidence] = registered["metadata"]["file_acquisitions"]
+    assert evidence["source_url"] == _block_url(2020, "01")
+    assert evidence["downloaded_at"] == (acquired_at if state == "01" else None)
+    assert evidence["file_sha256"] == hashlib.sha256(raw_bytes).hexdigest()
+    assert evidence["path"] == str(raw_zip)
 
 
 def test_tract_zip_name_uses_2010_suffix() -> None:
