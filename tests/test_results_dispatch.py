@@ -50,8 +50,8 @@ def test_all_phase_one_methods(method):
         assert slope["base_term"] == "original_x"
 
 
-def test_unsupported_capability_is_explicit():
-    result = execute_analysis(_plan("lagged_association"), _sample())
+def test_unknown_capability_is_explicit():
+    result = execute_analysis(_plan("unsupported_method"), _sample())
     assert result["status"] == "failed"
     assert result["error"]["code"] == "capability_unavailable"
 

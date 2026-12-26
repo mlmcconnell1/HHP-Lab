@@ -20,10 +20,21 @@ def _recipe(
     sample_groups: dict[str, object] | None = None,
     findings: list[dict[str, object]] | None = None,
     diagnostics: list[dict[str, object]] | None = None,
+    grids: list[dict[str, object]] | None = None,
+    extra_panels: dict[str, object] | None = None,
+    extra_pipelines: list[dict[str, object]] | None = None,
     parameters: dict[str, object] | None = None,
     datasets: dict[str, object] | None = None,
     steps: list[dict[str, object]] | None = None,
 ) -> RecipeV2:
+    panels: dict[str, object] = {
+        "panel": {
+            "ref": {"pipeline": "build", "output": "panel"},
+            "geo_key": "geo_id",
+            "time_key": "year",
+        }
+    }
+    panels.update(extra_panels or {})
     data: dict[str, object] = {
         "version": 2,
         "id": "planning-test",
@@ -32,14 +43,11 @@ def _recipe(
         "universe": {"range": "2020-2022"},
         "targets": [{"id": "target", "geometry": {"type": "coc", "vintage": 2025}}],
         "datasets": datasets or {},
-        "pipelines": [{"id": "build", "target": "target", "steps": steps or []}],
-        "panels": {
-            "panel": {
-                "ref": {"pipeline": "build", "output": "panel"},
-                "geo_key": "geo_id",
-                "time_key": "year",
-            }
-        },
+        "pipelines": [
+            {"id": "build", "target": "target", "steps": steps or []},
+            *(extra_pipelines or []),
+        ],
+        "panels": panels,
         "parameters": parameters or {},
         "sample_groups": sample_groups or {},
         "analyses": analyses
@@ -56,6 +64,7 @@ def _recipe(
             }
         ],
         "variants": variants or [],
+        "grids": grids or [],
         "diagnostics": diagnostics or [],
         "findings": findings or [],
         "results": {
@@ -206,6 +215,118 @@ def test_variant_added_predictor_has_identity_term_lineage_and_numeric_requireme
     assert variant.base_membership_key is None
 
 
+def test_iv_instrument_columns_are_required_and_numeric() -> None:
+    recipe = _recipe(
+        analyses=[{
+            "id": "iv", "method": "regression", "input": "panels.panel",
+            "sample": {"years": {"from": 2020, "to": 2022}}, "estimator": "2sls",
+            "outcome": "y", "predictors": ["x"], "endogenous": ["x"],
+            "instruments": ["z1", "z2"], "controls": ["w"], "report": ["n"],
+        }]
+    )
+
+    iv = _plan(recipe).analyses[0]
+
+    assert iv.required_columns == ("y", "x", "w", "z1", "z2")
+    assert iv.numeric_columns == iv.required_columns
+
+
+def test_variant_substitutions_include_iv_roles_in_sample_contract() -> None:
+    recipe = _recipe(
+        analyses=[{
+            "id": "iv", "method": "regression", "input": "panels.panel",
+            "sample": {"years": {"from": 2020, "to": 2022}}, "estimator": "2sls",
+            "outcome": "y", "predictors": ["x"], "endogenous": ["x"],
+            "instruments": ["z"], "controls": [], "report": ["n"],
+        }],
+        variants=[{
+            "id": "renamed", "applies_to": ["iv"],
+            "substitute": {"x": "x2", "z": "z2"},
+        }],
+    )
+
+    base, renamed = _plan(recipe).analyses
+
+    assert renamed.effective_spec["endogenous"] == ("x2",)
+    assert renamed.effective_spec["instruments"] == ("z2",)
+    assert renamed.required_columns == ("y", "x2", "z2")
+    assert renamed.base_membership_key is None
+    assert base.required_columns == ("y", "x", "z")
+
+
+def test_grid_expansion_metadata_is_in_plan_json() -> None:
+    recipe = _recipe(
+        variants=[
+            {
+                "id": "early",
+                "applies_to": ["model"],
+                "override": {"sample.years": {"from": 2020, "to": 2022}},
+            },
+            {
+                "id": "late",
+                "applies_to": ["model"],
+                "override": {"sample.years": {"from": 2021, "to": 2022}},
+            },
+            {"id": "robust", "applies_to": ["model"], "override": {"inference.method": "hc1"}},
+            {"id": "stacked", "applies_to": ["model"], "stack": ["early", "robust"]},
+        ],
+        grids=[{
+            "id": "sensitivity", "applies_to": ["model"],
+            "axes": [["early", "late"], ["robust"]],
+        }],
+    )
+
+    planned = _plan(recipe)
+    data = planned.to_dict()
+
+    assert data["grid_counts"] == {"sensitivity": 2}
+    assert data["variant_expansions"] == [
+        {"variant_id": "stacked", "stack": ["early", "robust"]},
+        {
+            "variant_id": "sensitivity__early__robust",
+            "grid_id": "sensitivity",
+            "coordinates": ["early", "robust"],
+        },
+        {
+            "variant_id": "sensitivity__late__robust",
+            "grid_id": "sensitivity",
+            "coordinates": ["late", "robust"],
+        },
+    ]
+
+
+def test_all_diagnostic_variants_include_generated_grid_cells() -> None:
+    recipe = _recipe(
+        variants=[
+            {"id": "hc1", "applies_to": ["model"], "override": {"inference.method": "hc1"}},
+            {
+                "id": "clustered",
+                "applies_to": ["model"],
+                "override": {"inference": {"method": "clustered", "cluster_by": "geo_id"}},
+            },
+        ],
+        grids=[{
+            "id": "inference_grid", "applies_to": ["model"],
+            "axes": [["hc1", "clustered"]],
+        }],
+        diagnostics=[{
+            "id": "identity", "op": "linear_identity",
+            "terms": [
+                {"analysis": "model", "term": "x", "sign": 1},
+                {"analysis": "model", "term": "z", "sign": -1},
+            ],
+            "variants": "all",
+        }],
+    )
+
+    references = _plan(recipe).references
+
+    assert {ref.result_key for ref in references if ref.owner_id == "identity"} == {
+        "model@base", "model@hc1", "model@clustered",
+        "model@inference_grid__hc1", "model@inference_grid__clustered",
+    }
+
+
 def test_variant_removed_predictor_is_absent_from_effective_term_lineage() -> None:
     recipe = _recipe(
         analyses=[
@@ -347,7 +468,8 @@ def test_inference_only_group_variant_reuses_base_membership_and_union(
                 "id": "hc1",
                 "applies_to": ["first"],
                 "override": override,
-            }
+            },
+            {"id": "hc1_stacked", "applies_to": ["first"], "stack": ["hc1"]},
         ],
     )
 
@@ -364,6 +486,46 @@ def test_inference_only_group_variant_reuses_base_membership_and_union(
     assert variant.group_context_key == context.key
     assert variant.weight_columns == ("w",)
     assert variant.sample_source == "shared@base"
+    stacked_context = next(item for item in plan.group_contexts if item.variant_id == "hc1_stacked")
+    assert stacked_context.base_membership_key == context.base_membership_key
+
+
+@pytest.mark.parametrize("as_grid", [False, True], ids=["stack", "grid"])
+def test_group_membership_changing_stack_or_grid_subset_is_rejected(as_grid: bool) -> None:
+    analyses = [
+        {
+            "id": name,
+            "method": "regression",
+            "input": "panel",
+            "sample": {"group": "shared"} if name in {"first", "second"} else {},
+            "outcome": f"y_{name}",
+            "predictors": ["x"],
+            "report": ["n"],
+        }
+        for name in ("first", "second", "outside")
+    ]
+    variants = [{
+        "id": "year_change",
+        "applies_to": ["first", "second"],
+        "override": {"sample.years": {"from": 2021, "to": 2022}},
+    }]
+    kwargs: dict[str, object] = {"variants": variants}
+    if as_grid:
+        kwargs["grids"] = [{
+            "id": "group_grid", "applies_to": ["first"], "axes": [["year_change"]],
+        }]
+    else:
+        variants.append({
+            "id": "group_stack", "applies_to": ["first"], "stack": ["year_change"],
+        })
+    recipe = _recipe(
+        analyses=analyses,
+        sample_groups={"shared": {"sample": {"years": {"from": 2020, "to": 2022}}}},
+        **kwargs,
+    )
+
+    with pytest.raises(ResultsPlanningError, match="subset of sample group"):
+        _plan(recipe)
 
 
 def test_all_member_inference_variant_reuses_cluster_column_membership() -> None:

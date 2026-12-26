@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from itertools import product
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -240,6 +241,16 @@ class SumDerivation(DeriveBase):
     require_all: bool = False
 
 
+class ProductDerivation(DeriveBase):
+    op: Literal["product"]
+    of: list[StrictStr] = Field(min_length=2)
+
+
+class DifferenceDerivation(DeriveBase):
+    op: Literal["difference"]
+    of: list[StrictStr] = Field(min_length=2, max_length=2)
+
+
 class RatioDerivation(DeriveBase):
     op: Literal["ratio"]
     num: StrictStr
@@ -299,6 +310,8 @@ class ShareDerivation(DeriveBase):
 
 DerivationSpec = Annotated[
     SumDerivation
+    | ProductDerivation
+    | DifferenceDerivation
     | RatioDerivation
     | PerCapitaDerivation
     | TimeDerivation
@@ -375,8 +388,26 @@ class AnalysisBase(ClosedModel):
     id: StrictStr = Field(min_length=1)
     input: StrictStr = Field(min_length=1)
     sample: SampleSelection
+    sample_from: list[StrictStr] = Field(default_factory=list, exclude_if=lambda value: not value)
     weights: StrictStr | Literal["none"] | None = None
     report: list[StrictStr] = Field(default_factory=list)
+
+    @field_validator("sample_from")
+    @classmethod
+    def validate_sample_from(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("sample_from result keys must be unique")
+        for value in values:
+            if value.count("@") != 1:
+                raise ValueError(
+                    "sample_from entries must be exact result keys in analysis@variant form"
+                )
+            analysis, variant = value.split("@", 1)
+            if not analysis.strip() or not variant.strip() or variant == "all":
+                raise ValueError(
+                    "sample_from entries must be exact result keys in analysis@variant form"
+                )
+        return values
 
     @field_validator("id")
     @classmethod
@@ -384,20 +415,52 @@ class AnalysisBase(ClosedModel):
         return _validate_result_key_id(value, kind="analysis")
 
 
+class CodingBounds(ClosedModel):
+    kind: Literal["coding_bounds"]
+    lower: StrictStr
+    upper: StrictStr
+
+
+class SustainedSequence(ClosedModel):
+    kind: Literal["sustained"]
+    baseline: StrictStr
+    first_gain: StrictStr
+    retained_gain: StrictStr
+    outcome_change: StrictStr
+    share: FiniteNumber = Field(ge=0)
+    stable_limit: FiniteNumber = Field(ge=0)
+    starting_inventory: StrictStr | None = None
+    strict: StrictBool = True
+    retain_all: StrictBool = False
+
+
 class DescriptiveAnalysis(AnalysisBase):
     method: Literal["descriptive"]
     columns: list[StrictStr] = Field(min_length=1)
     stats: list[Statistic] = Field(min_length=1)
     by: list[StrictStr] = Field(default_factory=list)
+    checks: list[Annotated[CodingBounds | SustainedSequence, Field(discriminator="kind")]] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
 
     @model_validator(mode="after")
-    def reject_weighted_descriptive(self) -> DescriptiveAnalysis:
-        if self.weights not in (None, "none"):
-            raise ValueError(
-                "capability_unavailable: weighted_descriptive is not supported in Phase 1"
-            )
+    def validate_check_inputs(self) -> DescriptiveAnalysis:
+        for check in self.checks:
+            if isinstance(check, CodingBounds):
+                names = [check.lower, check.upper]
+            else:
+                names = [
+                    check.baseline, check.first_gain, check.retained_gain, check.outcome_change
+                ]
+                if check.starting_inventory is not None:
+                    names.append(check.starting_inventory)
+                if self.weights not in (None, "none"):
+                    raise ValueError("sustained checks require equal weights")
+            if len(names) != len(set(names)) or not set(names).issubset(self.columns):
+                raise ValueError("check inputs must be distinct declared descriptive columns")
+            if self.by:
+                raise ValueError("descriptive checks require a single ungrouped sample")
         return self
-
 
 class CorrelationAnalysis(AnalysisBase):
     method: Literal["correlation"]
@@ -413,22 +476,85 @@ class CorrelationAnalysis(AnalysisBase):
         return self
 
 
+CLUSTER_METHODS = frozenset({"clustered", "cr2", "cv3", "wild_cluster_bootstrap"})
+
+
 class InferenceSpec(ClosedModel):
-    method: Literal["classical", "hc1", "clustered", "wild_cluster_bootstrap"] = "classical"
+    method: Literal[
+        "classical", "hc1", "clustered", "cr2", "cv3", "wild_cluster_bootstrap"
+    ] = "classical"
     cluster_by: StrictStr | None = None
     reps: StrictInt | None = Field(default=None, ge=1)
-    seed: StrictInt | None = None
+    seed: StrictInt | None = Field(default=None, ge=0)
     weight_type: Literal["rademacher", "webb"] | None = None
+    cluster_roster: list[Annotated[StrictStr, Field(pattern=r"^[0-9a-f]{64}$")]] | None = Field(
+        default=None, min_length=2, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def validate_inference(self) -> InferenceSpec:
-        if self.method == "clustered" and not self.cluster_by:
+        if self.method in CLUSTER_METHODS and not self.cluster_by:
             raise ValueError("clustered inference requires cluster_by")
         if self.method == "wild_cluster_bootstrap":
+            if self.reps is None or self.seed is None:
+                raise ValueError("wild_cluster_bootstrap requires explicit reps and seed")
+            if self.cluster_roster and len(set(self.cluster_roster)) != len(self.cluster_roster):
+                raise ValueError("cluster_roster must contain unique cluster digests")
+        elif any(
+            value is not None
+            for value in (self.reps, self.seed, self.weight_type, self.cluster_roster)
+        ):
             raise ValueError(
-                "capability_unavailable: wild_cluster_bootstrap is not supported in Phase 1"
+                "reps, seed, weight_type and cluster_roster require wild_cluster_bootstrap"
             )
         return self
+
+
+class ContrastCheck(ClosedModel):
+    kind: Literal["contrast"]
+    coefficients: dict[StrictStr, FiniteNumber] = Field(min_length=1)
+
+
+class SensitivityCheck(ClosedModel):
+    kind: Literal["sensitivity"]
+    term: StrictStr
+    ranking: Literal[
+        "absolute_exposure", "partial_leverage", "geography_leverage", "leave_geography_out"
+    ]
+    counts: list[Annotated[StrictInt, Field(gt=0)]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_counts(self) -> SensitivityCheck:
+        if bool(self.counts) == (self.ranking == "leave_geography_out"):
+            raise ValueError("supply counts only for cumulative sensitivity rankings")
+        if self.counts != sorted(set(self.counts)):
+            raise ValueError("counts must be strictly increasing")
+        return self
+
+
+class ExperimentCheck(ClosedModel):
+    kind: Literal["experiment"]
+    term: StrictStr
+    law: Literal["sign", "normal"]
+    seed: StrictInt = Field(ge=0)
+    draws: StrictInt = Field(gt=0)
+    alternatives: list[FiniteNumber] = Field(min_length=1)
+    measurement_error_sd: FiniteNumber = Field(default=0.0, ge=0)
+    cluster_roster: list[Annotated[StrictStr, Field(pattern=r"^[0-9a-f]{64}$")]] | None = Field(
+        default=None, min_length=2, exclude_if=lambda value: value is None
+    )
+
+
+class ThresholdCheck(ClosedModel):
+    kind: Literal["threshold_scan"]
+    term: StrictStr
+    thresholds: list[FiniteNumber] = Field(min_length=1)
+    min_geographies: StrictInt = Field(ge=2)
+
+
+RegressionCheck = Annotated[
+    ContrastCheck | SensitivityCheck | ExperimentCheck | ThresholdCheck, Field(discriminator="kind")
+]
 
 
 class RegressionAnalysis(AnalysisBase):
@@ -436,20 +562,70 @@ class RegressionAnalysis(AnalysisBase):
     estimator: Literal["ols", "2sls"] = "ols"
     outcome: StrictStr = Field(min_length=1)
     predictors: list[StrictStr] = Field(min_length=1)
+    endogenous: list[StrictStr] = Field(default_factory=list, exclude_if=lambda value: not value)
+    instruments: list[StrictStr] = Field(default_factory=list, exclude_if=lambda value: not value)
     controls: list[StrictStr] = Field(default_factory=list)
     fixed_effects: list[StrictStr] = Field(default_factory=list)
     inference: InferenceSpec = Field(default_factory=InferenceSpec)
+    checks: list[RegressionCheck] = Field(default_factory=list, exclude_if=lambda value: not value)
     ci_level: Annotated[StrictFloat, Field(gt=0.0, lt=1.0, allow_inf_nan=False)] = 0.95
 
     @model_validator(mode="after")
     def validate_regression(self) -> RegressionAnalysis:
-        if self.estimator == "2sls":
-            raise ValueError("capability_unavailable: 2sls is not supported in Phase 1")
+        if self.checks and self.estimator != "ols":
+            raise ValueError("regression checks require OLS")
+        if self.inference.method in {"cr2", "cv3"} and self.weights not in (None, "none"):
+            raise ValueError("cr2 and cv3 require unweighted OLS")
+        for check in self.checks:
+            if isinstance(check, ContrastCheck):
+                if not any(check.coefficients.values()) or not set(check.coefficients).issubset(
+                    self.predictors + self.controls
+                ):
+                    raise ValueError("contrast needs a nonzero combination of fitted slopes")
+            elif check.term not in self.predictors:
+                raise ValueError("check term must be a declared predictor")
+            if isinstance(check, ThresholdCheck):
+                if check.thresholds != sorted(set(check.thresholds)):
+                    raise ValueError("thresholds must be strictly increasing")
+            if isinstance(check, ExperimentCheck):
+                roster = check.cluster_roster
+                if roster and len(set(roster)) != len(roster):
+                    raise ValueError("experiment cluster_roster must contain unique digests")
+                if len(set(check.alternatives)) != len(check.alternatives):
+                    raise ValueError("alternatives must be distinct")
         if self.weights == "none":
             object.__setattr__(self, "weights", None)
-        terms = [self.outcome, *self.predictors, *self.controls]
+        terms = [self.outcome, *self.predictors, *self.controls, *self.fixed_effects]
         if len(set(terms)) != len(terms):
-            raise ValueError("regression outcome, predictors, and controls must be distinct")
+            raise ValueError(
+                "regression outcome, predictors, controls, and fixed effects must be distinct"
+            )
+        if len(set(self.endogenous)) != len(self.endogenous):
+            raise ValueError("regression endogenous predictors must be unique")
+        if len(set(self.instruments)) != len(self.instruments):
+            raise ValueError("regression instruments must be unique")
+        if any(not value.strip() for value in (*self.endogenous, *self.instruments)):
+            raise ValueError("regression endogenous and instrument names must be non-empty")
+        if self.estimator == "ols":
+            if self.endogenous or self.instruments:
+                raise ValueError("endogenous and instruments are only valid with estimator=2sls")
+        else:
+            if self.inference.method in {"cr2", "cv3"} or self.inference.cluster_roster:
+                raise ValueError("cr2, cv3 and cluster_roster are supported only for OLS")
+            if len(self.endogenous) != 1:
+                raise ValueError("2sls requires exactly one endogenous predictor")
+            if self.endogenous[0] not in self.predictors:
+                raise ValueError("2sls endogenous variable must be listed in predictors")
+            if not self.instruments:
+                raise ValueError("2sls requires at least one excluded instrument")
+            all_roles = set(terms)
+            overlap = sorted(all_roles.intersection(self.instruments))
+            if overlap:
+                raise ValueError(f"2sls instruments must be distinct excluded columns: {overlap}")
+            if self.weights is not None:
+                raise ValueError(
+                    "capability_unavailable: analytic weights are not supported with 2sls"
+                )
         return self
 
 
@@ -459,9 +635,20 @@ class LaggedAssociationAnalysis(AnalysisBase):
     predictors: list[StrictStr] = Field(min_length=1)
     years: StrictInt = Field(default=1, ge=1)
 
+    @field_validator("predictors")
+    @classmethod
+    def validate_predictors(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("lagged association predictors must be unique")
+        return values
+
     @model_validator(mode="after")
-    def reject_lagged_association(self) -> LaggedAssociationAnalysis:
-        raise ValueError("capability_unavailable: lagged_association is not supported in Phase 1")
+    def reject_weighted_lagged_association(self) -> LaggedAssociationAnalysis:
+        if self.weights not in (None, "none"):
+            raise ValueError(
+                "capability_unavailable: weighted_lagged_association is not supported"
+            )
+        return self
 
 
 AnalysisSpec = Annotated[
@@ -496,6 +683,7 @@ class VariantOverride(ClosedModel):
             "inference.reps",
             "inference.seed",
             "inference.weight_type",
+            "inference.cluster_roster",
             "ci_level",
         }
         invalid = sorted(
@@ -509,6 +697,7 @@ class VariantOverride(ClosedModel):
 class VariantSpec(ClosedModel):
     id: StrictStr = Field(min_length=1)
     applies_to: list[StrictStr] = Field(min_length=1)
+    stack: list[StrictStr] | None = Field(default=None, exclude_if=lambda value: value is None)
     override: dict[StrictStr, Any] = Field(default_factory=dict)
     substitute: dict[StrictStr, StrictStr] = Field(default_factory=dict)
 
@@ -519,6 +708,15 @@ class VariantSpec(ClosedModel):
 
     @model_validator(mode="after")
     def validate_variant(self) -> VariantSpec:
+        if self.stack is not None:
+            if not self.stack:
+                raise ValueError("variant stack must contain at least one atomic variant")
+            if self.override or self.substitute:
+                raise ValueError(
+                    "stack variants cannot mix stack with inline override or substitute edits"
+                )
+            if len(set(self.stack)) != len(self.stack):
+                raise ValueError("variant stack choices must be unique")
         VariantOverride(override=self.override, substitute=self.substitute)
         if len(set(self.applies_to)) != len(self.applies_to):
             raise ValueError("variant applies_to entries must be unique")
@@ -532,6 +730,80 @@ class VariantSpec(ClosedModel):
         if len(set(self.substitute.values())) != len(self.substitute.values()):
             raise ValueError("variant substitution destinations must be unique")
         return self
+
+
+class GridSpec(ClosedModel):
+    """Bounded Cartesian expansion over explicitly named atomic variants."""
+
+    id: StrictStr = Field(min_length=1)
+    applies_to: list[StrictStr] = Field(min_length=1)
+    axes: list[list[StrictStr]] = Field(min_length=1)
+
+    @field_validator("id")
+    @classmethod
+    def validate_grid_id(cls, value: str) -> str:
+        return _validate_result_key_id(value, kind="grid", reserved={"base"})
+
+    @model_validator(mode="after")
+    def validate_grid(self) -> GridSpec:
+        if len(set(self.applies_to)) != len(self.applies_to):
+            raise ValueError("grid applies_to entries must be unique")
+        for index, axis in enumerate(self.axes):
+            if not axis:
+                raise ValueError(f"grid {self.id!r} axis {index} must not be empty")
+            if len(set(axis)) != len(axis):
+                raise ValueError(f"grid {self.id!r} axis {index} choices must be unique")
+        all_choices = [choice for axis in self.axes for choice in axis]
+        if len(set(all_choices)) != len(all_choices):
+            raise ValueError(f"grid {self.id!r} cannot repeat an atomic variant across axes")
+        return self
+
+
+def _grid_cells(axes: list[list[str]]) -> list[tuple[str, ...]]:
+    """Return cells in declaration order with the rightmost axis fastest."""
+    return list(product(*axes))
+
+
+def _compose_variant_edits(
+    variant_id: str,
+    choices: list[str] | tuple[str, ...],
+    atomic: dict[str, VariantSpec],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    override: dict[str, Any] = {}
+    substitute: dict[str, str] = {}
+    override_sources: dict[str, str] = {}
+    substitution_sources: dict[str, str] = {}
+    for choice in choices:
+        variant = atomic[choice]
+        for path, value in variant.override.items():
+            conflict = next(
+                (
+                    old for old in override
+                    if old == path or old.startswith(path + ".") or path.startswith(old + ".")
+                ),
+                None,
+            )
+            if conflict is not None:
+                raise ValueError(
+                    f"variant {variant_id!r} has conflicting override writes from "
+                    f"{override_sources[conflict]!r} and {choice!r}: {conflict!r} vs {path!r}"
+                )
+            override[path] = value
+            override_sources[path] = choice
+        for source, destination in variant.substitute.items():
+            if source in substitute and substitute[source] != destination:
+                raise ValueError(
+                    f"variant {variant_id!r} has ambiguous substitutions for {source!r} "
+                    f"from {substitution_sources[source]!r} and {choice!r}"
+                )
+            if destination in substitute.values() and substitute.get(source) != destination:
+                raise ValueError(
+                    f"variant {variant_id!r} has duplicate substitution destination "
+                    f"{destination!r}"
+                )
+            substitute[source] = destination
+            substitution_sources[source] = choice
+    return override, substitute
 
 
 class LinearIdentityTerm(ClosedModel):
@@ -681,6 +953,16 @@ class ResultsReport(ClosedModel):
     title: StrictStr = Field(min_length=1)
 
 
+class ResultFigure(ClosedModel):
+    """An offline estimate plot built from a structured regression result table."""
+
+    id: StrictStr = Field(min_length=1)
+    kind: Literal["estimate_plot"]
+    analysis: StrictStr = Field(min_length=1)
+    variant: StrictStr = Field(default="base", min_length=1)
+    title: StrictStr | None = Field(default=None, min_length=1)
+
+
 class ResultsSpec(ClosedModel):
     bundle_dir: StrictStr = Field(min_length=1)
     include_panels: list[StrictStr] = Field(min_length=1)
@@ -711,7 +993,9 @@ class RecipeV2(RecipeV1):
     derive: list[DerivationSpec] = Field(default_factory=list)
     sample_groups: dict[StrictStr, SampleGroupSpec] = Field(default_factory=dict)
     analyses: list[AnalysisSpec] = Field(min_length=1)
+    figures: list[ResultFigure] = Field(default_factory=list, exclude_if=lambda value: not value)
     variants: list[VariantSpec] = Field(default_factory=list)
+    grids: list[GridSpec] = Field(default_factory=list, exclude_if=lambda value: not value)
     diagnostics: list[DiagnosticSpec] = Field(default_factory=list)
     findings: list[FindingSpec] = Field(default_factory=list)
     results: ResultsSpec
@@ -728,7 +1012,9 @@ class RecipeV2(RecipeV1):
             ("masks", self.masks),
             ("derive", self.derive),
             ("analyses", self.analyses),
+            ("figures", self.figures),
             ("variants", self.variants),
+            ("grids", self.grids),
             ("diagnostics", self.diagnostics),
             ("findings", self.findings),
         ):
@@ -885,7 +1171,6 @@ class RecipeV2(RecipeV1):
                     )
                 selected_covariates.update(binding.columns)
         analysis_ids = {analysis.id for analysis in self.analyses}
-        variant_ids = {variant.id for variant in self.variants}
         group_ids = set(self.sample_groups)
         for analysis in self.analyses:
             input_name = analysis.input.removeprefix("panels.")
@@ -905,6 +1190,93 @@ class RecipeV2(RecipeV1):
             missing = sorted(set(variant.applies_to) - analysis_ids)
             if missing:
                 raise ValueError(f"variant {variant.id!r} references unknown analyses: {missing}")
+        variant_by_id = {variant.id: variant for variant in self.variants}
+        variant_applies_by_id = {
+            variant.id: set(variant.applies_to) for variant in self.variants
+        }
+        for index, variant in enumerate(self.variants):
+            if variant.stack is None:
+                continue
+            for choice in variant.stack:
+                selected = variant_by_id.get(choice)
+                if selected is None:
+                    raise ValueError(
+                        f"variant {variant.id!r} stack references unknown variant {choice!r}"
+                    )
+                if selected.stack is not None:
+                    raise ValueError(
+                        f"variant {variant.id!r} stack choices must be atomic variants"
+                    )
+                if self.variants.index(selected) >= index:
+                    raise ValueError(
+                        f"variant {variant.id!r} may stack only earlier atomic variants"
+                    )
+                if not set(variant.applies_to).issubset(selected.applies_to):
+                    raise ValueError(
+                        f"variant {variant.id!r} stack choice {choice!r} is not applicable "
+                        "to every target analysis"
+                    )
+        for grid in self.grids:
+            for choices in _grid_cells(grid.axes):
+                variant_applies_by_id[f"{grid.id}__" + "__".join(choices)] = set(
+                    grid.applies_to
+                )
+            missing = sorted(set(grid.applies_to) - analysis_ids)
+            if missing:
+                raise ValueError(f"grid {grid.id!r} references unknown analyses: {missing}")
+            for axis in grid.axes:
+                for choice in axis:
+                    selected = variant_by_id.get(choice)
+                    if selected is None:
+                        raise ValueError(
+                            f"grid {grid.id!r} references unknown variant {choice!r}"
+                        )
+                    if selected.stack is not None:
+                        raise ValueError(f"grid {grid.id!r} axes must reference atomic variants")
+                    if not set(grid.applies_to).issubset(selected.applies_to):
+                        raise ValueError(
+                            f"grid {grid.id!r} choice {choice!r} is not applicable to every "
+                            "target analysis"
+                        )
+        generated_count = sum(math.prod(len(axis) for axis in grid.axes) for grid in self.grids)
+        if generated_count > 256:
+            raise ValueError("grid expansion exceeds the 256 generated-cell recipe limit")
+        generated_ids = [
+            f"{grid.id}__" + "__".join(choice for choice in cell)
+            for grid in self.grids
+            for cell in _grid_cells(grid.axes)
+        ]
+        all_variant_ids = [variant.id for variant in self.variants] + generated_ids
+        if len(set(all_variant_ids)) != len(all_variant_ids):
+            raise ValueError("grid expansion creates a variant ID collision")
+        for analysis in self.analyses:
+            for result_key in analysis.sample_from:
+                source_analysis, source_variant = result_key.split("@", 1)
+                if source_analysis not in analysis_ids:
+                    raise ValueError(
+                        f"analysis {analysis.id!r} sample_from references unknown analysis "
+                        f"{source_analysis!r}"
+                    )
+                if source_variant == "base":
+                    continue
+                selected = variant_by_id.get(source_variant)
+                if selected is None and source_variant not in generated_ids:
+                    raise ValueError(
+                        f"analysis {analysis.id!r} sample_from references unknown variant "
+                        f"{source_variant!r}"
+                    )
+                if selected is not None and source_analysis not in selected.applies_to:
+                    raise ValueError(
+                        f"analysis {analysis.id!r} sample_from key {result_key!r} is not applicable"
+                    )
+                if (
+                    selected is None
+                    and source_variant in variant_applies_by_id
+                    and source_analysis not in variant_applies_by_id[source_variant]
+                ):
+                    raise ValueError(
+                        f"analysis {analysis.id!r} sample_from key {result_key!r} is not applicable"
+                    )
         for mask in self.masks:
             missing = sorted(set(mask.panels) - panel_names)
             if missing:
@@ -940,11 +1312,24 @@ class RecipeV2(RecipeV1):
                         f"finding {finding.id!r} references unknown analysis {source.analysis!r}"
                     )
             if finding.robustness is not None:
-                missing = sorted(set(finding.robustness.variants) - variant_ids)
+                missing = sorted(
+                    set(finding.robustness.variants) - set(variant_applies_by_id)
+                )
                 if missing:
                     raise ValueError(
                         f"finding {finding.id!r} references unknown variants: {missing}"
                     )
+                for source in sources:
+                    inapplicable = sorted(
+                        variant_id
+                        for variant_id in finding.robustness.variants
+                        if source.analysis not in variant_applies_by_id[variant_id]
+                    )
+                    if inapplicable:
+                        raise ValueError(
+                            f"finding {finding.id!r} robustness variants are not applicable "
+                            f"to analysis {source.analysis!r}: {inapplicable}"
+                        )
         missing_result_panels = sorted(set(self.results.include_panels) - panel_names)
         if missing_result_panels:
             raise ValueError(f"results include unknown panels: {missing_result_panels}")
@@ -953,6 +1338,46 @@ class RecipeV2(RecipeV1):
         self._validate_parameter_references()
         self._validate_resolved_margins()
         return self
+
+    def expanded_variants(self) -> list[VariantSpec]:
+        """Resolve declared stacks and grid cells into ordinary effective variants.
+
+        The returned order preserves atomic declaration order, then stack
+        declaration order, then grid declaration and Cartesian cell order.
+        """
+        atomic = {variant.id: variant for variant in self.variants if variant.stack is None}
+        expanded: list[VariantSpec] = []
+        for variant in self.variants:
+            if variant.stack is None:
+                expanded.append(variant)
+                continue
+            override, substitute = _compose_variant_edits(variant.id, variant.stack, atomic)
+            expanded.append(VariantSpec(id=variant.id, applies_to=variant.applies_to,
+                                        override=override, substitute=substitute))
+        for grid in self.grids:
+            for choices in _grid_cells(grid.axes):
+                variant_id = f"{grid.id}__" + "__".join(choices)
+                override, substitute = _compose_variant_edits(variant_id, choices, atomic)
+                expanded.append(VariantSpec(id=variant_id, applies_to=grid.applies_to,
+                                            override=override, substitute=substitute))
+        return expanded
+
+    def variant_expansions(self) -> list[dict[str, Any]]:
+        """Return provenance records aligned with :meth:`expanded_variants`."""
+        records: list[dict[str, Any]] = []
+        for variant in self.variants:
+            if variant.stack is not None:
+                records.append({"variant_id": variant.id, "stack": list(variant.stack)})
+            else:
+                records.append({"variant_id": variant.id})
+        for grid in self.grids:
+            for choices in _grid_cells(grid.axes):
+                records.append({
+                    "variant_id": f"{grid.id}__" + "__".join(choices),
+                    "grid_id": grid.id,
+                    "coordinates": list(choices),
+                })
+        return records
 
     def unresolved_values(self) -> tuple[tuple[str, str], ...]:
         """Return unresolved markers as ``(model path, description)`` pairs."""

@@ -53,6 +53,9 @@ def derive(
     ("op", "spec_fields", "expected"),
     [
         pytest.param("sum", {"of": ["count", "other"]}, [8, 3, 2, 5], id="sum"),
+        pytest.param("product", {"of": ["count", "other"]}, [15, 2, 1, 6], id="interaction"),
+        pytest.param("product", {"of": ["count", "count"]}, [25, 4, 1, 9], id="square"),
+        pytest.param("difference", {"of": ["count", "other"]}, [2, 1, 0, 1], id="paired"),
         pytest.param(
             "ratio", {"num": "count", "den": "population"}, [0.5, pd.NA, 0.2, 0.6], id="ratio"
         ),
@@ -98,9 +101,8 @@ def test_closed_operation_set_preserves_row_order(
     assert result["frame"][["geo_id", "year"]].equals(BASE_FRAME[["geo_id", "year"]])
     expected_lineage = (
         ["pit_count", "acs_population"]
-        if op in {"ratio", "per_capita", "share"}
-        else ["pit_count", "acs_population"]
-        if op == "sum"
+        if op in {"ratio", "per_capita", "share", "sum", "difference"}
+        or (op == "product" and "other" in spec_fields["of"])
         else ["pit_count"]
     )
     assert result["measures"]["value"]["source_lineage"] == expected_lineage

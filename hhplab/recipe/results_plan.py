@@ -8,9 +8,11 @@ deterministic mappings for the sample resolver and result workflow.
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from dataclasses import replace as dataclass_replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -27,11 +29,13 @@ from hhplab.recipe.preflight.models import (
 )
 from hhplab.recipe.schema_common import expand_year_spec
 from hhplab.recipe.schema_results import (
+    CLUSTER_METHODS,
     AnalysisBase,
     AnalysisSpec,
     CorrelationAnalysis,
     DescriptiveAnalysis,
     FindingSpec,
+    LaggedAssociationAnalysis,
     LinearIdentityDiagnostic,
     RecipeV2,
     RegressionAnalysis,
@@ -46,6 +50,7 @@ _ANALYSIS_ADAPTER = TypeAdapter(AnalysisSpec)
 _SUPPORTED_STATS: Mapping[str, frozenset[str]] = {
     "regression": frozenset({"n", "n_clusters", "r2", "r2_within"}),
     "correlation": frozenset({"n", "r"}),
+    "lagged_association": frozenset({"n", "correlation"}),
 }
 
 
@@ -251,6 +256,7 @@ class ResultsPlan:
     site_universe: Mapping[str, Any] | None = None
     site_year_boundary_compatibility: Any | None = None
     annotations: tuple[Mapping[str, Any], ...] = ()
+    variant_expansions: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "parameters", _deep_freeze(self.parameters))
@@ -259,6 +265,7 @@ class ResultsPlan:
         if self.site_universe is not None:
             object.__setattr__(self, "site_universe", _deep_freeze(self.site_universe))
         object.__setattr__(self, "annotations", _deep_freeze(self.annotations))
+        object.__setattr__(self, "variant_expansions", _deep_freeze(self.variant_expansions))
 
     @property
     def is_ready(self) -> bool:
@@ -281,6 +288,9 @@ class ResultsPlan:
         }
         if self.site_universe is not None:
             result["site_universe"] = _deep_thaw(self.site_universe)
+        if self.variant_expansions:
+            result["variant_expansions"] = [_deep_thaw(item) for item in self.variant_expansions]
+            result["grid_counts"] = _grid_counts(self.variant_expansions)
         return result
 
 
@@ -380,7 +390,20 @@ def plan_results(
     panels = _resolve_panels(recipe, universe_resolution=universe_resolution)
     panel_by_name = {panel.name: panel for panel in panels}
     parameter_values = _resolved_parameters(recipe)
-    variants = {variant.id: variant for variant in recipe.variants}
+    # Resolve numeric overrides before validating each effective analysis,
+    # including the group membership checks that run ahead of planning.
+    if recipe.variants:
+        recipe = recipe.model_copy(update={"variants": [
+            variant.model_copy(update={
+                "override": _resolve_parameter_refs(variant.override, parameter_values)
+            })
+            for variant in recipe.variants
+        ]})
+    try:
+        expanded_variants = recipe.expanded_variants()
+    except ValueError as exc:
+        _raise(str(exc), hint="Use nonconflicting atomic choices in each stack and grid.")
+    variants = {variant.id: variant for variant in expanded_variants}
     group_members = _group_members(recipe)
     base_plan_by_analysis: dict[str, AnalysisVariantPlan] = {}
 
@@ -413,7 +436,7 @@ def plan_results(
     contexts.extend(base_contexts)
     base_group_contexts = {context.group_id: context for context in base_contexts}
 
-    for variant in recipe.variants:
+    for variant in expanded_variants:
         affected = [analysis for analysis in recipe.analyses if analysis.id in variant.applies_to]
         variant_plans: list[AnalysisVariantPlan] = []
         for analysis in affected:
@@ -451,9 +474,31 @@ def plan_results(
     analysis_plans = _attach_base_group_contexts(analysis_plans, base_group_contexts)
     plan_by_key = {plan.result_key: plan for plan in analysis_plans}
 
+    for figure in recipe.figures:
+        key = f"{figure.analysis}@{figure.variant}"
+        if key not in plan_by_key or plan_by_key[key].method != "regression":
+            raise ResultsPlanningError([
+                _finding(
+                    f"figure {figure.id!r} requires a regression result, found {key!r}",
+                    hint="Select an existing regression analysis and applicable variant.",
+                )
+            ])
+
     references = _resolve_references(recipe, plan_by_key, variants)
+    sample_dependencies = _resolve_sample_dependencies(recipe, plan_by_key)
+    ordered_keys = _stable_topological_order(plan_by_key, sample_dependencies)
+    plan_by_key = _with_transitive_dependency_hashes(plan_by_key, sample_dependencies, ordered_keys)
+    analysis_plans = [plan_by_key[key] for key in ordered_keys]
     dependencies = _build_dependencies(recipe, references, plan_by_key)
+    for key, upstream in sample_dependencies.items():
+        dependencies[key] = tuple(sorted({*dependencies.get(key, ()), *upstream}))
     components = _component_hashes(recipe, panels, analysis_plans, contexts)
+    expansion_metadata = [
+        item for item in recipe.variant_expansions()
+        if "stack" in item or "grid_id" in item
+    ]
+    if expansion_metadata:
+        components.update(component_hashes({"variant_expansions": expansion_metadata}))
     annotation_records = [
         spec.model_dump(mode="json", by_alias=True, exclude_none=True)
         for spec in recipe.annotations
@@ -516,6 +561,9 @@ def plan_results(
     }
     if site_universe_data is not None:
         payload["site_universe"] = site_universe_hash_data
+    if any("stack" in item or "grid_id" in item for item in expansion_metadata):
+        payload["variant_expansions"] = expansion_metadata
+        payload["grid_counts"] = _grid_counts(expansion_metadata)
     canonical = canonical_bytes(payload)
     plan_sha256 = hashlib.sha256(canonical).hexdigest()
     return ResultsPlan(
@@ -534,6 +582,7 @@ def plan_results(
         site_universe=site_universe_data,
         site_year_boundary_compatibility=site_year_boundary_compatibility,
         annotations=tuple(annotation_records),
+        variant_expansions=tuple(expansion_metadata),
     )
 
 
@@ -558,7 +607,7 @@ def _warning(message: str, *, hint: str) -> PreflightFinding:
 def _substitution_warnings(recipe: RecipeV2) -> list[PreflightFinding]:
     analyses = {analysis.id: analysis for analysis in recipe.analyses}
     warnings: list[PreflightFinding] = []
-    for variant in recipe.variants:
+    for variant in recipe.expanded_variants():
         for analysis_id in variant.applies_to:
             analysis = analyses[analysis_id]
             referenced = _all_analysis_columns(analysis)
@@ -566,15 +615,15 @@ def _substitution_warnings(recipe: RecipeV2) -> list[PreflightFinding]:
                 referenced.update(
                     _sample_columns(recipe.sample_groups[analysis.sample.group].sample)
                 )
-        unmatched = sorted(set(variant.substitute) - referenced)
-        if unmatched:
-            warnings.append(
-                _warning(
-                    f"variant {variant.id!r} substitutions match no referenced columns "
-                    f"in analysis {analysis_id!r}: {unmatched}",
-                    hint="Remove unused substitutions or update the targeted analysis columns.",
+            unmatched = sorted(set(variant.substitute) - referenced)
+            if unmatched:
+                warnings.append(
+                    _warning(
+                        f"variant {variant.id!r} substitutions match no referenced columns "
+                        f"in analysis {analysis_id!r}: {unmatched}",
+                        hint="Remove unused substitutions or update the targeted analysis columns.",
+                    )
                 )
-            )
     return warnings
 
 
@@ -1007,10 +1056,24 @@ def _apply_substitutions(
 
     # Only declared column-bearing analysis fields are rewritten. IDs, panel
     # names, statistic names, and report labels remain literal.
-    fields = {"outcome", "predictors", "controls", "weights", "fixed_effects", "columns", "by"}
+    fields = {
+        "outcome", "predictors", "controls", "endogenous", "instruments",
+        "weights", "fixed_effects", "columns", "by",
+    }
     for field in fields:
         if field in data:
             data[field] = substitute(data[field])
+    for check in data.get("checks", []):
+        for field in (
+            "term", "lower", "upper", "baseline", "first_gain", "retained_gain", "outcome_change",
+            "starting_inventory",
+        ):
+            if field in check:
+                check[field] = substitute(check[field])
+        if "coefficients" in check:
+            check["coefficients"] = {
+                substitute(name): weight for name, weight in check["coefficients"].items()
+            }
     if "inference" in data and isinstance(data["inference"], dict):
         cluster_by = data["inference"].get("cluster_by")
         if isinstance(cluster_by, str):
@@ -1030,6 +1093,8 @@ def _term_columns(analysis: AnalysisSpec) -> list[str]:
         return [analysis.outcome, *analysis.predictors, *analysis.controls]
     if isinstance(analysis, (DescriptiveAnalysis, CorrelationAnalysis)):
         return list(analysis.columns)
+    if isinstance(analysis, LaggedAssociationAnalysis):
+        return [analysis.outcome, *analysis.predictors]
     return []
 
 
@@ -1037,7 +1102,7 @@ def _all_analysis_columns(analysis: AnalysisSpec) -> set[str]:
     """Return columns that can affect an analysis result or its sample membership."""
     data = _analysis_data(analysis)
     columns = set(_term_columns(analysis))
-    for field in ("weights", "fixed_effects", "by"):
+    for field in ("weights", "fixed_effects", "by", "endogenous", "instruments"):
         columns.update(_column_list(data.get(field)))
     inference = data.get("inference")
     if isinstance(inference, dict):
@@ -1224,15 +1289,17 @@ def _same_row_membership(
         "outcome",
         "predictors",
         "controls",
+        "endogenous",
+        "instruments",
         "fixed_effects",
     ):
         if current.get(field) != base_spec.get(field):
             return False
     inference = current.get("inference", {})
     base_inference = base_spec.get("inference", {})
-    if inference.get("method") == "clustered" and inference.get("cluster_by") != base_inference.get(
+    if inference.get("method") in CLUSTER_METHODS and inference.get(
         "cluster_by"
-    ):
+    ) != base_inference.get("cluster_by"):
         return False
     return _deep_thaw(sample) == _deep_thaw(base.sample)
 
@@ -1330,6 +1397,8 @@ def _required_columns(
     weights: list[str] = []
     if isinstance(analysis, RegressionAnalysis):
         numeric = [analysis.outcome, *analysis.predictors, *analysis.controls]
+        numeric.extend(getattr(analysis, "endogenous", ()))
+        numeric.extend(getattr(analysis, "instruments", ()))
         if analysis.weights not in (None, "none"):
             weights = [analysis.weights]
         columns.extend(numeric)
@@ -1341,9 +1410,16 @@ def _required_columns(
         numeric = list(analysis.columns)
         columns.extend(analysis.columns)
         columns.extend(analysis.by)
+        if analysis.weights not in (None, "none"):
+            numeric.append(analysis.weights)
+            columns.append(analysis.weights)
+            weights.append(analysis.weights)
     elif isinstance(analysis, CorrelationAnalysis):
         numeric = list(analysis.columns)
         columns.extend(analysis.columns)
+    elif isinstance(analysis, LaggedAssociationAnalysis):
+        numeric = [analysis.outcome, *analysis.predictors]
+        columns.extend(numeric)
     required = list(sample.get("require", []))
     columns.extend(required)
     predicates: list[str] = []
@@ -1437,7 +1513,7 @@ def _validate_group_variants(
                     "across group members."
                 ),
             )
-        for variant in recipe.variants:
+        for variant in recipe.expanded_variants():
             targeted = set(variant.applies_to) & set(member_ids)
             if not targeted:
                 continue
@@ -1558,7 +1634,9 @@ def _variant_changes_group_membership(
             isinstance(inference_override, Mapping) and "cluster_by" in inference_override
         )
         if base_cluster != variant_cluster and (
-            explicit_cluster or variant_data.get("inference", {}).get("method") == "clustered"
+            explicit_cluster
+            or variant_data.get("inference", {}).get("method")
+            in CLUSTER_METHODS
         ):
             return True
         if isinstance(analysis.sample, SampleGroupReference):
@@ -1614,7 +1692,7 @@ def _build_group_contexts(
         panel_name, identity = next(iter(panels))
         base = base_contexts.get(group_id)
         context_variant = next(
-            (variant for variant in recipe.variants if variant.id == variant_id),
+            (variant for variant in recipe.expanded_variants() if variant.id == variant_id),
             None,
         )
         membership_change = context_variant is not None and _variant_changes_group_membership(
@@ -1707,9 +1785,9 @@ def _same_membership_fields(base: AnalysisSpec, planned: AnalysisVariantPlan) ->
         if base_data.get(field) != effective.get(field):
             return False
     inference = effective.get("inference", {})
-    return inference.get("method") != "clustered" or base_data.get("inference", {}).get(
-        "cluster_by"
-    ) == inference.get("cluster_by")
+    return inference.get("method") not in CLUSTER_METHODS or base_data.get(
+        "inference", {}
+    ).get("cluster_by") == inference.get("cluster_by")
 
 
 def _attach_group_context(plan: AnalysisVariantPlan, context: GroupContext) -> AnalysisVariantPlan:
@@ -1837,7 +1915,7 @@ def _resolve_references(
             analysis_ids = _unique([term.analysis for term in diagnostic.terms])
             eligible_variants = {"base"}
             if diagnostic.variants == "all":
-                for variant in recipe.variants:
+                for variant in recipe.expanded_variants():
                     if set(analysis_ids) <= set(variant.applies_to):
                         eligible_variants.add(variant.id)
             else:
@@ -1958,6 +2036,172 @@ def _build_dependencies(
     return {key: tuple(sorted(value)) for key, value in sorted(dependencies.items())}
 
 
+def _grid_counts(expansions: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for item in expansions:
+        grid_id = item.get("grid_id")
+        if isinstance(grid_id, str):
+            counts[grid_id] = counts.get(grid_id, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def _resolve_sample_dependencies(
+    recipe: RecipeV2,
+    plans: Mapping[str, AnalysisVariantPlan],
+) -> dict[str, tuple[str, ...]]:
+    """Validate exact upstream result keys and return direct sample dependencies."""
+    by_analysis = {analysis.id: analysis for analysis in recipe.analyses}
+    result: dict[str, tuple[str, ...]] = {}
+    for key, plan in plans.items():
+        spec = plan.effective_spec
+        source_keys = tuple(spec.get("sample_from", ()))
+        if not source_keys:
+            continue
+        if plan.sample_group_id is not None:
+            _raise(
+                f"analysis {key!r} cannot combine sample_from with sample group "
+                f"{plan.sample_group_id!r}",
+                hint="Remove sample_from or move the dependency to an ungrouped analysis.",
+            )
+        seen: set[str] = set()
+        for source_key in source_keys:
+            if not isinstance(source_key, str) or source_key.count("@") != 1:
+                _raise(
+                    f"analysis {key!r} has invalid sample_from reference {source_key!r}",
+                    hint="Use an exact analysis@variant result key, such as fit@base.",
+                )
+            if source_key in seen:
+                _raise(
+                    f"analysis {key!r} repeats sample_from reference {source_key!r}",
+                    hint="List each upstream result key once.",
+                )
+            seen.add(source_key)
+            upstream = plans.get(source_key)
+            if upstream is None:
+                analysis_id, variant_id = source_key.split("@", 1)
+                if analysis_id not in by_analysis:
+                    message = f"sample_from reference {source_key!r} names an unknown analysis"
+                else:
+                    message = (
+                        f"sample_from reference {source_key!r} names an unavailable or "
+                        "inapplicable variant"
+                    )
+                _raise(
+                    f"analysis {key!r}: {message}",
+                    hint="Use an exact result key that is declared and applicable to its analysis.",
+                )
+            if (
+                upstream.panel_identity != plan.panel_identity
+                or upstream.geo_key != plan.geo_key
+                or upstream.time_key != plan.time_key
+            ):
+                _raise(
+                    f"sample_from reference {source_key!r} uses a different panel or "
+                    "geography/time identity",
+                    hint="Restrict sample dependencies to results on the same panel identity.",
+                )
+        result[key] = source_keys
+    return result
+
+
+def _stable_topological_order(
+    plans: Mapping[str, AnalysisVariantPlan],
+    dependencies: Mapping[str, tuple[str, ...]],
+) -> list[str]:
+    """Stable Kahn order; cycles report a concrete dependency path."""
+    declaration_order = {key: index for index, key in enumerate(plans)}
+    if not dependencies:
+        return list(plans)
+    remaining = {key: set(dependencies.get(key, ())) for key in plans}
+    children: dict[str, list[str]] = {key: [] for key in plans}
+    for child, parents in remaining.items():
+        for parent in parents:
+            children[parent].append(child)
+    ready = [(declaration_order[key], key) for key, refs in remaining.items() if not refs]
+    heapq.heapify(ready)
+    ordered: list[str] = []
+    while remaining:
+        if not ready:
+            path = _dependency_cycle_path(remaining, declaration_order)
+            _raise(
+                "sample dependency cycle: " + " -> ".join(path),
+                hint="Remove one sample_from edge so every result has an upstream-first order.",
+            )
+        _, key = heapq.heappop(ready)
+        ordered.append(key)
+        remaining.pop(key)
+        for child in children[key]:
+            remaining[child].remove(key)
+            if not remaining[child]:
+                heapq.heappush(ready, (declaration_order[child], child))
+    return ordered
+
+
+def _dependency_cycle_path(
+    remaining: Mapping[str, set[str]], declaration_order: Mapping[str, int]
+) -> list[str]:
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def visit(key: str) -> list[str] | None:
+        state[key] = 1
+        stack.append(key)
+        for upstream in sorted(remaining[key], key=declaration_order.__getitem__):
+            if upstream not in remaining:
+                continue
+            if state.get(upstream) == 1:
+                start = stack.index(upstream)
+                return [*stack[start:], upstream]
+            if state.get(upstream, 0) == 0:
+                found = visit(upstream)
+                if found:
+                    return found
+        stack.pop()
+        state[key] = 2
+        return None
+
+    for key in sorted(remaining, key=declaration_order.__getitem__):
+        if state.get(key, 0) == 0:
+            found = visit(key)
+            if found:
+                return found
+    return []
+
+
+def _with_transitive_dependency_hashes(
+    plans: Mapping[str, AnalysisVariantPlan],
+    dependencies: Mapping[str, tuple[str, ...]],
+    ordered_keys: Sequence[str],
+) -> dict[str, AnalysisVariantPlan]:
+    result = dict(plans)
+    for key in ordered_keys:
+        upstream = dependencies.get(key, ())
+        if not upstream:
+            continue
+        parents = []
+        for source in upstream:
+            parent = result[source]
+            sample = _deep_thaw(parent.sample)
+            # Serialization fills the singleton default. With no effects this
+            # setting has no meaning and must not invalidate portable replay.
+            if not parent.fixed_effects:
+                sample.pop("drop_singletons", None)
+            identity = dict(parent.component_hashes)
+            identity.update(component_hashes({
+                "sample": sample,
+                "required_columns": parent.required_columns,
+            }))
+            parents.append({"result_key": source, "component_hashes": identity})
+        result[key] = dataclass_replace(
+            result[key],
+            component_hashes={
+                **result[key].component_hashes,
+                **component_hashes({"upstream_results": parents}),
+            },
+        )
+    return result
+
+
 def _component_hashes(
     recipe: RecipeV2,
     panels: Sequence[PanelPlan],
@@ -1981,6 +2225,10 @@ def _component_hashes(
             "analyses": [item.to_dict() for item in analyses],
             "diagnostics": [_json_model(item) for item in recipe.diagnostics],
             "findings": [_json_model(item) for item in recipe.findings],
+            **(
+                {"figures": [_json_model(item) for item in recipe.figures]}
+                if recipe.figures else {}
+            ),
             "results": _json_model(recipe.results),
             "annotations": [_json_model(item) for item in recipe.annotations],
         }

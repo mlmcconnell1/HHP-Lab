@@ -218,44 +218,89 @@ def test_v2_rejects_two_names_for_the_same_panel_output() -> None:
         load_recipe(recipe)
 
 
-@pytest.mark.parametrize(
-    ("method", "fields", "message"),
-    [
-        (
-            "regression",
-            {
-                "outcome": "y",
-                "predictors": ["x"],
-                "estimator": "2sls",
-                "ci_level": 0.95,
-            },
-            "capability_unavailable: 2sls",
-        ),
-        (
-            "lagged_association",
-            {"outcome": "y", "predictors": ["x"]},
-            "capability_unavailable: lagged_association",
-        ),
-    ],
-    ids=["two-stage-least-squares", "lagged-association"],
-)
-def test_phase_two_analysis_methods_fail_with_capability_error(
-    method: str, fields: dict, message: str
-) -> None:
+def test_schema_accepts_valid_one_endogenous_two_stage_least_squares() -> None:
     recipe = _minimal_v2()
     analysis = recipe["analyses"][0]
     analysis.clear()
     analysis.update(
         {
-            "id": "unsupported",
-            "method": method,
+            "id": "rent_iv",
+            "method": "regression",
             "input": "analysis_panel",
             "sample": {"years": {"from": 2020, "to": 2022}},
-            **fields,
+            "estimator": "2sls",
+            "outcome": "y",
+            "predictors": ["rent", "income"],
+            "endogenous": ["rent"],
+            "instruments": ["supply_shock", "zoning_shock"],
+            "controls": ["control"],
+        }
+    )
+
+    parsed = load_recipe(recipe)
+    assert parsed.analyses[0].endogenous == ["rent"]
+    assert parsed.analyses[0].instruments == ["supply_shock", "zoning_shock"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"endogenous": ["x", "income"]}, "exactly one endogenous"),
+        ({"endogenous": ["other"]}, "must be listed in predictors"),
+        ({"instruments": []}, "at least one excluded instrument"),
+        ({"instruments": ["x"]}, "distinct excluded columns"),
+        ({"instruments": ["control"], "controls": ["control"]}, "distinct excluded columns"),
+        ({"weights": "population"}, "analytic weights are not supported"),
+    ],
+    ids=[
+        "multiple-endogenous",
+        "endogenous-not-predictor",
+        "missing-instrument",
+        "instrument-is-predictor",
+        "instrument-is-control",
+        "weighted-iv",
+    ],
+)
+def test_two_stage_least_squares_rejects_invalid_roles(changes: dict, message: str) -> None:
+    recipe = _minimal_v2()
+    analysis = recipe["analyses"][0]
+    analysis.clear()
+    analysis.update(
+        {
+            "id": "rent_iv",
+            "method": "regression",
+            "input": "analysis_panel",
+            "sample": {},
+            "estimator": "2sls",
+            "outcome": "y",
+            "predictors": ["x", "income"],
+            "endogenous": ["x"],
+            "instruments": ["z"],
+            "controls": ["control"],
+            **changes,
         }
     )
 
     with pytest.raises(RecipeLoadError, match=message):
+        load_recipe(recipe)
+
+
+def test_ols_rejects_iv_role_fields() -> None:
+    recipe = _minimal_v2()
+    recipe["analyses"][0].clear()
+    recipe["analyses"][0].update(
+        {
+            "id": "ols",
+            "method": "regression",
+            "input": "analysis_panel",
+            "sample": {},
+            "outcome": "y",
+            "predictors": ["x"],
+            "endogenous": ["x"],
+        }
+    )
+
+    with pytest.raises(RecipeLoadError, match="only valid with estimator=2sls"):
         load_recipe(recipe)
 
 

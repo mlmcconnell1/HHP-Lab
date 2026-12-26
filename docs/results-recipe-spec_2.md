@@ -524,9 +524,8 @@ for the panel keys), `inference: {method, cluster_by, reps, seed, weight_type}`,
   α = 1 − `ci_level`. p-values are two-sided and use the same distribution.
 - **wild_cluster_bootstrap (Phase 2):** restricted (WCR), with Rademacher
   weights by default and Webb six-point weights when G < 12 or when requested.
-  CIs come from inverting the bootstrap test at level α, with the root bracketed
-  to within 1e-6 × se. Record the seed, reps, weight type, and grid. **Phase 1
-  rejects this method at spec preflight** with `capability_unavailable`.
+  For OLS, invert the two-sided test over all components as described in
+  §14.5. Record the seed, reps, weight type, and per-term evidence.
 - **r2:** weighted, centered, 1 − SSR/TSS around the weighted mean of y, for
   the full model including fixed effects.
 - **r2_within:** 1 − SSR/TSS_w, where TSS_w is the weighted sum of squares of y
@@ -843,8 +842,8 @@ and errors, `spec_hash`, `component_hashes`, `lock_status`, `input_identities`
   the terms for their geographic and time keys. A format 1.1 bundle that
   classified sample Parquet as source-free must be regenerated from reviewed
   inputs. Preserve the historical bundle and its original digest.
-- **Generated files** use the historical `sample` policy scope and
-  `unknown-artifact` when they have no source declaration. This explains
+- **Generated files** use a separate metadata identity for recognized
+  source-free control files. This explains
   inclusion of the original, resolved and execution recipes, measure and
   annotation records, environment summary, permission record and withholding
   ledger. Inclusion grants no public rights. Check `results verify --json`
@@ -852,10 +851,11 @@ and errors, `spec_hash`, `component_hashes`, `lock_status`, `input_identities`
   these files for embedded observations, literals, private paths and notes
   before release. Keep unresolved content private. See
   `~/Source/HF-Publish/RELEASE-WORKFLOW.md` for publication review.
-- `restricted` or `unknown` row-level data is withheld. Aggregates that are
-  `restricted` are withheld. Aggregates that are `unknown` are withheld unless
-  `--allow-unknown-aggregates` is passed. `--private` ships everything and sets
-  `private: true`.
+- Evaluate the intended use against each contributing source. For an
+  identified source, silent, unavailable or unclear terms stay `unknown`
+  and default to assumed permission. No override flag is needed. Withhold
+  uses covered by a prohibition or an unmet requirement. Missing lineage
+  remains a separate error. See the publication specification §6.1.
 - Everything withheld is listed in `withheld.json`, with its source lineage and
   rebuild instructions.
 - The implementer must confirm each source's actual terms. ZORI and
@@ -1872,6 +1872,129 @@ needed for study adoption.
 | `overdose_psh_state_year_robustness` | `_prepared_rows()`, each `SPECS` model at `@base` | Four one-year lag checks match membership and slopes. Coverage, consecutive-year eligibility and state-year labels remain upstream. Retain singletons. Results applies the CR1 correction and uses cluster count minus one for t tests. The helper uses uncorrected covariance and residual degrees of freedom. |
 | `sanctuary_longdiff_robustness` | `_prepared_rows()`, `{outcome}_{specification}@base` or `@exclude_california` | All nine checks match membership, slopes and standard errors. The helper uses normal tails. Results uses residual or cluster t degrees of freedom. Keep the 2015–2025 panel joins and differences upstream. |
 | `noncompositional_rent_population_robustness` | `_prepared_fd_rows()`, each model at `@base` | All four supply and short-term rental checks match membership, slopes and CR1 standard errors. Normal and cluster t tails differ. Keep the panel builder, exposure-window checks and state-year or region-year labels upstream. |
+
+### 14.5 HF-Analysis research checks
+
+Each analysis can request ordered `checks` on its resolved rows. Run the
+ordinary analysis first. A check may define an explicit subset for a refit
+without changing the parent membership. Keep the recipe, source decisions,
+input hashes and preparation code together. A prepared column must have
+the same provenance and permissions as its inputs. Result verification starts
+with the supplied panel and cannot establish that an upstream judgment was
+correct.
+
+For unweighted OLS, `inference.method` accepts `cr2` (identity working
+covariance, coefficient-specific Satterthwaite degrees of freedom) and
+`cv3` (cluster deletion centered on the full fit, (G−1)/G correction and
+G−1 degrees of freedom). Both require `cluster_by`. Include the absorbed
+effects in leverage. A deletion that destroys slope identification cannot
+provide the requested inference.
+
+For wild-cluster OLS, a restricted residual and each bootstrap cluster
+score are affine in the proposed null. Solve the resulting polynomial
+inequalities and count exceedances across intervals and at ties. Keep
+every component whose plus-one p-value exceeds 1 − `ci_level`. Read
+`results/bootstrap.json` by result key, then `grid`, then effective term.
+Each component is a pair of endpoints. A null endpoint denotes an
+unbounded side. Only a single bounded component can supply scalar endpoints.
+Never use a hull spanning rejected values. An unresolved or degenerate
+test must remain unavailable. For reproducible subsets, `cluster_roster`
+is an ordered list of unique lowercase SHA-256 digests of UTF-8 string
+cluster IDs, including all active IDs. Fix the multiplier distribution
+explicitly across samples. The default uses active clusters in first-seen
+order. Digests of predictable IDs are linkable and still require review.
+
+For additional model columns use `{op: product, of: [x, z], id: xz}`,
+repeat a factor for powers, or use `difference` on two like-unit measures
+for a paired outcome. Both require complete inputs. For example, the
+following checks on a clustered regression with predictors `gain` and
+`loss` test symmetry when loss is expressed as a positive magnitude.
+
+```yaml
+checks:
+  - kind: contrast
+    coefficients: {gain: 1, loss: 1}
+  - kind: sensitivity
+    ranking: partial_leverage
+    term: gain
+    counts: [1, 5]
+  - kind: experiment
+    term: gain
+    law: sign
+    seed: 20261215
+    draws: 10000
+    alternatives: [0, -5]
+```
+
+* `contrast` reparameterizes the fitted design to estimate the declared
+  linear combination using its full covariance. Use a paired difference
+  outcome for coefficients from the same design on two responses.
+* `sensitivity` fixes the full-sample ranking before deletion. Select
+  `absolute_exposure`, `partial_leverage` or `geography_leverage` (summed
+  partial leverage for each geography) with increasing removal counts,
+  or `leave_geography_out` without counts. Failed refits retain a status.
+* `experiment` applies `sign` or `normal` cluster multipliers to the
+  control-only residuals. An optional `cluster_roster` controls the draw
+  order. `measurement_error_sd` adds independent normal error to each
+  simulated outcome row. Report CR1 coverage and rejection probabilities
+  separately from detection in the injected direction. These are conditional
+  simulations. They do not validate coverage for WCR, CR2 or CV3.
+* `threshold_scan` adds a continuous hinge above each declared `thresholds`
+  value of `term` and fits a clustered slope change. Require
+  `min_geographies` on both sides and adjust the exploratory p-values by
+  Bonferroni over the full list, including unsupported candidates.
+* On ungrouped descriptive panels, `coding_bounds` uses ordered binary
+  `lower` and `upper` columns with optional positive weights. The bounds
+  describe coding uncertainty only. `sustained` takes prepared rows keyed
+  by geography and start year. Declare `baseline`, `first_gain`,
+  `retained_gain` (total net gain from start), `outcome_change`, `share`
+  and `stable_limit`. With `starting_inventory` the stable limit is a share
+  of the preceding inventory in each period. Otherwise it is an absolute
+  limit. Use `strict: false` for an inclusive gain cutoff or `retain_all: true`
+  to require full retention. Match with replacement within year and a
+  factor of two in 1 + baseline, minimizing absolute log distance and
+  breaking ties by geography ID. Report unmatched counts and reuse.
+
+Inspect `results/research.json` using the analysis and variant key and
+the zero-based check position. Replay compares the complete evidence.
+Row-level terms govern this file because omissions and small comparisons
+can identify contributions. A diagnostic is not an approved public claim.
+
+### 14.6 HF-Analysis coverage review, 2026-12-25
+
+The reference is HF-Analysis revision `5980b30`. Three private runs
+started from the prepared panels, passed bundle integrity and replay,
+and retained the recipe, samples and aggregate results. Local evidence
+lives under `~/HHP-Output/recipe-expansion-Ie31tVlg/`. The file
+`reference.sha256` identifies the source artifacts relative to
+`~/HHP-Output`. From HHP-Lab use `bash "$O/replay-pilots.sh"` with
+`O` set to the evidence directory. Pass the newly printed directory to
+`bash "$O/compare-pilots.sh" NEW_DIRECTORY`. The Study A, E and G checks
+in that directory call the resolved analysis dispatcher directly. They
+require the adjacent HF-Analysis checkout. The evidence remains private.
+
+| Study or question | Evidence checked and remaining scope |
+|---|---|
+| Annual shelter beds, lag and two-year comparisons | Replayed the original 902 and matched 894 same-year rows. Earlier annual, sheltered, lagged and biennial bundles remain the reference for the other designs. No new verification of raw workbook reconstruction. |
+| Interval study | Matched the row keys, slope and CR1, CR2, CV3 and WCR sets for both samples. The matched WCR set is approximately [−16.70, 4.16] ∪ [6.72, 19.64]. Retain the nested WCR coverage and secondary seed checks. |
+| Exclusions and simulations | Matched one and five deletions by size, partial leverage and cumulative geography leverage on both samples. Matched original-sample false alarm rates and detection at −5 under both multiplier laws with 10,000 draws each. Retain the calibrated joint envelopes. |
+| A, individual histories | Matched the three weighted ambiguity ranges and unresolved counts for 708 records in memory. Keep interview decoding, eligibility and transition analysis in the study. |
+| B and K, composition and household pathways | Preserve source-cell reconciliation, the definition break, household-specific support and simulation checks. |
+| C, California pathways | Preserve county coverage, denominator and school-year alignment, and bootstrap comparisons of paired correlations. |
+| D and I, determinants and rent | Products and paired differences are supported. Verify the exact rent, permit and eviction samples, multiplicity correction and omission checks before migration. |
+| E, losses and PSH | Matched all six full-scope slope sums and CR1 intervals using separate direction controls and direction-year effects on 876 same-year and 659 lagged rows. Keep the PSH and program-specific screens. |
+| F, timing and persistence | Preserve sequence construction, feedback simulation and calibrated power. |
+| G, scaling | Matched sample sizes, metro counts, slopes and CR1 limits for all 39 prepared designs. Retain the power and deletion reviews and the original population alignment. |
+| H, supply | Hinge screening uses Bonferroni correction. The study uses a different search-adjusted bootstrap and held-out prediction design. Preserve its curve and support checks. |
+| J, dispersion and undercount | Independent additive error scenarios cover a narrower question than paired variance ratios, count-error dependence and undercount reconciliation. |
+| Directional changes | Keep denominator stress, direction-specific interactions and all timing rosters. |
+| Sustained expansions | Matched 66 retained and 119 stable windows among 681, 48 pairs, 18 unmatched and a mean unadjusted difference of 19.5625. Keep the adjusted matched model and annual inventory review. |
+| Counting cadence | Preserve reporting roster continuity, count-type classification and alternating-cycle evidence. |
+| Total homelessness | The matched outdoor sample was verified here. Retain the total-outcome coverage checks, holdouts and reverse timing. |
+| Causality and ESG funding | Feasibility reviews remain separate from estimation. No verified assignment mechanism or approved funding design was supplied. |
+
+These are scoped equivalence checks. No existing Python study was retired,
+and no source permissions or publication decisions changed.
 
 ## 15. Non-goals
 

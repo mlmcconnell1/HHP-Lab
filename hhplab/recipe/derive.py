@@ -666,6 +666,8 @@ def _active_derivations(
         op = spec.get("op")
         if op not in {
             "sum",
+            "product",
+            "difference",
             "ratio",
             "per_capita",
             "diff",
@@ -695,10 +697,12 @@ def _active_derivations(
 
 def _inputs(spec: Mapping[str, Any]) -> tuple[str, ...]:
     op = spec["op"]
-    if op == "sum":
+    if op in {"sum", "product", "difference"}:
         raw = spec.get("of")
         if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not raw:
-            raise DerivationError(f"sum derivation {spec['id']!r} requires non-empty 'of'")
+            raise DerivationError(f"{op} derivation {spec['id']!r} requires non-empty 'of'")
+        if (op == "product" and len(raw) < 2) or (op == "difference" and len(raw) != 2):
+            raise DerivationError(f"{op} derivation {spec['id']!r} has invalid input count")
         inputs = tuple(raw)
     elif op == "ratio":
         inputs = (spec.get("num"), spec.get("den"))
@@ -710,7 +714,7 @@ def _inputs(spec: Mapping[str, Any]) -> tuple[str, ...]:
         inputs = (spec.get("of"), spec.get("total"))
     if any(not isinstance(column, str) or not column for column in inputs):
         raise DerivationError(f"derivation {spec['id']!r} has invalid input columns")
-    if len(set(inputs)) != len(inputs) and op != "sum":
+    if len(set(inputs)) != len(inputs) and op not in {"sum", "product"}:
         raise DerivationError(f"derivation {spec['id']!r} repeats an input column")
     return inputs
 
@@ -784,6 +788,16 @@ def _derived_measure(
         if len(units) != 1:
             raise DerivationError(f"sum derivation {spec['id']!r} requires matching input units")
         output_units, semantics = next(iter(units)), "extensive"
+    elif op == "product":
+        output_units = " × ".join(measure["units"] for measure in source_measures)
+        semantics = "intensive"
+    elif op == "difference":
+        output_units = source_measures[0]["units"]
+        semantics = source_measures[0]["aggregation_semantics"]
+        if (source_measures[1]["units"], source_measures[1]["aggregation_semantics"]) != (
+            output_units, semantics
+        ):
+            raise DerivationError("difference requires matching units and aggregation semantics")
     elif op in {"diff", "lag"}:
         output_units = source_measures[0]["units"]
         semantics = source_measures[0]["aggregation_semantics"]
@@ -1000,6 +1014,10 @@ def _evaluate_cell(
     try:
         if op == "sum":
             result = sum(operands)
+        elif op == "product":
+            result = math.prod(operands)
+        elif op == "difference":
+            result = operands[0] - operands[1]
         elif op == "ratio" or op == "share":
             numerator, denominator = operands
             if denominator == 0:
