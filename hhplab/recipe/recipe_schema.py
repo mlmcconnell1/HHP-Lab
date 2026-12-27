@@ -20,6 +20,8 @@ Notes:
 
 from __future__ import annotations
 
+import re
+from collections.abc import Collection
 from pathlib import Path
 from string import Formatter
 from typing import Annotated, Any, Literal
@@ -409,6 +411,116 @@ class InflationAdjustmentPolicy(BaseModel):
         return self
 
 
+class CpiChangesPolicy(BaseModel):
+    """Attach BLS local rent and national inflation changes to supported panels."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(
+        ...,
+        description="Project-relative path to the pinned annual BLS CPI table.",
+    )
+    sha256: str = Field(
+        ...,
+        description="Lowercase SHA-256 of the exact annual CPI artifact.",
+    )
+    anchor_column: str | None = Field(
+        default=None,
+        description=(
+            "Optional panel anchor matched to BLS CPI areas. Defaults by geometry to msa_id, "
+            "cbsa_code for metro when present or metro_id otherwise, and geo_id for augmented_msa."
+        ),
+    )
+    year_column: str = Field(default="year", description="Calendar year column in the panel.")
+    counties_column: str | None = Field(
+        default=None,
+        description=(
+            "Panel column containing endpoint county FIPS members. Historical exact local "
+            "matches need distinct start and endpoint footprint columns."
+        ),
+    )
+    start_counties_column: str | None = Field(
+        default=None,
+        description=(
+            "Optional panel column containing start-year county FIPS members. Historical "
+            "exact local matches need this and counties_column as distinct footprints."
+        ),
+    )
+    mode: Literal["historical", "legacy_prices"] = Field(
+        default="historical",
+        description="Historical CPI geography matching or the separate legacy price proxy.",
+    )
+    year_offset: int = Field(
+        default=-1,
+        description="Offset from panel year to the CPI endpoint year.",
+    )
+    nominal_column: str | None = Field(
+        default=None,
+        description=(
+            "Optional decimal nominal change (not level) column used to derive a real change."
+        ),
+    )
+
+    @field_validator("path")
+    @classmethod
+    def _validate_path(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("CpiChangesPolicy.path must be non-empty.")
+        path = Path(value)
+        if path.is_absolute() or ".." in path.parts:
+            raise ValueError("CpiChangesPolicy.path must stay inside the project root.")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def _validate_sha256(cls, value: str) -> str:
+        if not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ValueError("CpiChangesPolicy.sha256 must be a lowercase SHA-256 digest.")
+        return value
+
+    @field_validator("year_offset", mode="before")
+    @classmethod
+    def _validate_year_offset(cls, value: object) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("CpiChangesPolicy.year_offset must be an integer.")
+        return value
+
+    @field_validator(
+        "anchor_column", "year_column", "counties_column", "start_counties_column",
+        "nominal_column",
+    )
+    @classmethod
+    def _validate_column_names(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("CpiChangesPolicy column names may not be blank.")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_county_footprints(self) -> CpiChangesPolicy:
+        if (
+            self.counties_column is not None
+            and self.start_counties_column is not None
+            and self.counties_column == self.start_counties_column
+        ):
+            raise ValueError(
+                "CpiChangesPolicy.counties_column and start_counties_column must be "
+                "distinct when both are set."
+            )
+        return self
+
+    def resolved_anchor(self, geometry_type: str, columns: Collection[str]) -> str:
+        """Resolve the stable recipe anchor default for a target geometry."""
+        if self.anchor_column is not None:
+            return self.anchor_column
+        if geometry_type == "msa":
+            return "msa_id"
+        if geometry_type == "metro":
+            return "cbsa_code" if "cbsa_code" in columns else "metro_id"
+        if geometry_type == "augmented_msa":
+            return "geo_id"
+        raise ValueError(f"Unsupported CPI changes geometry type {geometry_type!r}.")
+
+
 DerivedMeasureKind = Literal[
     "ratio",
     "per_capita",
@@ -676,6 +788,13 @@ class PanelPolicy(BaseModel):
         description=(
             "CPI-U adjustment policy for monetary output columns. Null means "
             "values remain in nominal dollars."
+        ),
+    )
+    cpi_changes: CpiChangesPolicy | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "BLS local rent and CPI-U change measures for MSA, metro, and augmented-MSA panels."
         ),
     )
     derived_measures: list[DerivedMeasureSpec] = Field(
@@ -1581,6 +1700,14 @@ class TargetSpec(BaseModel):
             if self.geometry.type != "coc":
                 raise ValueError(
                     "Target panel_policy.primary_msa requires target geometry type 'coc'."
+                )
+        if self.panel_policy is not None and self.panel_policy.cpi_changes is not None:
+            if "panel" not in outputs:
+                raise ValueError("Target panel_policy.cpi_changes requires a panel output.")
+            if self.geometry.type not in {"msa", "metro", "augmented_msa"}:
+                raise ValueError(
+                    "Target panel_policy.cpi_changes supports only MSA, metro, or "
+                    "augmented_msa geometry."
                 )
         if self.msa_coc_panel is not None:
             if "panel" not in outputs:
@@ -2533,6 +2660,42 @@ class RecipeV1(BaseModel):
                             f"Pipeline '{p.id}' join step references unknown datasets: {missing}"
                         )
 
+        return self
+
+    @model_validator(mode="after")
+    def _validate_cpi_changes_not_prepared_panel(self) -> RecipeV1:
+        prepared_dataset_ids = {
+            dataset_id
+            for dataset_id, dataset in self.datasets.items()
+            if dataset.provider == "hhplab" and dataset.product == "prepared_panel"
+        }
+        if not prepared_dataset_ids:
+            return self
+
+        targets_with_cpi_changes = {
+            target.id
+            for target in self.targets
+            if target.panel_policy is not None and target.panel_policy.cpi_changes is not None
+        }
+        for pipeline in self.pipelines:
+            if pipeline.target not in targets_with_cpi_changes:
+                continue
+            referenced_dataset_ids: set[str] = set()
+            for step in pipeline.steps:
+                if isinstance(step, ResampleStep):
+                    referenced_dataset_ids.add(step.dataset)
+                elif isinstance(step, JoinStep):
+                    referenced_dataset_ids.update(step.datasets)
+                elif isinstance(step, SmallAreaEstimateStep):
+                    referenced_dataset_ids.update(
+                        (step.source_dataset, step.support_dataset)
+                    )
+            used_prepared = sorted(referenced_dataset_ids & prepared_dataset_ids)
+            if used_prepared:
+                raise ValueError(
+                    "target.panel_policy.cpi_changes cannot use prepared_panel dataset(s) "
+                    f"{used_prepared}; build a source-backed MSA or augmented_msa panel instead."
+                )
         return self
 
     @model_validator(mode="after")

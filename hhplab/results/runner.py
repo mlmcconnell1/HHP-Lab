@@ -38,7 +38,12 @@ from hhplab.recipe.executor.msa_coc_panel import (
     SiteYearSourceBinding,
     assemble_site_year_panel,
 )
-from hhplab.recipe.results_plan import ResultsPlanningError, plan_results, prepared_input
+from hhplab.recipe.results_plan import (
+    CPI_CHANGE_SOURCE_IDS,
+    ResultsPlanningError,
+    plan_results,
+    prepared_input,
+)
 from hhplab.recipe.schema_results import RecipeV2, _validate_annotation_supersedes_graph
 from hhplab.results.bundle import BundleArtifact, BundlePayload, write_bundle
 from hhplab.results.diagnostics import column_identity, linear_identity
@@ -139,6 +144,22 @@ def check_results(
     warnings = [
         item.to_dict() for item in plan.preflight_findings if not item.is_blocking
     ]
+    from hhplab.recipe.preflight.checks import _check_cpi_snapshots
+
+    cpi_findings = _check_cpi_snapshots(recipe, project_root or Path.cwd())
+    issues.extend(item.to_dict() for item in cpi_findings if item.is_blocking)
+    warnings.extend(item.to_dict() for item in cpi_findings if not item.is_blocking)
+    if panel_frames is not None and any(
+        target.panel_policy is not None and target.panel_policy.cpi_changes is not None
+        for target in recipe.targets
+    ):
+        issues.append({
+            "severity": "error",
+            "message": (
+                "CPI change recipes require a persisted executor-built panel; "
+                "panel_frames injection cannot establish the CPI join provenance."
+            ),
+        })
     # A specification lock binds expected input digests, not a local filename.
     # Offline replay deliberately skips this live-source check.
     for panel in plan.panels:
@@ -2251,6 +2272,116 @@ def _validated_panel_source_lineage(panel_name, frame, fallback_sources, model_v
     return resolved_lineage, tuple(sorted(panel_sources))
 
 
+def _cpi_changes_policy(recipe, panel_plan):
+    """Return a panel target's CPI change policy, if this panel has one."""
+    if panel_plan.pipeline_id is None:
+        return None, None
+    pipeline = next(
+        (item for item in recipe.pipelines if item.id == panel_plan.pipeline_id), None
+    )
+    if pipeline is None:
+        raise ValueError(f"panel {panel_plan.name!r} references an unknown pipeline")
+    target = next((item for item in recipe.targets if item.id == pipeline.target), None)
+    policy = getattr(target, "panel_policy", None) if target is not None else None
+    return (getattr(policy, "cpi_changes", None), target)
+
+
+def _cpi_changes_column_lineage(panel_name, frame, lineage, policy, target):
+    """Validate executor CPI provenance and bind its outputs to all input parents."""
+    provenance = frame.attrs.get("results_panel_provenance")
+    extra = provenance.get("extra") if isinstance(provenance, Mapping) else None
+    summary = extra.get("cpi_changes") if isinstance(extra, Mapping) else None
+    if not isinstance(summary, Mapping):
+        raise ValueError(
+            f"panel {panel_name!r} declares cpi_changes but persisted panel provenance "
+            "has no cpi_changes summary"
+        )
+
+    from hhplab.recipe.executor.panel import cpi_output_columns
+
+    expected_sources = CPI_CHANGE_SOURCE_IDS
+    expected_anchor = policy.resolved_anchor(target.geometry.type, frame.columns)
+    expected_fields = {
+        "anchor_column": expected_anchor,
+        "counties_column": policy.counties_column,
+        "mode": policy.mode,
+        "nominal_column": policy.nominal_column,
+        "path": policy.path,
+        "sha256": policy.sha256,
+        "start_counties_column": policy.start_counties_column,
+        "year_column": policy.year_column,
+        "year_offset": policy.year_offset,
+    }
+    mismatched = {
+        key: {"expected": value, "actual": summary.get(key)}
+        for key, value in expected_fields.items()
+        if summary.get(key) != value
+    }
+    if summary.get("schema_version") != "cpi-changes/1":
+        mismatched["schema_version"] = {
+            "expected": "cpi-changes/1",
+            "actual": summary.get("schema_version"),
+        }
+    actual_sources = summary.get("source_ids")
+    if not isinstance(actual_sources, (list, tuple)) or set(actual_sources) != expected_sources:
+        mismatched["source_ids"] = {
+            "expected": sorted(expected_sources), "actual": actual_sources,
+        }
+    expected_outputs = set(cpi_output_columns(include_nominal=policy.nominal_column is not None))
+    actual_outputs = summary.get("output_columns")
+    if (
+        not isinstance(actual_outputs, (list, tuple))
+        or set(actual_outputs) != expected_outputs
+        or len(actual_outputs) != len(expected_outputs)
+    ):
+        mismatched["output_columns"] = {
+            "expected": sorted(expected_outputs), "actual": actual_outputs,
+        }
+    if mismatched:
+        raise ValueError(
+            f"panel {panel_name!r} cpi_changes provenance does not match its recipe: "
+            f"{mismatched}"
+        )
+
+    effective_anchor = expected_fields["anchor_column"]
+    key_columns = [effective_anchor, policy.year_column]
+    key_columns.extend(
+        column for column in (policy.counties_column, policy.start_counties_column)
+        if column is not None
+    )
+    if policy.nominal_column is not None:
+        key_columns.append(policy.nominal_column)
+    missing = sorted(set(key_columns) - set(frame.columns))
+    if missing:
+        raise ValueError(
+            f"panel {panel_name!r} cpi_changes inputs are missing from the persisted panel: "
+            f"{missing}"
+        )
+
+    cpi_sources = set(expected_sources)
+    updated = dict(lineage)
+    projected_outputs = set(getattr(target.panel_policy, "output_columns", None) or ())
+    retained_outputs = expected_outputs.intersection(frame.columns)
+    if projected_outputs:
+        retained_outputs.intersection_update(projected_outputs)
+    missing_outputs = expected_outputs - retained_outputs
+    if missing_outputs and (not projected_outputs or missing_outputs & projected_outputs):
+        raise ValueError(
+            f"panel {panel_name!r} cpi_changes outputs are missing from the persisted panel "
+            f"without being excluded by output_columns: {sorted(missing_outputs)}"
+        )
+    for column in retained_outputs:
+        output_sources = set(cpi_sources)
+        for key_column in (effective_anchor, policy.year_column,
+                           policy.counties_column, policy.start_counties_column):
+            if key_column is not None:
+                output_sources.update(lineage[key_column])
+        if column == "cpi_real_change" and policy.nominal_column is not None:
+            output_sources.update(lineage[policy.nominal_column])
+        updated[column] = tuple(sorted(output_sources))
+    return updated
+
+
 def _bundle_payload(
     recipe,
     plan,
@@ -2291,6 +2422,17 @@ def _bundle_payload(
         resolved_lineage, panel_sources = _validated_panel_source_lineage(
             panel_plan.name, frame, panel_plan.source_ids, model_value_columns
         )
+        cpi_changes = _cpi_changes_policy(recipe, panel_plan)
+        cpi_policy, target = cpi_changes
+        if cpi_policy is not None:
+            resolved_lineage = _cpi_changes_column_lineage(
+                panel_plan.name, frame, resolved_lineage, cpi_policy, target
+            )
+            panel_sources = tuple(sorted(set(panel_sources) | {
+                source_id
+                for column in resolved_lineage.values()
+                for source_id in column
+            }))
         panel_lineage[panel_plan.name] = resolved_lineage
         panel_artifact_sources[panel_plan.name] = panel_sources
         source_ids.update(panel_sources)

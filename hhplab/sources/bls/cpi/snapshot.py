@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
 
 from hhplab.artifacts.naming.naming import cpi_bulk_filename
-from hhplab.sources.bls.cpi.acquisition import CPI_BULK_ROOT
+from hhplab.sources.bls.cpi.acquisition import (
+    CPI_BULK_ROOT,
+    CPI_U_LOCAL_RENT_SOURCE_ID,
+)
 from hhplab.sources.bls.cpi.bulk import CPI_BULK_COLUMNS, read_cpi_bulk
 from hhplab.sources.bls.cpi.ingest import CPI_U_ALL_ITEMS_SERIES_ID, CPI_U_PRODUCER
 from hhplab.storage.provenance import (
@@ -34,6 +39,10 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
 
 def _release(pins: Path) -> tuple[dict, str]:
     release = json.loads(pins.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
+    return _validated_release(release)
+
+
+def _validated_release(release: object) -> tuple[dict, str]:
     if (
         not isinstance(release, dict)
         or set(release) != {"schema", "vintage", "download_date", "files"}
@@ -72,6 +81,43 @@ def _check_inputs(input_dir: Path, files: dict[str, str]) -> None:
 def _table_digest(frame: pd.DataFrame) -> str:
     content = frame.to_json(orient="split", index=False, double_precision=15)
     return hashlib.sha256(content.encode()).hexdigest()
+
+
+def load_cpi_snapshot(path: Path, sha256: str) -> pd.DataFrame:
+    """Read the exact pinned annual table, including its release and selection checks."""
+    from hhplab.storage.provenance import PROVENANCE_KEY
+
+    payload = path.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != sha256:
+        raise ValueError(f"CPI SHA-256 mismatch at {path}. Check the recipe and retained file.")
+    table = pq.read_table(io.BytesIO(payload))
+    block = (table.schema.metadata or {}).get(PROVENANCE_KEY)
+    if not block:
+        raise ValueError("Missing CPI provenance. Use hhplab ingest cpi-bulk.")
+    extra = ProvenanceBlock.from_json(block.decode()).extra
+    _validated_release(extra.get("release"))
+    frame = table.to_pandas()
+    if (
+        extra.get("schema") != TABLE_SCHEMA
+        or extra.get("producer") != CPI_U_PRODUCER
+        or extra.get("source_root") != CPI_BULK_ROOT
+        or frame.empty
+        or tuple(frame.columns) != CPI_BULK_COLUMNS
+        or extra.get("table_sha256") != _table_digest(frame)
+        or extra.get("series_ids") != sorted(frame.series_id.unique())
+        or extra.get("start_year") != frame.year.min()
+        or extra.get("end_year") != frame.year.max()
+        or frame.duplicated(["series_id", "year"]).any()
+        or len(frame) != len(extra["series_ids"]) * (extra["end_year"] - extra["start_year"] + 1)
+    ):
+        raise ValueError("Invalid CPI snapshot or provenance. Rebuild with hhplab ingest cpi-bulk.")
+    if (
+        CPI_U_ALL_ITEMS_SERIES_ID not in extra["series_ids"]
+        or CPI_U_LOCAL_RENT_SOURCE_ID not in set(frame.source_id)
+    ):
+        raise ValueError("Include both national CPI-U and local SEHA in hhplab ingest cpi-bulk.")
+    frame.attrs["cpi_release"] = extra["release"]
+    return frame
 
 
 def _verify_national(frame: pd.DataFrame, path: Path) -> dict:
@@ -152,6 +198,7 @@ def ingest_cpi_bulk(
     return {
         **checks,
         "status": "ok", "output_path": str(path), "cache_hit": cached,
+        "output_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "request_sha256": digest, "vintage": release["vintage"], "rows": len(frame),
         "counts": frame["status"].value_counts().to_dict(),
         "series_ids": list(selected), "start_year": start_year, "end_year": end_year,

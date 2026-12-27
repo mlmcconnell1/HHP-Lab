@@ -13,9 +13,14 @@ from hhplab.cli.shared.output import JsonOutput, cli_error, emit_result
 def ingest_cpi_bulk(
     input_dir: Annotated[Path, typer.Option(help="Directory of retained BLS CPI files.")],
     pins: Annotated[Path, typer.Option(help="JSON release manifest with file SHA-256 pins.")],
-    series: Annotated[list[str], typer.Option("--series", help="Repeat for each CPI series ID.")],
     start_year: Annotated[int, typer.Option()],
     end_year: Annotated[int, typer.Option()],
+    series: Annotated[
+        list[str] | None, typer.Option("--series", help="Repeat for each CPI series ID.")
+    ] = None,
+    all_metros: Annotated[
+        bool, typer.Option("--all-metros", help="Include national and all dated metro series.")
+    ] = False,
     national_reference: Annotated[
         Path | None, typer.Option(help="Check M13 values against an existing cpi-u Parquet.")
     ] = None,
@@ -25,6 +30,15 @@ def ingest_cpi_bulk(
     """Read pinned local CPI-U files offline and report published averages and gaps."""
     from hhplab.sources.bls.cpi.snapshot import ingest_cpi_bulk as ingest
 
+    if all_metros:
+        from hhplab.sources.bls.cpi.geography import area_versions
+        from hhplab.sources.bls.cpi.ingest import CPI_U_ALL_ITEMS_SERIES_ID
+
+        if series:
+            cli_error("Choose either --series or --all-metros.", json_output)
+        series = sorted({v.series_id for v in area_versions()} | {CPI_U_ALL_ITEMS_SERIES_ID})
+    if not series:
+        cli_error("Supply --series or --all-metros.", json_output)
     try:
         result = ingest(
             input_dir=input_dir, pins=pins, series_ids=tuple(series), start_year=start_year,

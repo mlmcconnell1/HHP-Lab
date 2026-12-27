@@ -71,3 +71,7 @@
 {"key":"recipe-analysis-cli","id":"coclab-p4j0d.2","depends_on":["coclab-p4j0d.1"],"intent_ids":["intent:results-v2:cli_commands"]}
 {"key":"reference-studies","id":"coclab-p4j0d.3","depends_on":["coclab-p4j0d.1"],"intent_ids":["intent:results-v2:build_cmds"]}
 {"key":"recipe-guidance","id":"coclab-p4j0d.4","depends_on":["coclab-p4j0d.1"],"intent_ids":["intent:results-v2:cli"]}
+{"key":"cpi-products","id":"coclab-gmdmv.1","depends_on":[],"intent_ids":["intent:sources:cpi_acquisition","intent:release:source_records"]}
+{"key":"cpi-bulk","id":"coclab-gmdmv.2","depends_on":[],"intent_ids":["intent:sources:cpi_bulk","intent:sources:cpi_snapshot"]}
+{"key":"cpi-geography","id":"coclab-gmdmv.3","depends_on":[],"intent_ids":["intent:sources:cpi_counties","intent:sources:cpi_geography"]}
+{"key":"cpi-panel","id":"coclab-gmdmv.4","depends_on":["coclab-gmdmv.1","coclab-gmdmv.2","coclab-gmdmv.3"],"intent_ids":["intent:sources:cpi_panel","intent:results-v2:results_runner","intent:results-v2:result_planner"]}

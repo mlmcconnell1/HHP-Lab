@@ -12,6 +12,7 @@ from hhplab.recipe.preflight.checks import (
     _check_acs5_tract_schema_contracts,
     _check_adapter_validation,
     _check_containment_artifacts,
+    _check_cpi_snapshots,
     _check_ct_county_alignment,
     _check_dataset_paths,
     _check_dataset_provenance,
@@ -84,6 +85,7 @@ def run_preflight(
     report.findings.extend(_check_msa_coc_coverage_artifacts(recipe, project_root))
     report.findings.extend(_check_msa_fractional_rollup_artifacts(recipe, project_root))
     report.findings.extend(_check_primary_msa_artifacts(recipe, project_root))
+    report.findings.extend(_check_cpi_snapshots(recipe, project_root))
     report.findings.extend(_check_target_selectors(recipe, project_root))
 
     # 2. Resolve plans and collect tasks (before path checks so we

@@ -1,0 +1,83 @@
+# Private reproduction example. Bind path and sha256 to the output from
+# hhplab ingest cpi-bulk --all-metros. See docs/bls-cpi-geography.md.
+version: 2
+id: metro-cpi-rent
+title: Annual local rent change and metro unemployment
+authors: [HHP-Lab]
+universe: {range: "2022-2024"}
+targets:
+  - id: metros
+    geometry: {type: metro, source: census_msa_2023}
+    outputs: [panel, diagnostics]
+    panel_policy:
+      acs1: {include: true}
+      cpi_changes:
+        path: data/curated/cpi/cpi_bulk__A2015-2023__f12ca5fa1ec8c4906d4d025ef76819750061ac163dcadbb0fdbaed6a9e12cf87.parquet
+        sha256: 4b970eb5e1564fb6ee486c3f962e87189e398c31ae32e9fc94f24568cc03b85a
+        anchor_column: metro_id
+        mode: legacy_prices
+        year_offset: -1
+      output_columns:
+        - metro_id
+        - year
+        - unemployment_rate_acs1
+        - cpi_start_year
+        - cpi_end_year
+        - cpi_area_code
+        - cpi_status
+        - cpi_match_status
+        - cpi_inflation_status
+        - cpi_rent_change
+        - cpi_inflation
+        - cpi_real_rent_change
+datasets:
+  labor:
+    provider: census
+    product: acs1
+    version: 1
+    native_geometry: {type: metro, source: census_msa_2023}
+    year_column: acs1_vintage
+    geo_column: metro_id
+    file_set:
+      path_template: "data/curated/acs/acs1_metro__A{acs_end}@Dcensusmsa2023.parquet"
+      segments:
+        - years: "2022-2024"
+          geometry: {type: metro, source: census_msa_2023}
+          year_offsets: {acs_end: -1}
+pipelines:
+  - id: metro_prices
+    target: metros
+    steps:
+      - resample:
+          dataset: labor
+          to_geometry: {type: metro, source: census_msa_2023}
+          method: identity
+          measures:
+            unemployment_rate_acs1: {aggregation: mean}
+      - join: {datasets: [labor], join_on: [geo_id, year]}
+panels:
+  prices:
+    ref: {pipeline: metro_prices, output: panel}
+    geo_key: metro_id
+    time_key: year
+analyses:
+  - id: changes
+    method: descriptive
+    input: panels.prices
+    sample: {require: [cpi_real_rent_change]}
+    columns: [cpi_rent_change, cpi_inflation, cpi_real_rent_change]
+    by: [year]
+    stats: [n, mean, median]
+  - id: association
+    method: regression
+    input: panels.prices
+    sample: {require: [cpi_real_rent_change, unemployment_rate_acs1]}
+    outcome: cpi_real_rent_change
+    predictors: [unemployment_rate_acs1]
+    inference: {method: clustered, cluster_by: geography}
+figures:
+  - {id: slopes, kind: estimate_plot, analysis: association}
+results:
+  bundle_dir: "results/{id}/{run_id}"
+  include_panels: [prices]
+  report: {title: "Legacy metro proxies, annual rates in decimal units"}

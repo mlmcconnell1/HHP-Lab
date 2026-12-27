@@ -252,6 +252,7 @@ class AssembledPanel:
     policy_artifacts: dict[str, PolicyApplication] = field(default_factory=dict)
     cohort_summary: dict[str, object] | None = None
     inflation_summary: dict[str, object] | None = None
+    cpi_changes_summary: dict[str, object] | None = None
     derived_measures_summary: dict[str, object] | None = None
 
     @property
@@ -619,7 +620,7 @@ def _add_recipe_coc_names(
 def _add_recipe_metro_metadata(
     panel: pd.DataFrame,
     *,
-    project_root,
+    ctx: ExecutionContext,
     target_geometry: GeometryRef,
 ) -> pd.DataFrame:
     """Backfill metro names and optional subset-profile provenance."""
@@ -641,7 +642,7 @@ def _add_recipe_metro_metadata(
 
     result = panel.copy()
     geo_col = "metro_id" if "metro_id" in result.columns else "geo_id"
-    data_root = project_root / "data"
+    data_root = ctx.project_root / "data"
     metro_definition_version = target_geometry.resolved_metro_definition_version()
     if metro_definition_version is None:
         return result
@@ -650,6 +651,10 @@ def _add_recipe_metro_metadata(
         metro_definition_version,
         base_dir=data_root,
     )[["metro_id", "metro_name"]].drop_duplicates(subset=["metro_id"])
+    _record_panel_policy_asset(
+        ctx, naming.metro_universe_path(metro_definition_version, data_root),
+        role="metro_universe",
+    )
     result = result.merge(
         universe_df.rename(columns={"metro_name": "metro_name_universe"}),
         left_on=geo_col,
@@ -675,6 +680,13 @@ def _add_recipe_metro_metadata(
         metro_definition_version=metro_definition_version,
         base_dir=data_root,
     ).copy()
+    _record_panel_policy_asset(
+        ctx,
+        naming.metro_subset_membership_path(
+            profile_definition_version, metro_definition_version, data_root
+        ),
+        role="metro_subset_membership",
+    )
     profile_name = target_geometry.resolved_metro_subset_profile()
     if profile_name is not None and "profile" in subset_df.columns:
         subset_df = subset_df[subset_df["profile"].astype(str) == profile_name].copy()
@@ -1019,6 +1031,102 @@ def _apply_inflation_adjustment(
         "cpi_year_column": adjustment.cpi_year_column,
         "cpi_value_column": adjustment.cpi_value_column,
         "base_cpi": base_cpi,
+    }
+    return result, summary
+
+
+def cpi_output_columns(*, include_nominal: bool) -> tuple[str, ...]:
+    """Return the executor's CPI output contract before panel projection."""
+    from hhplab.sources.bls.cpi.panel import (
+        CPI_PANEL_OPTIONAL_OUTPUT_COLUMNS,
+        CPI_PANEL_OUTPUT_COLUMNS,
+    )
+
+    return CPI_PANEL_OUTPUT_COLUMNS + (CPI_PANEL_OPTIONAL_OUTPUT_COLUMNS if include_nominal else ())
+
+
+def _apply_cpi_changes(
+    panel: pd.DataFrame,
+    *,
+    policy: PanelPolicy | None,
+    ctx: ExecutionContext,
+    target_geo_type: str,
+) -> tuple[pd.DataFrame, dict[str, object] | None]:
+    """Apply pinned BLS local rent changes and national deflation measures."""
+    if policy is None or policy.cpi_changes is None:
+        return panel, None
+    if target_geo_type not in {"msa", "metro", "augmented_msa"}:
+        raise ExecutorError(
+            "target.panel_policy.cpi_changes supports only MSA, metro, or augmented_msa panels."
+        )
+
+    changes = policy.cpi_changes
+    anchor_column = changes.resolved_anchor(target_geo_type, panel.columns)
+
+    required_columns = [anchor_column, changes.year_column]
+    if changes.counties_column is not None:
+        required_columns.append(changes.counties_column)
+    if changes.start_counties_column is not None:
+        required_columns.append(changes.start_counties_column)
+    if changes.nominal_column is not None:
+        required_columns.append(changes.nominal_column)
+    missing = [column for column in required_columns if column not in panel.columns]
+    if missing:
+        raise ExecutorError(
+            "target.panel_policy.cpi_changes references missing panel columns "
+            f"{missing}. Available columns: {sorted(panel.columns.tolist())}"
+        )
+
+    cpi_path = ctx.project_root / changes.path
+    try:
+        from hhplab.sources.bls.cpi.acquisition import (
+            CPI_U_LOCAL_RENT_SOURCE_ID,
+        )
+        from hhplab.sources.bls.cpi.ingest import CPI_U_ALL_ITEMS_SOURCE_ID
+        from hhplab.sources.bls.cpi.panel import apply_cpi_changes
+        from hhplab.sources.bls.cpi.snapshot import load_cpi_snapshot
+
+        annual = load_cpi_snapshot(cpi_path, changes.sha256)
+        result, coverage = apply_cpi_changes(
+            panel,
+            annual,
+            anchor_column=anchor_column,
+            year_column=changes.year_column,
+            counties_column=changes.counties_column,
+            start_counties_column=changes.start_counties_column,
+            mode=changes.mode,
+            year_offset=changes.year_offset,
+            nominal_column=changes.nominal_column,
+        )
+    except (FileNotFoundError, OSError, TypeError, ValueError) as exc:
+        raise ExecutorError(f"Cannot apply target.panel_policy.cpi_changes: {exc}") from exc
+
+    if not isinstance(result, pd.DataFrame) or not isinstance(coverage, dict):
+        raise ExecutorError(
+            "hhplab.sources.bls.cpi.panel.apply_cpi_changes must return a DataFrame "
+            "and coverage dict."
+        )
+    output_schema = cpi_output_columns(include_nominal=changes.nominal_column is not None)
+    output_columns = [column for column in output_schema if column in result.columns]
+    if not output_columns:
+        raise ExecutorError("CPI changes produced no recognized cpi_* output columns.")
+
+    _record_panel_policy_asset(ctx, cpi_path, role="cpi_changes_snapshot")
+    summary = {
+        "schema_version": "cpi-changes/1",
+        "release": annual.attrs["cpi_release"],
+        "source_ids": [CPI_U_ALL_ITEMS_SOURCE_ID, CPI_U_LOCAL_RENT_SOURCE_ID],
+        "path": changes.path,
+        "sha256": changes.sha256,
+        "mode": changes.mode,
+        "anchor_column": anchor_column,
+        "year_column": changes.year_column,
+        "counties_column": changes.counties_column,
+        "start_counties_column": changes.start_counties_column,
+        "year_offset": changes.year_offset,
+        "nominal_column": changes.nominal_column,
+        "output_columns": output_columns,
+        "coverage": coverage,
     }
     return result, summary
 
@@ -1511,7 +1619,7 @@ def assemble_panel(
     elif target_geo_type == "metro":
         panel = _add_recipe_metro_metadata(
             panel,
-            project_root=ctx.project_root,
+            ctx=ctx,
             target_geometry=target.geometry,
         )
     elif target_geo_type == "msa":
@@ -1570,6 +1678,18 @@ def assemble_panel(
 
     try:
         panel, inflation_summary = _apply_inflation_adjustment(panel, policy=policy, ctx=ctx)
+    except ExecutorError as exc:
+        return StepResult(
+            step_kind=step_kind,
+            detail=f"{step_kind}",
+            success=False,
+            error=str(exc),
+        )
+
+    try:
+        panel, cpi_changes_summary = _apply_cpi_changes(
+            panel, policy=policy, ctx=ctx, target_geo_type=target_geo_type,
+        )
     except ExecutorError as exc:
         return StepResult(
             step_kind=step_kind,
@@ -1642,5 +1762,6 @@ def assemble_panel(
         policy_artifacts=policy_artifacts,
         cohort_summary=cohort_summary,
         inflation_summary=inflation_summary,
+        cpi_changes_summary=cpi_changes_summary,
         derived_measures_summary=derived_measures_summary,
     )

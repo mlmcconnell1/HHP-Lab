@@ -3111,6 +3111,10 @@ class TestExecutor:
                 "panel__metro__*.parquet"
             )
         )
+        manifest = read_manifest(subset_panel_path.with_suffix(".manifest.json"))
+        assert {"metro_universe", "metro_subset_membership"} <= {
+            asset.role for asset in manifest.assets
+        }
         legacy_panel = (
             pd.read_parquet(legacy_panel_path)
             .sort_values(["metro_id", "year"])

@@ -53,6 +53,9 @@ _SUPPORTED_STATS: Mapping[str, frozenset[str]] = {
     "correlation": frozenset({"n", "r"}),
     "lagged_association": frozenset({"n", "correlation"}),
 }
+CPI_CHANGE_SOURCE_IDS = frozenset(
+    {"bls/cpi_u_all_items", "bls/cpi_u_local_rent"}
+)
 
 
 def _deep_freeze(value: Any) -> Any:
@@ -730,6 +733,9 @@ def _resolve_panels(
                 for dataset_id in referenced_datasets
                 if dataset_id in recipe.datasets
             }
+        panel_policy = getattr(target, "panel_policy", None)
+        if panel_policy is not None and getattr(panel_policy, "cpi_changes", None) is not None:
+            sources.update(CPI_CHANGE_SOURCE_IDS)
         build_spec = {
             "universe": _json_model(recipe.universe),
             "pipeline": pipeline_data,

@@ -1686,6 +1686,39 @@ def _check_msa_fractional_rollup_artifact_columns(
     ]
 
 
+def _check_cpi_snapshots(recipe: RecipeV1, project_root: Path) -> list[PreflightFinding]:
+    """Check the pinned annual input before applying the target's calendar offsets."""
+    from hhplab.sources.bls.cpi.snapshot import load_cpi_snapshot
+
+    findings = []
+    for target in recipe.targets:
+        policy = target.panel_policy
+        if policy is None or policy.cpi_changes is None:
+            continue
+        spec = policy.cpi_changes
+        try:
+            annual = load_cpi_snapshot(project_root / spec.path, spec.sha256)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            findings.append(PreflightFinding(
+                severity=Severity.ERROR, kind=FindingKind.DATASET_PROVENANCE,
+                message=f"Target {target.id!r} cannot verify its CPI snapshot. {exc}",
+                remediation=Remediation(hint="Check the path and SHA-256 from ingest cpi-bulk."),
+            ))
+            continue
+        required = {
+            year + spec.year_offset - offset
+            for year in expand_year_spec(recipe.universe) for offset in (0, 1)
+        }
+        missing = sorted(required - set(annual.year))
+        if missing:
+            findings.append(PreflightFinding(
+                severity=Severity.WARNING, kind=FindingKind.UNCOVERED_YEARS, years=missing,
+                message=f"Target {target.id!r} lacks CPI endpoint years {missing}.",
+                remediation=Remediation(hint="Extend the pinned annual range or inspect gaps."),
+            ))
+    return findings
+
+
 def _check_primary_msa_artifacts(
     recipe: RecipeV1,
     project_root: Path,

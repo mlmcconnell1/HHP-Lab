@@ -85,6 +85,80 @@ Series coverage is based on the pinned semiannual BLS `cu.series` catalog and S0
 
 `prices.py` maps 21 CBSAs directly to current S-area codes. The `legacy_prices` mode marks these matches as proxies. Comparing S03 levels in both prior calendar years reproduced all 307 inclusion decisions and all 37 available growth values across 12 metros. This verifies the legacy comparison only. Historical comparability still requires dated footprint evidence.
 
+## Annual changes in a recipe or DataFrame
+
+Use the installed CLI with a retained copy of the four files named in the
+[release manifest](bls-cpi-release-20261226.json). From a private project
+directory, set `LAB` to the HHP-Lab checkout and `BULK` to the retained directory.
+
+```sh
+hhplab ingest cpi-bulk --input-dir "$BULK" \
+  --pins "$LAB/docs/bls-cpi-release-20261226.json" --all-metros \
+  --start-year 2015 --end-year 2023 --json
+```
+
+`--all-metros` selects the national index and all current and predecessor
+series in the catalog. To check the national levels, add
+`--national-reference PATH_TO_CPI_U_PARQUET`. In a working copy of the
+[Results example](../recipes/metro-cpi-rent-results.yaml), set
+`targets[0].panel_policy.cpi_changes.path` to the project-relative
+`output_path` and `sha256` to `output_sha256`. The example pins one retained
+file. A fresh extraction can have different creation metadata and a different
+file digest even when the series and values agree.
+
+The example needs the 2023 Census metro universe and 2021–2023 ACS1 metro
+files in the project data directory. It illustrates a descriptive table and
+regression with a figure for panel years 2022–2024. Its sample differs from
+the rent study. Set `RECIPE` to the working copy and `OUT` to a fresh private
+output directory.
+
+```sh
+hhplab build recipe-preflight --recipe "$RECIPE" --output-root "$OUT" --json
+hhplab results check --recipe "$RECIPE" --outputs-root "$OUT" --json
+hhplab results run --recipe "$RECIPE" --outputs-root "$OUT" --private --json
+hhplab results verify "$BUNDLE_PATH" --json
+```
+
+Use the run's `bundle_path` for `BUNDLE_PATH`. For input replication, use
+`hhplab build recipe-export` on the panel's `.manifest.json`. Keep the
+recipe and the exported asset store together. The recipe expects the store
+at `data/` under the working directory.
+
+For an existing study frame, use the same transformation directly. Here
+`report` is the ingestion JSON and `rent` uses the study's ten-percentage-point
+units. The helper accepts and returns decimal rates.
+
+```python
+from pathlib import Path
+from hhplab.sources.bls.cpi.panel import apply_cpi_changes
+from hhplab.sources.bls.cpi.snapshot import load_cpi_snapshot
+
+annual = load_cpi_snapshot(Path(report["output_path"]), report["output_sha256"])
+prices, coverage = apply_cpi_changes(
+    panel.assign(nominal=panel["rent"] / 10),
+    annual, anchor_column="msa_id", year_column="year",
+    mode="legacy_prices", year_offset=-1, nominal_column="nominal",
+)
+```
+
+For PIT year Y, `year_offset=-1` compares Y−2 with Y−1. Use 0 for Y−1
+to Y. The output records both index years in `cpi_start_year` and
+`cpi_end_year`. Both `cpi_rent_change` (S03) and `cpi_inflation` (M13)
+are end level divided by start level minus one. `cpi_real_rent_change` and
+the optional `cpi_real_change` divide one plus each nominal rate by one
+plus inflation, then subtract one. The latter can be computed without a
+local match. Multiply rates by 10 to return to study units. The study's
+inflation factor is one plus `cpi_inflation`.
+
+For the default `historical` mode, supply separate `start_counties_column`
+and `counties_column` names for independently verified start and end county
+FIPS lists. Without both, local changes remain missing. For augmented
+anchors such as `augmented-31080`, set `anchor_column="geo_id"`.
+Inspect `cpi_status` for geography, `cpi_match_status` for local availability
+and `cpi_inflation_status` for the deflator. Flagged and missing endpoints
+stay excluded. The recipe records counts and exclusion reasons under
+`extra.cpi_changes.coverage` in panel provenance.
+
 ## Limitations
 
 The BLS transition concordance lacks complete predecessor county lists. The matcher keeps pre-2018 comparisons unverified even if callers supply county sets. Refresh the pinned series and data evidence before extending availability beyond 2025.

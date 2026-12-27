@@ -91,7 +91,8 @@ annual averages as `M13`. Local unadjusted `CUUS…SEHA` series use `S03`.
 Use `hhplab ingest cpi-bulk` to extract pinned annual observations offline.
 See [the bulk example and dated area matching](docs/bls-cpi-geography.md).
 Check both endpoint years before treating a local index as comparable
-across a boundary change. Local rent recipe integration remains pending.
+across a boundary change. The [metro Results example](recipes/metro-cpi-rent-results.yaml)
+uses `panel_policy.cpi_changes` with an explicit legacy proxy comparison.
 
 For retained files from `https://downloadt.bls.gov/pub/time.series/cu/`,
 `hhplab.sources.bls.cpi.acquisition.register_cpi_download` records the

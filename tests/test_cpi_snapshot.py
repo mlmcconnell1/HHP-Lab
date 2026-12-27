@@ -6,11 +6,19 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from hhplab.artifacts.curated.policy import validate_curated_layout
 from hhplab.cli.main import app
-from hhplab.sources.bls.cpi.snapshot import PIN_SCHEMA, ingest_cpi_bulk
+from hhplab.recipe.loader import load_recipe
+from hhplab.recipe.preflight.checks import _check_cpi_snapshots
+from hhplab.recipe.preflight.models import FindingKind
+from hhplab.results.runner import run_results
+from hhplab.results.source_records import build_public_source_credits
+from hhplab.results.verify import verify_bundle
+from hhplab.sources.bls.cpi.geography import area_versions
+from hhplab.sources.bls.cpi.snapshot import PIN_SCHEMA, ingest_cpi_bulk, load_cpi_snapshot
 from hhplab.storage.provenance import (
     ProvenanceBlock,
     read_provenance,
@@ -22,6 +30,9 @@ LOCAL = "CUUSS11ASEHA"
 YEAR = 2023
 NATIONAL_VALUE = 304.702
 DATA = "cu.data.0.Current"
+EXAMPLE = Path(__file__).parents[1] / "recipes/metro-cpi-rent-results.yaml"
+METROS = ("14460", "35620", "37980", "16980", "19820")
+INDEX_YEARS = range(2020, 2024)
 FIXTURES = {
     DATA: (
         "series_id  \tyear\tperiod\t value\tfootnote_codes\n"
@@ -77,6 +88,150 @@ def test_offline_cli_and_cache_reuse(request_args):
     assert other["output_path"] != first["output_path"]
 
 
+def test_registered_metros_and_example_preflight(request_args, tmp_path):
+    args = request_args
+    result = CliRunner().invoke(app, [
+        "ingest", "cpi-bulk", "--input-dir", str(args["input_dir"]), "--pins", str(args["pins"]),
+        "--start-year", str(YEAR), "--end-year", str(YEAR), "--all-metros",
+        "--output-dir", str(args["output_dir"]), "--json",
+    ])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    path = Path(report["output_path"])
+    annual = load_cpi_snapshot(path, report["output_sha256"])
+    assert set(annual.series_id) == {v.series_id for v in area_versions()} | {NATIONAL}
+    recipe = load_recipe(EXAMPLE)
+    spec = recipe.targets[0].panel_policy.cpi_changes
+    spec.path = path.relative_to(tmp_path).as_posix()
+    spec.sha256 = report["output_sha256"]
+    warning, = _check_cpi_snapshots(recipe, tmp_path)
+    assert warning.kind == FindingKind.UNCOVERED_YEARS and not warning.is_blocking
+    assert warning.years == [2020, 2021, 2022]
+    spec.sha256 = "0" * 64
+    error, = _check_cpi_snapshots(recipe, tmp_path)
+    assert error.is_blocking and "SHA-256 mismatch" in error.message
+
+
+@pytest.mark.parametrize("mixed", [False, True], ids=["acs-only", "restricted-zori"])
+def test_example_build_and_offline_replay(tmp_path, monkeypatch, mixed):
+    from hhplab.sources.bls.cpi.geography import legacy_prices_mapping
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    areas = legacy_prices_mapping()
+    series = [NATIONAL, *(f"CUUS{areas[m]}SEHA" for m in METROS)]
+    header, national, local = FIXTURES["cu.series"].splitlines()
+    catalog = [header, national, *(local.replace("S11A", areas[m]) for m in METROS)]
+    data = [FIXTURES[DATA].splitlines()[0]]
+    for index, key in enumerate(series):
+        period = "M13" if key == NATIONAL else "S03"
+        for step, year in enumerate(INDEX_YEARS):
+            level = 100 + step * (index + 1)
+            data.append(f"{key}\t{year}\t{period}\t{level}\t")
+    files = {**FIXTURES, "cu.series": "\n".join(catalog) + "\n", DATA: "\n".join(data) + "\n"}
+    for name, content in files.items():
+        (raw / name).write_text(content)
+    pins = tmp_path / "pins.json"
+    pins.write_text(json.dumps({
+        "schema": PIN_SCHEMA, "vintage": "test", "download_date": "2026-12-26",
+        "files": {name: hashlib.sha256(s.encode()).hexdigest() for name, s in files.items()},
+    }))
+    curated = tmp_path / "data/curated"
+    snapshot = ingest_cpi_bulk(
+        input_dir=raw, pins=pins, series_ids=tuple(series),
+        start_year=min(INDEX_YEARS), end_year=max(INDEX_YEARS), output_dir=curated / "cpi",
+    )
+    metro = pd.DataFrame({"metro_id": METROS, "metro_name": METROS})
+    write_parquet_with_provenance(
+        metro, curated / "metro/metro_universe__census_msa_2023.parquet", ProvenanceBlock(),
+    )
+    for year in INDEX_YEARS[1:]:
+        labor = metro.assign(
+            acs1_vintage=str(year), cbsa_code=METROS, definition_version="census_msa_2023",
+            unemployment_rate_acs1=[(i + year % 10) / 100 for i in range(len(METROS))],
+        )
+        write_parquet_with_provenance(
+            labor, curated / f"acs/acs1_metro__A{year}@Dcensusmsa2023.parquet", ProvenanceBlock(),
+        )
+    source = yaml.safe_load(EXAMPLE.read_text())
+    source["targets"][0]["panel_policy"]["cpi_changes"].update(
+        path=str(Path(snapshot["output_path"]).relative_to(tmp_path)),
+        sha256=snapshot["output_sha256"],
+    )
+    if mixed:
+        # Synthetic ZORI rates join by metro and PIT year, then use national inflation.
+        rents = pd.concat([
+            metro.assign(year=year + 1, nominal=[(i + 1) / 100 for i in range(len(METROS))])
+            for year in INDEX_YEARS[1:]
+        ], ignore_index=True)
+        write_parquet_with_provenance(rents, curated / "rates.parquet", ProvenanceBlock())
+        geometry = source["targets"][0]["geometry"]
+        source["datasets"]["rents"] = {
+            "provider": "zillow", "product": "zori", "version": 1,
+            "native_geometry": geometry, "path": "data/curated/rates.parquet",
+            "year_column": "year", "geo_column": "metro_id", "years": source["universe"],
+        }
+        steps = source["pipelines"][0]["steps"]
+        steps.insert(1, {"resample": {
+            "dataset": "rents", "to_geometry": geometry, "method": "identity",
+            "measures": {"nominal": {"aggregation": "mean"}},
+        }})
+        steps[-1]["join"]["datasets"].append("rents")
+        policy = source["targets"][0]["panel_policy"]
+        policy["cpi_changes"]["nominal_column"] = "nominal"
+        policy["output_columns"].extend(["nominal", "cpi_real_change"])
+        source["analyses"][1]["outcome"] = "cpi_real_change"
+        source["analyses"][1]["sample"]["require"].append("cpi_real_change")
+    monkeypatch.chdir(tmp_path)
+    result = run_results(
+        load_recipe(source), original_recipe_bytes=yaml.safe_dump(source).encode(),
+        project_root=tmp_path, outputs_root=tmp_path / "out", private=True,
+    )
+    bundle = Path(result["bundle_path"])
+    panel = pd.read_parquet(bundle / "panels/prices.parquet")
+    assert panel.cpi_real_rent_change.count() == len(METROS) * (len(INDEX_YEARS) - 1)
+    assert panel.set_index(["metro_id", "year"]).loc[
+        (METROS[0], min(INDEX_YEARS) + 2), "cpi_real_rent_change"
+    ] == pytest.approx(1.02 / 1.01 - 1)
+    monkeypatch.chdir(bundle)
+    assert verify_bundle(bundle).reproducibility == "pass"
+    permissions = json.loads((bundle / "permissions.json").read_text())
+    artifacts = {a["path"]: a for a in permissions["artifacts"]}
+    expected_sources = {"bls/cpi_u_local_rent", "bls/cpi_u_all_items", "census/acs1"}
+    if mixed:
+        expected_sources.add("zillow/zori")
+    paths = [
+        "samples/association@base.parquet", "results/regression_estimates.parquet",
+        "report/index.html", "figures/slopes.svg", "panels/prices.parquet",
+    ]
+    assert "tables/coefficients.csv" in artifacts["report/index.html"]["companions"]
+    assert {frozenset(artifacts[p]["sources"]) for p in paths} == {frozenset(expected_sources)}
+    assert {artifacts[p]["strict_disposition"] for p in paths} == {
+        "withheld" if mixed else "included"
+    }
+    release = read_provenance(bundle / "panels/prices.parquet").extra["cpi_changes"]["release"]
+    assert release == json.loads(pins.read_text())
+    credits = build_public_source_credits(
+        expected_sources, terms_by_source=permissions["sources"],
+        artifacts_by_source=dict.fromkeys(expected_sources, paths),
+        attribution_by_source={
+            key: {"vintage": release["vintage"]}
+            for key in expected_sources if key.startswith("bls/")
+        },
+    )
+    assert {s["source_id"] for s in credits["sources"]} == expected_sources
+    assert {s["license_status"] for s in credits["sources"]} == (
+        {"allowed", "restricted"} if mixed else {"allowed"}
+    )
+
+
+@pytest.mark.parametrize("series", [NATIONAL, LOCAL])
+def test_recipe_requires_both_products(request_args, series):
+    report = ingest_cpi_bulk(**{**request_args, "series_ids": (series,)})
+    with pytest.raises(ValueError, match="Include both"):
+        load_cpi_snapshot(Path(report["output_path"]), report["output_sha256"])
+
+
 @pytest.mark.parametrize("filename", sorted(FIXTURES))
 def test_cache_requires_all_pinned_inputs(request_args, filename):
     ingest_cpi_bulk(**request_args)
@@ -92,6 +247,9 @@ def test_stale_cache_with_original_provenance_is_rejected(request_args):
     frame.loc[0, "value"] += 1
     other = original.parent / "stale"
     write_parquet_with_provenance(frame, other / original.name, read_provenance(original))
+    stale = other / original.name
+    with pytest.raises(ValueError, match="Invalid CPI snapshot"):
+        load_cpi_snapshot(stale, hashlib.sha256(stale.read_bytes()).hexdigest())
     with pytest.raises(ValueError, match="cache mismatch"):
         ingest_cpi_bulk(**{**request_args, "output_dir": other})
 

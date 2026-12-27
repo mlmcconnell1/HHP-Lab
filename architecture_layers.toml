@@ -167,11 +167,17 @@ plan = "results-recipe-v2"
 baseline_commit = "900a29f9891f949bef5aaae354f4055b01033497"
 intent_file = ".elements/elements.working-intent.jsonl"
 reconcile_request = ".elements/plans/results-recipe-v2.reconcile.json"
-final_pin = ".elements/plans/study-retirement.pin-receipt.json"
+final_pin = ".elements/plans/bls-cpi.pin-receipt.json"
 bead_map = ".elements/plans/results-recipe-v2.bead-map.jsonl"
 bead_export = ".beads/issues.jsonl"
 
 [results_v2.elements]
+"intent:sources:cpi_acquisition" = { path = "hhplab/sources/bls/cpi/acquisition.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-gmdmv.1" }
+"intent:sources:cpi_bulk" = { path = "hhplab/sources/bls/cpi/bulk.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-gmdmv.2" }
+"intent:sources:cpi_snapshot" = { path = "hhplab/sources/bls/cpi/snapshot.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-gmdmv.2" }
+"intent:sources:cpi_counties" = { path = "hhplab/sources/bls/cpi/counties.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-gmdmv.3" }
+"intent:sources:cpi_geography" = { path = "hhplab/sources/bls/cpi/geography.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-gmdmv.3" }
+"intent:sources:cpi_panel" = { path = "hhplab/sources/bls/cpi/panel.py", kind = "semantic/module", parent = "intent:results-v2:sources", layer = "domain", change = "new", bead = "coclab-gmdmv.4" }
 "intent:results-v2:contrasts" = { path = "hhplab/analysis/contrasts.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.3" }
 "intent:results-v2:sensitivity" = { path = "hhplab/analysis/sensitivity.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.4" }
 "intent:results-v2:experiments" = { path = "hhplab/analysis/experiments.py", kind = "semantic/module", parent = "intent:results-v2:analysis", layer = "application", change = "new", bead = "coclab-sdn9q.5" }
@@ -255,6 +261,12 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = { path = "hhplab/recipe/recipe_schema.py", kind = "semantic/module", parent = "intent:results-v2:recipe", layer = "application", change = "extend", bead = "coclab-ccwlh.6" }
 
 [results_v2.import_prefixes]
+"intent:sources:cpi_acquisition" = ["hhplab.registry.source_registry", "hhplab.sources.bls.cpi.ingest"]
+"intent:sources:cpi_bulk" = ["hhplab.sources.bls.cpi.acquisition", "hhplab.sources.bls.cpi.ingest"]
+"intent:sources:cpi_snapshot" = ["hhplab.artifacts.naming.naming", "hhplab.sources.bls.cpi.acquisition", "hhplab.sources.bls.cpi.bulk", "hhplab.sources.bls.cpi.ingest", "hhplab.storage.provenance"]
+"intent:sources:cpi_counties" = []
+"intent:sources:cpi_geography" = ["hhplab.sources.bls.cpi.counties"]
+"intent:sources:cpi_panel" = ["hhplab.sources.bls.cpi.acquisition", "hhplab.sources.bls.cpi.geography", "hhplab.sources.bls.cpi.ingest"]
 "intent:results-v2:contrasts" = ["hhplab.analysis", "hhplab.schema"]
 "intent:results-v2:sensitivity" = ["hhplab.analysis", "hhplab.schema"]
 "intent:results-v2:experiments" = ["hhplab.analysis", "hhplab.schema"]
@@ -264,7 +276,7 @@ bead_export = ".beads/issues.jsonl"
 "intent:sources:cde_hse" = ["hhplab.sources.cde.homeless_enrollment_contract"]
 "intent:sources:hud_retrieval" = []
 "intent:release:package_audit" = ["hhplab.results.lineage", "hhplab.results.source_records", "hhplab.schema.measures", "hhplab.schema.redistribution", "hhplab.schema.results"]
-"intent:release:source_records" = ["hhplab.registry.source_registry", "hhplab.results.lineage", "hhplab.schema.redistribution", "hhplab.schema.results", "hhplab.sources.coverage", "hhplab.covariates.catalog"]
+"intent:release:source_records" = ["hhplab.registry.source_registry", "hhplab.results.lineage", "hhplab.schema.redistribution", "hhplab.schema.results", "hhplab.sources.coverage", "hhplab.covariates.catalog", "hhplab.sources.bls.cpi.acquisition"]
 "intent:release:license_archive" = ["hhplab.sources.coverage", "hhplab.covariates.catalog", "hhplab.schema.redistribution"]
 "intent:release:cli_sources" = ["hhplab.results.source_records", "hhplab.sources.license_archive"]
 "intent:augmented-msa:geography" = ["hhplab.geographies.coc.coc_io", "hhplab.geographies.msa.coverage", "hhplab.geographies.xwalks.county", "hhplab.sources.augmented_msa_controls", "hhplab.storage.provenance"]
@@ -309,6 +321,12 @@ bead_export = ".beads/issues.jsonl"
 "intent:site-universe:recipe_output_root_schema" = []
 
 [results_v2.responsibilities]
+"intent:sources:cpi_acquisition" = "Register retained BLS CPI files with separate product identities for national prices and local rent."
+"intent:sources:cpi_bulk" = "Parse published CPI annual averages and retain unavailable and flagged observations."
+"intent:sources:cpi_snapshot" = "Verify CPI release pins, write annual tables with provenance and load exact recipe inputs."
+"intent:sources:cpi_counties" = "Declare BLS county membership by CPI sampling area."
+"intent:sources:cpi_geography" = "Match metro anchors to dated CPI areas and distinguish exact endpoints from legacy proxies."
+"intent:sources:cpi_panel" = "Compute consecutive annual rent changes and national deflation with endpoint and exclusion diagnostics."
 "intent:results-v2:contrasts" = "Compute named linear contrasts on a resolved OLS sample by reparameterization while retaining its clustered inference and sample identity."
 "intent:results-v2:sensitivity" = "Rank exposure and partial leverage and evaluate reproducible exclusion and geography holdout refits on the frozen sample."
 "intent:results-v2:experiments" = "Run seeded cluster residual coverage and power experiments and explicit measurement error scenarios with declared assumptions."
@@ -398,7 +416,7 @@ bead_export = ".beads/issues.jsonl"
 [results_publication]
 plan = "results-publication"
 reconcile_request = ".elements/plans/results-publication.reconcile.json"
-final_pin = ".elements/plans/study-retirement.pin-receipt.json"
+final_pin = ".elements/plans/bls-cpi.pin-receipt.json"
 
 [results_publication.elements]
 "intent:results-publication:publication_schema" = { path = "hhplab/schema/publication.py", kind = "semantic/module", parent = "intent:results-v2:schema", layer = "contracts", change = "new", bead = "coclab-results-publication-qwqse.3" }
