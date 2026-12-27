@@ -42,7 +42,11 @@ from hhplab.schema.redistribution import (
     load_license_rules,
     merge_license_policy,
 )
-from hhplab.schema.results import LAGGED_ASSOCIATIONS_COLUMNS
+from hhplab.schema.results import (
+    LAGGED_ASSOCIATIONS_COLUMNS,
+    RESULT_TABLE_SCHEMAS,
+    validate_result_rows,
+)
 
 # These columns are record keys, result statistics, curation decisions, or
 # provenance fields. They do not carry a source measure value. An unlisted
@@ -231,6 +235,30 @@ _RESULT_AGGREGATE_FILES = frozenset(
         "regression_fit.parquet",
     }
 )
+
+_CANONICAL_RESULT_FIELDS = {
+    "correlations": frozenset({"partial_controls", "control_rank"}),
+    "regression_fit": frozenset(
+        {"adjusted_r_squared", "adjusted_r_squared_status", "adjusted_r_squared_reason"}
+    ),
+}
+_CANONICAL_RESULT_TABLES = {
+    "correlations.csv": "correlations",
+    "correlations.parquet": "correlations",
+    "regression_fit.parquet": "regression_fit",
+    "fit.csv": "regression_fit",
+}
+_ADJUSTED_R_SQUARED_REASONS = frozenset(
+    {
+        "2sls_r_squared_not_reported",
+        "nonfinite_arithmetic",
+        "nonfinite_fit_statistic",
+        "nonpositive_residual_degrees_of_freedom",
+        "r_squared_unavailable",
+        "zero_total_sum_squares",
+    }
+)
+_CONTROL_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
 _BACKING_NOTE_CITATION_COLUMNS = (
     "investigation",
@@ -546,8 +574,16 @@ def _table_schema(path: Path) -> tuple[list[str], bool]:
             if not columns:
                 raise ValueError("Parquet has no columns")
             for field in schema:
-                # Results V2 stores absorbed fixed-effect names as a string list.
+                # Results V2 stores absorbed fixed-effect names and correlation
+                # partial controls as string lists in their canonical exports.
                 if field.name == "absorbed" and field.type == pa.list_(pa.string()):
+                    continue
+                if (
+                    path.name == "correlations.parquet"
+                    and tuple(columns) == RESULT_TABLE_SCHEMAS["correlations"].column_names
+                    and field.name == "partial_controls"
+                    and field.type == pa.list_(pa.string())
+                ):
                     continue
                 if pa.types.is_nested(field.type):
                     raise ValueError(f"unreviewed nested Parquet column: {field.name}")
@@ -582,6 +618,83 @@ def _is_canonical_empty_lagged_table(
     if path.name not in {"lagged_associations.csv", "lagged_associations.parquet"}:
         return False
     return is_empty and tuple(columns) == LAGGED_ASSOCIATIONS_COLUMNS
+
+
+def _validated_result_fields(path: Path, columns: list[str]) -> frozenset[str]:
+    """Grant structural status only after checking the complete current export.
+
+    Historical exports lacking these fields follow the ordinary column audit.
+    """
+    table_name = _CANONICAL_RESULT_TABLES.get(path.name)
+    if table_name is None or _CANONICAL_RESULT_FIELDS[table_name].isdisjoint(columns):
+        return frozenset()
+    schema = RESULT_TABLE_SCHEMAS[table_name]
+    if tuple(columns) != schema.column_names:
+        raise ValueError(f"{path.name} does not match the canonical ordered Results schema")
+    if path.suffix.lower() == ".parquet":
+        with pq.ParquetFile(path) as parquet:
+            fields = {field.name: field for field in parquet.schema_arrow}
+            expected_types = {
+                "string": pa.string(),
+                "integer": pa.int64(),
+                "number": pa.float64(),
+                "string_array": pa.list_(pa.string()),
+            }
+            for contract in schema.columns:
+                if fields[contract.name].type != expected_types[contract.value_type]:
+                    raise ValueError(
+                        f"{path.name}.{contract.name} has invalid type "
+                        f"{fields[contract.name].type}; expected "
+                        f"{expected_types[contract.value_type]}"
+                    )
+            for batch in parquet.iter_batches(batch_size=4096):
+                _validate_canonical_result_rows(table_name, batch.to_pylist())
+    else:
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            for raw in csv.DictReader(stream, strict=True):
+                converted = {}
+                for contract in schema.columns:
+                    value = raw[contract.name]
+                    # Mirror report._display_cell, including the two null encodings.
+                    null_label = "" if contract.name.endswith("reason") else "Not evaluated"
+                    if contract.nullable and value == null_label:
+                        converted[contract.name] = None
+                    elif contract.value_type == "integer":
+                        converted[contract.name] = int(value)
+                    elif contract.value_type == "number":
+                        converted[contract.name] = float(value)
+                    elif contract.value_type == "string_array":
+                        try:
+                            converted[contract.name] = json.loads(value)
+                        except RecursionError as exc:
+                            raise ValueError("excessive nesting in Results array") from exc
+                    else:
+                        converted[contract.name] = value
+                _validate_canonical_result_rows(table_name, [converted])
+    return _CANONICAL_RESULT_FIELDS[table_name]
+
+
+def _validate_canonical_result_rows(table_name: str, rows: list[dict[str, Any]]) -> None:
+    try:
+        validate_result_rows(table_name, rows)
+        for row in rows:
+            if table_name == "correlations":
+                controls = row["partial_controls"]
+                if any(not _CONTROL_IDENTIFIER.fullmatch(name) for name in controls):
+                    raise ValueError("partial controls must be simple column identifiers")
+                if set(controls).intersection({row["col_a"], row["col_b"]}):
+                    raise ValueError("partial controls must be distinct from correlation columns")
+                if controls and row["kind"] != "pearson":
+                    raise ValueError("partial controls require Pearson correlations")
+            elif table_name == "regression_fit":
+                adjusted = row["adjusted_r_squared"]
+                reason = row["adjusted_r_squared_reason"]
+                if adjusted is not None and adjusted > 1:
+                    raise ValueError("adjusted_r_squared exceeds one")
+                if reason is not None and reason not in _ADJUSTED_R_SQUARED_REASONS:
+                    raise ValueError("adjusted_r_squared_reason is not a known estimator reason")
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid canonical {table_name} table: {exc}") from exc
 
 
 def _file_sha256(path: Path) -> str:
@@ -667,6 +780,7 @@ def _audit_file(
         citation_count = _validate_citation_index(path, relative, columns)
     scope = _scope_for(path, columns)
     metadata = _publication_metadata(path, columns)
+    metadata.update(_validated_result_fields(path, columns))
     if _is_canonical_empty_lagged_table(path, columns, is_empty):
         metadata.update(columns)
     columns_by_source: dict[str, list[dict[str, Any]]] = defaultdict(list)

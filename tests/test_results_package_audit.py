@@ -7,14 +7,18 @@ import hashlib
 import json
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from typer.testing import CliRunner
 
 from hhplab.cli.main import app as cli_app
 from hhplab.cli.results import results_app
+from hhplab.results.bundle import _result_table_parquet
 from hhplab.results.package_audit import _measure_mapping, _measure_sources, audit_package
+from hhplab.results.report import render_tables
 from hhplab.schema.redistribution import RedistributionStatus
-from hhplab.schema.results import LAGGED_ASSOCIATIONS_COLUMNS
+from hhplab.schema.results import CORRELATION_COLUMNS, LAGGED_ASSOCIATIONS_COLUMNS
 
 RUNNER = CliRunner()
 PRE_FIX_SIDEFILE_COLUMNS = (
@@ -807,6 +811,277 @@ def test_digest_covers_tables_and_excludes_json_verification_receipt(tmp_path):
 def test_nested_parquet_requires_reviewed_schema(tmp_path, column, values, status):
     pd.DataFrame({column: values}).to_parquet(tmp_path / "regression_fit.parquet")
     assert audit_package(tmp_path).status == status
+
+
+@pytest.mark.parametrize(
+    ("columns", "schema_name"),
+    [
+        pytest.param(CORRELATION_COLUMNS[:9], "historical", id="historical-9-columns"),
+        pytest.param(CORRELATION_COLUMNS, "current", id="current-15-columns"),
+    ],
+)
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_empty_correlations_export_accepts_exact_historical_and_current_schemas(
+    tmp_path, columns, schema_name, table_format,
+):
+    path = tmp_path / f"correlations.{table_format}"
+    if table_format == "parquet":
+        table = pq.read_table(pa.BufferReader(_result_table_parquet("correlations", [])))
+        pq.write_table(table.select(columns), path)
+    elif columns == CORRELATION_COLUMNS:
+        path.write_bytes(render_tables({"correlations": []})["correlations.csv"])
+    else:
+        # The historical nine-column form predates the current Results exporter.
+        path.write_text(",".join(columns) + "\n")
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "pass", (schema_name, report.errors)
+    assert report.files[0]["unmapped_columns"] == []
+    exported_columns = list(pd.read_csv(path).columns) if table_format == "csv" else list(
+        pd.read_parquet(path).columns
+    )
+    assert exported_columns == list(columns)
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_lagged_export_rejects_current_correlation_schema(tmp_path, table_format):
+    path = tmp_path / f"lagged_associations.{table_format}"
+    if table_format == "csv":
+        path.write_bytes(render_tables({"correlations": []})["correlations.csv"])
+    else:
+        path.write_bytes(_result_table_parquet("correlations", []))
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    if table_format == "parquet":
+        assert "unreviewed nested Parquet column: partial_controls" in report.errors[0]
+    else:
+        assert "partial_controls" in report.files[0]["unmapped_columns"]
+
+
+@pytest.mark.parametrize("name", ["fit.csv", "correlations.csv", "correlations.parquet"])
+def test_export_filename_alone_cannot_authorize_result_fields(tmp_path, name):
+    path = tmp_path / name
+    if name == "fit.csv":
+        path.write_text("adjusted_r_squared_reason\nprivate\n")
+    elif name == "correlations.csv":
+        path.write_text("partial_controls,control_rank\n[],0\n")
+    else:
+        pq.write_table(pa.table({"partial_controls": [["population"]]}), path)
+    assert audit_package(tmp_path).status == "fail"
+
+
+@pytest.mark.parametrize("field", ["partial_controls", "control_rank"])
+def test_empty_correlation_parquet_checks_physical_types(tmp_path, field):
+    table = pq.read_table(pa.BufferReader(_result_table_parquet("correlations", [])))
+    wrong = table.set_column(table.schema.get_field_index(field), field, pa.array([], pa.string()))
+    pq.write_table(wrong, tmp_path / "correlations.parquet")
+    report = audit_package(tmp_path)
+    assert report.status == "fail"
+    assert f"{field} has invalid type" in report.errors[0]
+
+
+def _valid_correlation_row():
+    return {
+        "analysis": "partial", "variant": "base", "col_a": "measure_a",
+        "col_b": "measure_b", "kind": "pearson", "r": 0.5, "n": 12,
+        "status": "evaluated", "reason": None,
+        "partial_controls": ["population", "income"], "control_rank": 2,
+        "df": 8.0, "p": 0.06, "p_status": "evaluated", "p_reason": None,
+    }
+
+
+def _valid_fit_row():
+    return {
+        "analysis": "fit", "variant": "base", "sample_source": "resolved_sample",
+        "n": 10, "n_clusters": None, "design_rank": 2, "k_dof": 2, "df_resid": 8,
+        "r2": 0.5, "r2_status": "evaluated", "r2_reason": None,
+        "r2_within": None, "r2_within_status": "not_evaluated",
+        "r2_within_reason": "not_applicable", "absorbed": [],
+        "adjusted_r_squared": 0.42, "adjusted_r_squared_status": "evaluated",
+        "adjusted_r_squared_reason": None,
+    }
+
+
+def _write_correlations_csv(path, row):
+    rows = render_tables({"correlations": [row]})["correlations.csv"]
+    path.write_bytes(rows)
+
+
+def _mutate_result_csv(path, column, value):
+    with path.open(newline="") as stream:
+        reader = csv.DictReader(stream)
+        columns = reader.fieldnames
+        row = next(reader)
+    row[column] = value
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+        writer.writerow(row)
+
+
+def test_correlation_export_accepts_partial_controls_and_control_rank(tmp_path):
+    _write_correlations_csv(tmp_path / "correlations.csv", _valid_correlation_row())
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "pass", report.errors
+    assert report.files[0]["unmapped_columns"] == []
+    assert {"partial_controls", "control_rank"} <= set(report.files[0]["non_measure_columns"])
+
+
+def test_correlation_parquet_accepts_exporter_typed_string_list_controls(tmp_path):
+    path = tmp_path / "correlations.parquet"
+    path.write_bytes(_result_table_parquet("correlations", [_valid_correlation_row()]))
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "pass", report.errors
+    assert report.files[0]["unmapped_columns"] == []
+
+
+@pytest.mark.parametrize(
+    ("column", "replacement_type"),
+    [
+        pytest.param("partial_controls", "integer-list", id="nested-numeric-controls"),
+        pytest.param("partial_controls", "object-list", id="nested-object-controls"),
+        pytest.param("reason", "object", id="nested-reason-payload"),
+        pytest.param("unreviewed_values", "string-list", id="unreviewed-list-column"),
+    ],
+)
+def test_correlation_parquet_rejects_noncanonical_nested_schema(
+    tmp_path, column, replacement_type,
+):
+    table = pq.read_table(
+        pa.BufferReader(_result_table_parquet("correlations", [_valid_correlation_row()]))
+    )
+    if replacement_type == "integer-list":
+        replacement = pa.array([[1, 2]], type=pa.list_(pa.int64()))
+    elif replacement_type == "object-list":
+        item_type = pa.struct([pa.field("name", pa.string())])
+        replacement = pa.array([[{"name": "population"}]], type=pa.list_(item_type))
+    elif replacement_type == "object":
+        replacement = pa.array([{"payload": "restricted"}], type=pa.struct([
+            pa.field("payload", pa.string()),
+        ]))
+    else:
+        replacement = pa.array([["opaque"]], type=pa.list_(pa.string()))
+    if column in CORRELATION_COLUMNS:
+        table = table.set_column(table.schema.get_field_index(column), column, replacement)
+    else:
+        table = table.append_column(column, replacement)
+    pq.write_table(table, tmp_path / "correlations.parquet")
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert any("nested Parquet column" in error for error in report.errors)
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        pytest.param("control_rank", "3", id="rank-exceeds-control-count"),
+        pytest.param("partial_controls", "not-json", id="controls-not-json"),
+        pytest.param("partial_controls", '["not a column","income"]', id="invalid-control-name"),
+        pytest.param("partial_controls", '["measure_a","income"]', id="control-overlap"),
+        pytest.param("partial_controls", '["population","population"]', id="duplicate-control"),
+        pytest.param("status", "unknown", id="invalid-result-status"),
+        pytest.param("reason", "{\"unexpected\":\"payload\"}", id="reason-payload"),
+        pytest.param("kind", "spearman", id="controls-with-non-pearson-kind"),
+    ],
+)
+def test_correlation_csv_rejects_invalid_controls_and_result_states(tmp_path, column, value):
+    path = tmp_path / "correlations.csv"
+    _write_correlations_csv(path, _valid_correlation_row())
+    _mutate_result_csv(path, column, value)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert report.errors
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_regression_fit_exports_accept_adjusted_r_squared_contract_fields(tmp_path, table_format):
+    row = _valid_fit_row()
+    path = tmp_path / f"{'regression_fit' if table_format == 'parquet' else 'fit'}.{table_format}"
+    if table_format == "csv":
+        path.write_bytes(render_tables({"regression_fit": [row]})["fit.csv"])
+    else:
+        path.write_bytes(_result_table_parquet("regression_fit", [row]))
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "pass", report.errors
+    assert report.files[0]["unmapped_columns"] == []
+    assert {
+        "adjusted_r_squared", "adjusted_r_squared_status", "adjusted_r_squared_reason",
+    } <= set(report.files[0]["non_measure_columns"])
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        pytest.param("adjusted_r_squared_status", "unknown", id="invalid-status"),
+        pytest.param("adjusted_r_squared_reason", "unreviewed-reason", id="unknown-reason"),
+        pytest.param("adjusted_r_squared", "not-a-number", id="invalid-number"),
+        pytest.param("adjusted_r_squared", "1234", id="above-one"),
+    ],
+)
+def test_regression_fit_csv_rejects_invalid_adjusted_r_squared_fields(tmp_path, column, value):
+    path = tmp_path / "fit.csv"
+    path.write_bytes(render_tables({"regression_fit": [_valid_fit_row()]})["fit.csv"])
+    _mutate_result_csv(path, column, value)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert report.errors
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"], ids=["csv", "parquet"])
+def test_canonical_result_schema_is_not_granted_under_another_filename(tmp_path, table_format):
+    canonical = (
+        render_tables({"correlations": []})["correlations.csv"]
+        if table_format == "csv" else _result_table_parquet("correlations", [])
+    )
+    (tmp_path / f"other.{table_format}").write_bytes(canonical)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+
+
+@pytest.mark.parametrize("table_format", ["csv", "parquet"])
+@pytest.mark.parametrize("reason", ["2sls_r_squared_not_reported", "unreviewed"])
+def test_adjusted_r_squared_reason_must_come_from_estimator(tmp_path, table_format, reason):
+    row = dict(_valid_fit_row(), adjusted_r_squared=None,
+               adjusted_r_squared_status="not_evaluated", adjusted_r_squared_reason=reason)
+    if table_format == "csv":
+        (tmp_path / "fit.csv").write_bytes(render_tables({"regression_fit": [row]})["fit.csv"])
+    else:
+        (tmp_path / "regression_fit.parquet").write_bytes(
+            _result_table_parquet("regression_fit", [row])
+        )
+    report = audit_package(tmp_path)
+    assert report.status == ("fail" if reason == "unreviewed" else "pass")
+
+
+def test_regression_fit_does_not_allow_arbitrary_nested_column(tmp_path):
+    table = pq.read_table(
+        pa.BufferReader(_result_table_parquet("regression_fit", [_valid_fit_row()]))
+    )
+    table = table.append_column("private_payload", pa.array([["unreviewed"]]))
+    pq.write_table(table, tmp_path / "regression_fit.parquet")
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert any("unreviewed nested Parquet column: private_payload" in error
+               for error in report.errors)
 
 
 def test_row_keys_override_aggregate_filename(tmp_path):

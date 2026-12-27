@@ -1007,7 +1007,13 @@ def test_core_source_coverage_matches_panel_measure_dictionary(source_id: str) -
 def test_credits_are_public_and_keep_dataset_and_license_distinct(source_id: str) -> None:
     credit = source_credit(source_id)
     assert credit["producer"] in credit["credit"]
-    assert credit["title"] in credit["credit"]
+    if source_id == "zori":
+        assert credit["title"] == "Zillow Observed Rent Index"
+        assert credit["credit"] == "ZORI Data Provided by Zillow Group"
+        assert credit["credit_type"] == "required"
+        assert credit["placement"] == "source_list"
+    else:
+        assert credit["title"] in credit["credit"]
     if "license_url" in credit:
         assert credit["license_url"] != credit.get("source_url")
     if source_id in CORE_SOURCE_COVERAGE_SPECS:
@@ -1016,7 +1022,7 @@ def test_credits_are_public_and_keep_dataset_and_license_distinct(source_id: str
 
 
 @pytest.mark.parametrize(("source_id", "basis"), [
-    ("zillow/zori", "owner_restriction"),
+    ("zillow/zori", "owner_decision"),
     ("hhplab/augmented_msa_roster", "owner_license"),
     ("local/hha_pit_override", "unknown"),
     ("bls/laus", "reviewed_evidence"),
