@@ -725,6 +725,40 @@ def test_saiz_static_msa_covariate_ingests_and_aggregates(
         "target_years": research_years,
     }
 
+    # The catalog path exists, but the requested carry-forward range is new.
+    args = [
+        "aggregate", "covariate", "--source", SAIZ_SOURCE_ID, "--target-geo", "msa",
+        "--curated-path", str(curated), "--output-dir", str(tmp_path),
+        "--years", "2017-2019", "--json",
+    ]
+    first = runner.invoke(app, args)
+    assert first.exit_code == 0, first.output
+    built = json.loads(first.output)
+    assert built["rebuilt"] and not built["skipped_existing_output"]
+    contiguous = Path(built["output_path"])
+    sparse = aggregate_covariate_source(
+        SAIZ_SOURCE_ID, curated_path=curated, output_dir=tmp_path, target_geo="msa",
+        years=[2017, 2019],
+    )
+    assert sparse != contiguous
+    assert pd.read_parquet(sparse).year.tolist() == [2017, 2019]
+    assert pd.read_parquet(contiguous).year.tolist() == [2017, 2018, 2019]
+    cached = json.loads(runner.invoke(app, args).output)
+    assert cached["skipped_existing_output"] and not cached["rebuilt"]
+    assert cached["output_path"] == built["output_path"]
+    # Legacy outputs have no validated request identity, even with the same filename.
+    legacy_dir = tmp_path / "legacy"
+    legacy_dir.mkdir()
+    legacy = legacy_dir / contiguous.name
+    pd.DataFrame({"legacy": [1]}).to_parquet(legacy)
+    saved = legacy.read_bytes()
+    rebuilt = aggregate_covariate_source(
+        SAIZ_SOURCE_ID, curated_path=curated, output_dir=legacy_dir, target_geo="msa",
+        years=[2017, 2018, 2019], force=True,
+    )
+    assert rebuilt != legacy
+    assert legacy.read_bytes() == saved
+
 
 def test_saiz_ingest_rejects_wrong_extension_before_stata_read(
     tmp_path: Path,
@@ -1492,7 +1526,7 @@ def test_ingest_and_aggregate_county_covariate_roundtrip(tmp_path: Path, monkeyp
         force=True,
     )
     panel_df = pd.read_parquet(panel)
-    assert panel.name == "covariate_panel__eviction_lab__Y2000-ongoing.parquet"
+    assert panel.name.startswith("covariate_panel__eviction_lab__Y2000-ongoing@Gcounty_R")
     assert panel_df["geo_id"].tolist() == ["01003"]
     assert panel_df["year"].tolist() == [2021]
     panel_provenance = read_provenance(panel)
@@ -1577,7 +1611,7 @@ def test_covariate_outputs_pass_curated_layout_policy(tmp_path: Path, monkeypatc
     )
 
     assert curated.name == "covariate__hud_fmr__Y2000-ongoing.parquet"
-    assert panel.name == "covariate_panel__hud_fmr__Y2000-ongoing.parquet"
+    assert panel.name.startswith("covariate_panel__hud_fmr__Y2000-ongoing@Gcounty_R")
     assert validate_curated_layout(curated_root) == []
 
 
@@ -1656,6 +1690,29 @@ def test_prism_county_covariate_aggregates_to_msa_with_population_weights(
     assert provenance.geo_type == "msa"
     assert provenance.extra["target_geo"] == "msa"
     assert provenance.extra["msa_definition_version"] == "test_msa_v1"
+
+    original = panel.read_bytes()
+    args = dict(curated_path=curated, output_dir=tmp_path, years=[2024])
+    metro = dict(
+        **args, target_geo="msa", msa_definition_version="test_msa_v1",
+        county_population_path=population, data_root=data_root,
+    )
+    source = "prism_tmin_january"
+    county = aggregate_covariate_source(source, target_geo="county", **args)
+    assert county != panel
+    assert set(pd.read_parquet(county).geo_type) == {"county"}
+    assert aggregate_covariate_source(source, **metro) == panel
+    assert aggregate_covariate_source(source, target_geo="county", **args) == county
+    filtered = aggregate_covariate_source(source, **metro, drop_below_min_coverage=True)
+    assert filtered != panel
+    with pytest.raises(ValueError, match="coverage"):
+        aggregate_covariate_source(source, **metro, output_path=panel, min_coverage_ratio=.5)
+    assert panel.read_bytes() == original
+    updated = tmp_path / "different_county_input.parquet"
+    pd.read_parquet(curated).assign(tmin_c=9.0).to_parquet(updated)
+    other = aggregate_covariate_source(source, **{**metro, "curated_path": updated})
+    assert other != panel
+    assert pd.read_parquet(other).tmin_c.tolist() == [9.0, 9.0]
 
 
 def test_irs_soi_pair_flows_aggregate_to_msa_without_internal_churn(

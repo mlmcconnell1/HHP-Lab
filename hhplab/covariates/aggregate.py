@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from pathlib import Path
+from typing import NamedTuple
 
 import pandas as pd
 
-from hhplab.artifacts.naming.naming import covariate_panel_filename
+from hhplab.artifacts.naming.covariates import covariate_panel_variant
+from hhplab.artifacts.naming.naming import (
+    covariate_panel_filename,
+    msa_county_membership_path,
+    msa_definitions_path,
+)
 from hhplab.covariates.catalog import MeasureAggregation, covariate_source_spec
 from hhplab.covariates.ingest import (
     STATE_NAME_TO_ABBREV,
@@ -36,7 +44,7 @@ from hhplab.sources.census.bps.census_bps_contract import (
     CENSUS_BPS_MIX_ADJUSTED_VALUE_PER_UNIT_COLUMN,
     CENSUS_BPS_SOURCE_ID,
 )
-from hhplab.sources.census.pep.pep_aggregate import load_pep_county
+from hhplab.sources.census.pep.pep_aggregate import load_pep_county, resolve_pep_county_paths
 from hhplab.sources.irs.irs_soi_contract import (
     IRS_SOI_MSA_MEASURE_COLUMNS,
     IRS_SOI_PAIR_MEASURE_COLUMNS,
@@ -96,6 +104,60 @@ def default_covariate_panel_path(
     )
 
 
+class CovariateAggregation(NamedTuple):
+    path: Path
+    reused: bool
+
+
+def _input_identity(path: Path) -> dict[str, str]:
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return {"path": str(path.resolve()), "sha256": digest}
+
+
+def _matches_request(path: Path, request: dict) -> bool:
+    cached = read_provenance(path)
+    if cached is None or cached.geo_type != request["target_geo"]:
+        return False
+    extra = cached.extra
+    return (
+        extra.get("dataset_type") == "expanded_covariate_panel"
+        and extra.get("aggregation_request") == request
+        and all(extra.get(key) == request[key] for key in (
+            "source_id", "target_geo", "msa_definition_version", "years", "mpi_msa_policy",
+        ))
+    )
+
+
+def _resolve_panel_output(
+    destination: Path, request: dict, *, explicit: bool, force: bool,
+) -> CovariateAggregation:
+    """Reserve legacy default names for metro studies and preserve other requests."""
+    exists = destination.exists()
+    if explicit and force:
+        return CovariateAggregation(destination, False)
+    if not explicit and request["target_geo"] == "county":
+        # County-native sources also supply the established metro filenames.
+        use_variant = True
+    elif not exists or _matches_request(destination, request):
+        return CovariateAggregation(destination, exists and not force)
+    else:
+        use_variant = not explicit
+    if use_variant:
+        key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()[:16]
+        destination = destination.with_name(
+            covariate_panel_variant(destination.name, request["target_geo"], key)
+        )
+        if not destination.exists():
+            return CovariateAggregation(destination, False)
+        if _matches_request(destination, request):
+            return CovariateAggregation(destination, not force)
+    raise ValueError(
+        "Cached covariate panel lacks matching source, geography, years, "
+        "or verified county coverage. Choose a new output path."
+    )
+
+
 def aggregate_covariate_source(
     source_id: str,
     *,
@@ -111,11 +173,35 @@ def aggregate_covariate_source(
     drop_below_min_coverage: bool = False,
     force: bool = False,
 ) -> Path:
+    """Materialize a covariate panel and return its resolved location."""
+    return aggregate_covariate_with_status(
+        source_id, curated_path=curated_path, output_dir=output_dir, output_path=output_path,
+        years=years, target_geo=target_geo, msa_definition_version=msa_definition_version,
+        county_population_path=county_population_path, data_root=data_root,
+        min_coverage_ratio=min_coverage_ratio, drop_below_min_coverage=drop_below_min_coverage,
+        force=force,
+    ).path
+
+
+def aggregate_covariate_with_status(
+    source_id: str,
+    *,
+    curated_path: Path | str | None = None,
+    output_dir: Path | str | None = None,
+    output_path: Path | str | None = None,
+    years: list[int] | None = None,
+    target_geo: str = "coc",
+    msa_definition_version: str = DEFAULT_MSA_DEFINITION_VERSION,
+    county_population_path: Path | str | None = None,
+    data_root: Path | str | None = None,
+    min_coverage_ratio: float | None = 1.0,
+    drop_below_min_coverage: bool = False,
+    force: bool = False,
+) -> CovariateAggregation:
     """Materialize a panel-ready covariate table from curated source data.
 
-    This step is a pass-through only when the source is already native to the
-    requested target geography. Cross-geography covariate aggregation must be
-    handled by an explicit recipe crosswalk/resample step.
+    Native data passes through. County-to-MSA rollups bind membership and
+    supporting inputs to the request before deciding whether to reuse a file.
     """
     spec = covariate_source_spec(source_id)
     if source_id == CA_CDE_HSE_SOURCE_ID and target_geo == "msa":
@@ -159,7 +245,8 @@ def aggregate_covariate_source(
             f"Curated covariate file not found: {input_path}. "
             f"Run `hhplab ingest covariate --source {source_id}` first."
         )
-    requested_years = list(years) if years is not None else None
+    requested_years = sorted(set(years)) if years is not None else None
+    years = requested_years
     static_source_year = STATIC_COVARIATE_SOURCE_YEARS.get(source_id)
     if output_path is not None:
         destination = Path(output_path)
@@ -176,17 +263,44 @@ def aggregate_covariate_source(
             input_path=input_path,
             output_dir=output_dir,
         )
-    if destination.exists() and not force:
-        if source_id == MPI_SOURCE_ID and target_geo == "msa":
-            cached = read_provenance(destination)
-            if (cached is None or cached.extra.get("mpi_msa_policy") != MPI_MSA_POLICY
-                    or cached.extra.get("msa_definition_version") != msa_definition_version
-                    or cached.extra.get("years") != requested_years):
-                raise ValueError(
-                    "MPI metro cache lacks matching verified county coverage. "
-                    "Choose a new output path or preserve the old file before using --force."
-                )
-        return destination
+    metro = target_geo == "msa"
+    input_provenance = read_provenance(input_path)
+    if input_provenance and input_provenance.extra.get("source_id", source_id) != source_id:
+        raise ValueError(f"Curated input source does not match {source_id}. Check --curated-path.")
+    request = {
+        "source_id": source_id,
+        "input": _input_identity(input_path),
+        "target_geo": target_geo,
+        "msa_definition_version": msa_definition_version if metro else None,
+        "years": years,
+        "static_source_year": static_source_year,
+        "data_root": str(Path(data_root).resolve()) if data_root is not None else None,
+        "min_coverage_ratio": min_coverage_ratio,
+        "drop_below_min_coverage": drop_below_min_coverage,
+        "mpi_msa_policy": MPI_MSA_POLICY if metro and source_id == MPI_SOURCE_ID else None,
+    }
+    if metro and spec.native_geo == "county":
+        membership = msa_county_membership_path(msa_definition_version, data_root)
+        if membership.is_file():
+            request["membership"] = _input_identity(membership)
+        if source_id == IRS_SOI_SOURCE_ID:
+            request["pairs"] = _input_identity(
+                _irs_soi_pair_path(input_path, input_provenance, output_dir)
+            )
+        elif membership.is_file():
+            request["county_population"] = [
+                _input_identity(path) for path in resolve_pep_county_paths(county_population_path)
+            ]
+        if source_id == MPI_SOURCE_ID:
+            definitions = msa_definitions_path(msa_definition_version, data_root)
+            if definitions.is_file():
+                request["definitions"] = _input_identity(definitions)
+    output = _resolve_panel_output(
+        destination, request, explicit=output_path is not None, force=force,
+    )
+    if output.reused:
+        return output
+    destination = output.path
 
     df = pd.read_parquet(input_path)
     if source_id == PRISM_TMIN_SOURCE_ID:
@@ -225,7 +339,6 @@ def aggregate_covariate_source(
         # the requested years (PEP county coverage starts in 2010).
         df = df[df["year"].isin(years)].copy()
 
-    input_provenance = read_provenance(input_path)
     if target_geo == "msa" and spec.native_geo == "county":
         if source_id == IRS_SOI_SOURCE_ID:
             result = aggregate_irs_soi_migration_to_msa(
@@ -281,7 +394,7 @@ def aggregate_covariate_source(
         min_coverage_ratio=min_coverage_ratio,
         drop_below_min_coverage=drop_below_min_coverage,
     )
-    if drop_below_min_coverage and coverage_policy["below_threshold_count"]:
+    if drop_below_min_coverage and coverage_policy and coverage_policy["below_threshold_count"]:
         result = result[
             pd.to_numeric(result["coverage_ratio"], errors="coerce") >= min_coverage_ratio
         ].copy()
@@ -291,6 +404,7 @@ def aggregate_covariate_source(
         geo_type=target_geo,
         extra={
             "dataset_type": "expanded_covariate_panel",
+            "aggregation_request": request,
             "source_id": source_id,
             "provider": spec.provider,
             "product": spec.product,
@@ -336,7 +450,7 @@ def aggregate_covariate_source(
         },
     )
     write_parquet_with_provenance(result, destination, provenance)
-    return destination
+    return output
 
 
 def _apply_source_specific_derived_columns(

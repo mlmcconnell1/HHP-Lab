@@ -30,10 +30,12 @@ VERA_EVIDENCE = RedistributionEvidence(
 )
 MPI_EVIDENCE = RedistributionEvidence(
     "https://www.migrationpolicy.org/copyright-and-use-policy",
-    "2026-12-26",
+    "2026-12-27",
     "Mid-2023 topline workbook. Permission required for whole datasets and MPI "
     "tables or figures. HHP-Lab also withholds original and reconstructable "
     "observations. Cite MPI for independent research outputs.",
+    # Provider policy as rendered text, archived privately with the acquisition details.
+    "9c17bb772cdaf6e0d7a422ad7784e39c13c125970ef1f6bc70f28d71586cbd2c",
 )
 
 CENSUS_DATA_EVIDENCE = RedistributionEvidence(

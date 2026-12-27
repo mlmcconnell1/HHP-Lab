@@ -2036,6 +2036,49 @@ require the adjacent HF-Analysis checkout. The evidence remains private.
 These are scoped equivalence checks. No existing Python study was retired,
 and no source permissions or publication decisions changed.
 
+### 14.7 Scope review, 2026-12-27
+
+The [historical replay](historical-comparison.md#complete-replay) covers the
+32 HHP-Lab workflow names separately from the HF-Analysis designs above.
+It adds real-data evidence for the prepared-panel, correlation and IV paths.
+It does not establish equivalence for every related HF-Analysis design.
+Keep three follow-ups deferred until the corresponding study needs them.
+
+| Bead | Revisit when |
+|---|---|
+| `coclab-sdn9q.8` | An interval or timing study needs nested WCR coverage, secondary seeds or calibrated simulations. |
+| `coclab-sdn9q.9` | C, H or J needs paired comparisons, dependent count errors or search-adjusted supply curves and prediction checks. |
+| `coclab-sdn9q.10` | A study changes its production path. Compare its exact prepared keys, source decisions, inference, sensitivity checks and claims with its own Backing Notes. |
+
+### 14.8 Remaining reference commands
+
+The December 27 caller review found no executable HHP-Lab or HF-Analysis
+automation requiring `reference correlate` or `reference iv-ar`. Keep the
+ledger and specialized reference paths. Use Results for the supported designs.
+
+- **Pearson correlations.** The reference command requires
+  `--partial-controls` and computes raw and adjusted coefficients together.
+  It coerces values to numbers and drops missing rows separately for each
+  pair and its controls. It writes a standalone table and analysis manifest.
+  For matching recipe samples, declare one analysis per pair and require
+  the two columns and all controls. For the raw coefficient use a second
+  analysis with the same eligibility rules. Results preserves the resolved
+  sample and records undefined or rank-deficient cases. See the Vera and
+  overdose checks in `tests/test_historical_partial.py`. Keep the reference
+  command for historical comparisons where its coercion, paired outputs
+  or standalone manifest matter.
+- **Anderson–Rubin confidence sets.** Results tests the locked 2SLS rows
+  from −10 to 10 by 0.05 and records the grid tests and intervals in
+  `results/iv.json`. The reference CLI requires a nonstandard grid. It
+  selects complete numeric model rows and requires cluster labels when
+  clustering. Entity and year effects and geography clustering default on.
+  Match these flags and `--alpha` explicitly before comparing estimates.
+  Its JSON evidence includes the requested grid. The
+  [custom grid example](../devdocs/small_sample_inference.md) and the
+  separate 0.25-step supply sensitivity in `tests/test_historical_supply_iv.py`
+  still need custom bounds or spacing. The private bundle verifies the
+  standard grid. The sensitivity uses the resolved-sample Python helper.
+
 ## 15. Non-goals
 
 - A general expression or scripting language.

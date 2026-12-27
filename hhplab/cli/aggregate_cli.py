@@ -312,18 +312,13 @@ def aggregate_covariate(
     """Validate and materialize an expanded covariate source as panel-ready parquet."""
     import json
 
-    from hhplab.covariates.aggregate import (
-        aggregate_covariate_source,
-        default_covariate_panel_path,
-    )
+    from hhplab.covariates.aggregate import aggregate_covariate_with_status
     from hhplab.storage.provenance import read_provenance
 
     _validate_align(align, COVARIATE_ALIGN_MODES, "covariate")
     parsed_years = parse_year_spec(years) if years is not None else None
     try:
-        expected_output_path = default_covariate_panel_path(source, output_dir=output_dir)
-        skipped_existing_output = expected_output_path.exists() and not force
-        result_path = aggregate_covariate_source(
+        result_path, skipped_existing_output = aggregate_covariate_with_status(
             source,
             curated_path=curated_path,
             output_dir=output_dir,

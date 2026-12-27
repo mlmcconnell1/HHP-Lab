@@ -90,6 +90,14 @@ These are declared in `hhplab/covariates/catalog.py` and discoverable with
 `hhplab list covariates`. Each spec carries its canonical schema, native
 geography, coverage window, and aggregation rules.
 
+Read `output_path` and `skipped_existing_output` from
+`hhplab aggregate covariate --json`. County panels and requests that
+would collide with an existing artifact use an `@G<geography>_R<digest>`
+suffix. The digest identifies the request. Reuse also requires matching
+embedded provenance, including the exact years and coverage options.
+An older file without that evidence stays in place. For a refreshed panel,
+pass the returned path to consumers that accept an explicit input.
+
 | Source id | Provider | Product | Native geometry | Coverage |
 | --- | --- | --- | --- | --- |
 | `ca_cde_homeless_enrollment` | California Department of Education | homeless student enrollment by dwelling type and cumulative enrollment | California county | 2019–20 onward |

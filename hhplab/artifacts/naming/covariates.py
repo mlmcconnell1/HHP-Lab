@@ -38,6 +38,11 @@ def covariate_panel_filename(
     return f"covariate_panel__{source}__{year_range}.parquet"
 
 
+def covariate_panel_variant(filename: str, target_geo: str, request_id: str) -> str:
+    """Keep conflicting requests beside the original flat curated artifact."""
+    return f"{filename.removesuffix('.parquet')}@G{target_geo}_R{request_id}.parquet"
+
+
 def _covariate_year_range_token(
     first_year: str | int,
     last_year: str | int | None,

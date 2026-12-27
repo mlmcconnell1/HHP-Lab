@@ -172,7 +172,8 @@ def test_census_bps_aggregation_discovers_data_driven_year_token(
         force=True,
     )
 
-    assert panel.name == "covariate_panel__census_bps__Y2020-2021.parquet"
+    assert panel.name.startswith("covariate_panel__census_bps__Y2020-2021@Gcounty_R")
+    assert panel.suffix == ".parquet"
     panel_df = pd.read_parquet(panel)
     assert sorted(panel_df["year"].unique().tolist()) == [2020, 2021]
     assert CENSUS_BPS_MIX_ADJUSTED_VALUE_PER_UNIT_COLUMN in panel_df.columns

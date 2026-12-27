@@ -54,6 +54,19 @@ def test_research_disclosure_survives_permissive_input(source):
     )
 
 
+@pytest.mark.parametrize("source", [
+    "mpi_unauthorized_immigrants",
+    "migration_policy_institute/unauthorized_immigrant_topline_estimates",
+])
+def test_mpi_policy_snapshot_bound_to_topline_estimates(source):
+    evidence, = resolve_permission_sources([source])[source].evidence
+    assert evidence.url == "https://www.migrationpolicy.org/copyright-and-use-policy"
+    assert evidence.reviewed_on == "2026-12-27"
+    assert evidence.evidence_sha256 == (
+        "9c17bb772cdaf6e0d7a422ad7784e39c13c125970ef1f6bc70f28d71586cbd2c"
+    )
+
+
 DIFFERENCE = {"id": "net", "op": "difference", "of": ["income", "rent"]}
 LOG_INCOME = {"id": "log_income", "op": "log", "of": "income"}
 VENDOR = "provider/rents"
