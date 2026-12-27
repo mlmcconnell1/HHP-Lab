@@ -47,6 +47,13 @@ import time
 import math
 import queue
 import select
+import argparse
+from pathlib import Path
+
+try:
+    import pulse
+except ImportError:  # Pulse is optional for legacy invocations.
+    pulse = None
 
 PROTOCOL_VERSION = 1
 CLIENT_NAME = "agentenv-acp-helper"
@@ -99,11 +106,14 @@ class AcpError(Exception):
 class AcpClient:
     """Drives one ACP agent subprocess over stdio."""
 
-    def __init__(self, argv, cwd, requested_session_id, requested_model_id=None):
+    def __init__(self, argv, cwd, requested_session_id, requested_model_id=None,
+                 pulse_bundle=None):
         self.argv = list(argv)
         self.cwd = cwd
         self.requested_session_id = requested_session_id
         self.requested_model_id = requested_model_id
+        self.pulse_bundle = pulse_bundle
+        self._pulse_lock = threading.Lock()
         self.proc = None
         self._emit_lock = threading.Lock()
         self._write_lock = threading.Lock()
@@ -127,6 +137,19 @@ class AcpClient:
         self._ended = threading.Event()
         self._sent_wait_ids = set()  # ids of requests we await a response for
         self._rpc_seq = 2
+
+    def pulse_report(self, state, event, **fields):
+        if self.pulse_bundle is None or pulse is None:
+            return
+        try:
+            with self._pulse_lock:
+                pulse.report(self.pulse_bundle, state, event, **fields)
+        except Exception as exc:
+            # Disable a broken reporter so every permission reply doesn't
+            # have to wait for the same failed file operation.
+            self.pulse_bundle = None
+            print(f"Pulse reporting unavailable ({type(exc).__name__}). Use ACP events.",
+                  file=sys.stderr, flush=True)
 
     # ------------------------------------------------------------- emit
 
@@ -248,6 +271,8 @@ class AcpClient:
             code = CODE_UNEXPECTED_EOF if self._child_rc is None else CODE_AGENT_EXITED
             message = "agent closed stdout while %s pending" % (
                 "requests were" if pending_prompts else "idle")
+            self.pulse_report("exited", "agent_exit", session_id=self._session_id,
+                              reason="agent_exited")
             self.emit_error(code, message, fatal=True)
             for rpc_id, command_id in pending_prompts.items():
                 self.emit_error(code, message, fatal=True, command_id=command_id)
@@ -265,6 +290,7 @@ class AcpClient:
             self._pending_prompts.clear()
             self._pending_permissions.clear()
             self._active_prompt = None
+        self.pulse_report("exited", "protocol_error", session_id=self._session_id)
         self.emit_error(CODE_MALFORMED, message, fatal=True)
         for rpc_id, command_id in pending_prompts.items():
             self.emit_error(CODE_MALFORMED, message, fatal=True,
@@ -338,6 +364,8 @@ class AcpClient:
             self._send({"jsonrpc": "2.0", "id": rpc_id,
                         "result": {"outcome": {"outcome": "cancelled"}}})
             return
+        self.pulse_report("approval", "permission_requested",
+                          session_id=info["sessionId"])
         self.emit({"event": "permission", "id": rpc_id,
                    "sessionId": info["sessionId"],
                    "toolCall": info["toolCall"],
@@ -425,10 +453,12 @@ class AcpClient:
                 self._set_model(session_id)
         except AcpError as exc:
             self._fatal = (exc.code, exc.message)
+            self.pulse_report("exited", "startup_error")
             self.emit_error(exc.code, exc.message, fatal=True)
             self._stop_child("fatal")
             self._ended.set()
             return
+        self.pulse_report("unknown", "session_ready", session_id=session_id)
         self.emit({"event": "ready",
                    "sessionId": session_id,
                    "agentInfo": self._agent_info,
@@ -545,6 +575,10 @@ class AcpClient:
             self._active_prompt = (command_id, rpc_id)
             self._cancelling = False
             self._sent_wait_ids.add(rpc_id)
+        self.pulse_report("unknown", "input_sent", session_id=self._session_id,
+                          turn_id=command_id)
+        self.pulse_report("working", "prompt_dispatched", session_id=self._session_id,
+                          turn_id=command_id)
         return rpc_id
 
     def prompt(self, command_id, text, rpc_id):
@@ -575,11 +609,15 @@ class AcpClient:
         if "error" in resp:
             err = resp["error"]
             if isinstance(err, dict) and err.get("code") == ERR_REQUEST_CANCELLED:
+                self.pulse_report("ready", "prompt_cancelled", session_id=self._session_id,
+                                  turn_id=command_id)
                 self.emit({"event": "result", "commandId": command_id,
                            "sessionId": self._session_id,
                            "stopReason": "cancelled"})
                 return
             if not self._shutdown:
+                self.pulse_report("ready", "prompt_error", session_id=self._session_id,
+                                  turn_id=command_id)
                 self.emit_error(CODE_RPC_ERROR,
                                 "agent RPC error %s: %s"
                                 % (err.get("code") if isinstance(err, dict) else "?",
@@ -595,6 +633,8 @@ class AcpClient:
                                     "agent returned malformed prompt result "
                                     "(missing/invalid stopReason)")
             return
+        self.pulse_report("ready", "turn_completed", session_id=self._session_id,
+                          turn_id=command_id)
         self.emit({"event": "result", "commandId": command_id,
                    "sessionId": self._session_id,
                    "stopReason": stop_reason})
@@ -603,6 +643,8 @@ class AcpClient:
         with self._lock:
             if self._fatal is None:
                 self._fatal = (code, message)
+        self.pulse_report("exited", "prompt_error", session_id=self._session_id,
+                          turn_id=command_id)
         self.emit_error(code, message, fatal=True,
                         command_id=command_id)
         self._stop_child("fatal")
@@ -672,6 +714,15 @@ class AcpClient:
             if info["answered"]:
                 raise AcpError(CODE_STATE, "permission request %r already answered" % rpc_id)
             info["answered"] = True
+        self.pulse_report("unknown", "input_sent", session_id=self._session_id,
+                          turn_id=self._active_prompt[0] if self._active_prompt else None)
+        with self._lock:
+            other_pending = any(not item["answered"] for key, item in self._pending_permissions.items()
+                                if key != rpc_id)
+            active = self._active_prompt
+        self.pulse_report("approval" if other_pending else "working",
+                          "permission_replied", session_id=self._session_id,
+                          turn_id=active[0] if active else None)
         try:
             self._send({"jsonrpc": "2.0", "id": rpc_id,
                         "result": {"outcome": payload}})
@@ -691,6 +742,12 @@ class AcpClient:
             return
         with self._lock:
             self._cancelling = True
+            active = self._active_prompt
+        if active is not None:
+            self.pulse_report("unknown", "input_sent", session_id=self._session_id,
+                              turn_id=active[0])
+            self.pulse_report("working", "cancel_sent", session_id=self._session_id,
+                              turn_id=active[0])
         if notify and self._session_id is not None:
             self._send({"jsonrpc": "2.0",
                         "method": "session/cancel",
@@ -717,6 +774,7 @@ class AcpClient:
             self._finished = True
             proc = self.proc
         if proc is None:
+            self.pulse_report("exited", "agent_exit", reason=reason)
             self.emit({"event": "exit", "reason": reason,
                        "status": None, "signal": None})
             self._ended.set()
@@ -745,6 +803,8 @@ class AcpClient:
             exit_reason = "killed_by_helper"
         else:
             exit_reason = reason
+        self.pulse_report("exited", "agent_exit", session_id=self._session_id,
+                          reason=exit_reason, status=self._child_rc)
         self.emit({"event": "exit", "reason": exit_reason,
                    "status": self._child_rc, "signal": None})
         self._ended.set()
@@ -787,6 +847,34 @@ def parse_start(ctrl):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--name")
+    parser.add_argument("--scratch")
+    args = parser.parse_args()
+    if args.scratch and not args.name:
+        parser.error("--scratch requires --name")
+    pulse_bundle = None
+    if args.name is not None:
+        if not args.name or args.name in (".", "..") or os.path.basename(args.name) != args.name:
+            parser.error("--name must be a single non-empty path component")
+        scratch = args.scratch or os.environ.get("PTY_AGENTS_DIR") or os.path.join(
+            os.environ.get("TMPDIR", "/tmp"), "pty-subagents")
+        pulse_bundle = Path(scratch).expanduser().resolve() / args.name
+        try:
+            pulse_bundle.mkdir(mode=0o700, parents=True, exist_ok=False)
+        except FileExistsError:
+            parser.error(f"worker bundle already exists: {pulse_bundle}")
+        except OSError as exc:
+            print(f"Pulse bundle unavailable ({type(exc).__name__}). Use ACP events.",
+                  file=sys.stderr, flush=True)
+            pulse_bundle = None
+        if pulse_bundle is not None:
+            try:
+                pulse.initialize(pulse_bundle, "acp")
+            except Exception as exc:
+                print(f"Pulse initialization failed ({type(exc).__name__}). Use ACP events.",
+                      file=sys.stderr, flush=True)
+                pulse_bundle = None
     client = None
     running = False
 
@@ -850,7 +938,7 @@ def main():
                     if client is not None:
                         raise AcpError(CODE_STATE, "already started")
                     argv, cwd, session_id, model_id = parse_start(ctrl)
-                    client = AcpClient(argv, cwd, session_id, model_id)
+                    client = AcpClient(argv, cwd, session_id, model_id, pulse_bundle)
                     client.initialize_and_create_session()
                     running = True
                 elif cmd == "prompt":

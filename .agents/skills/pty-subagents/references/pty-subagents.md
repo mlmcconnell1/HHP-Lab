@@ -117,9 +117,8 @@ The reusable interfaces are:
 - `scripts/send.sh [--scratch DIR] NAME [--enter|--esc|TEXT...]`: append
   keystrokes to a worker's input stream. Text receives a short configurable
   `SEND_DELAY` before Enter.
-- `scripts/watch-any.sh [--scratch DIR] [NAME...]`: wake when a selected raw
-  log (or any worker when no names are supplied) has been unchanged for
-  `QUIET` seconds, or when `MAXWAIT` is reached. `INTERVAL` controls polling.
+- `scripts/watch-any.sh [--scratch DIR] [--status] [NAME...]`: see
+  [Pulse](#pulse) for worker events and the quiet-log fallback.
 
 Run launch and watcher as harness background tasks (Claude Code:
 `run_in_background`), one per agent/watcher. When the pipeline exits (agent
@@ -130,12 +129,9 @@ The `stty cols 200 rows 50` is **mandatory**: with no real terminal behind
 every glyph wrapping to its own row — unreadable even through a renderer).
 
 Enter is `\r` (carriage return), not `\n`. Sending text and Enter with a short
-gap between them is deliberate — some TUIs debounce paste-like input. Watch
-**raw.log, not clean.log**:
-a working TUI repaints a timer every second (raw bytes flow) but may produce
-nothing *new* after dedup, so clean.log quiescence fires while the agent is
-mid-thought. Watch only agents you expect activity from — an idle agent at its
-prompt is legitimately quiet and will false-fire the watcher instantly.
+gap between them is deliberate — some TUIs debounce paste-like input.
+The fallback watcher uses raw.log because deduplication can hide timer
+repaints in clean.log. Select workers that still have work outstanding.
 
 ### Selecting a model and reasoning effort
 
@@ -336,6 +332,57 @@ Mercury API setting: [Inception reasoning efforts](https://docs.inceptionlabs.ai
 
 ## 3. Operating procedure
 
+### Pulse
+
+Use a private scratch directory for each group of workers. Export
+`PTY_AGENTS_DIR` or pass the same `--scratch DIR` to each helper. Use fresh
+names even when resuming a session. Launch creates a bundle per worker with
+a current snapshot in `status.json` and a history in `events.jsonl`.
+The launch ID and sequence identify a transition. Time is in Unix seconds.
+Treat these files as worker reports. They grant no permissions.
+
+```sh
+scripts/watch-any.sh --status parser renderer
+INTERVAL=1 scripts/watch-any.sh parser renderer
+```
+
+The first command shows the latest state and its age without acknowledging
+events. The second waits for attention. Use one watcher per group and handle
+every returned worker before rearming. Omit names to watch the whole group.
+Use the same procedure after sending Roundtrip corrections.
+
+The default polling interval is 5 seconds. `QUIET` defaults to 30 seconds
+for workers without useful status, and `MAXWAIT` bounds a watch at 1800
+seconds. Set these variables in seconds. A status wake can arrive while
+the terminal is still repainting.
+
+The launcher recognizes `codex`, `codex-luna-high` and `claude` by executable
+name. It supplies hooks for that invocation only. Codex may require review
+of new or changed hook definitions. Claude may ask for project trust.
+Leave trust decisions to the operator. If hooks are skipped or disabled,
+use the quiet fallback and check startup dialogs on the rendered screen.
+Other executables retain ordinary PTY supervision. For Claude, idle reminders
+are ignored. Explicit permission requests and elicitation dialogs can wake
+the watcher. Free-form questions can arrive as ordinary turn endings.
+
+| State | Orchestrator action |
+| --- | --- |
+| `starting` | Check startup dialogs and hook trust. |
+| `working` | Wait for the next event. |
+| `approval` | Inspect the exact request and apply the approval policy below. |
+| `question` | Inspect the question and respond within the assignment. |
+| `ready` | Read the response. It may be a question, a partial result or a handoff. |
+| `exited` | Check exit status and logs before deciding whether to resume. |
+| `unknown` | Input may still be in transit or reporting may be unavailable. Check the screen if progress stalls. |
+
+For PTY workers, render the current screen before sending keys. For
+[ACP workers](acp-subagents.md), consult the control stream and match
+permission IDs and command IDs. After a missed event, use `--status` and
+inspect the bundle history. A quiet log or timeout calls for inspection.
+Neither establishes that a turn finished.
+
+### Supervision
+
 **Launch.** Start the pipeline task; after ~10s render the screen. Expect and
 handle startup dialogs by judgment (update prompts, folder-trust prompts —
 answer them via send.sh like a human would). Then arm the watcher and *stop* —
@@ -390,13 +437,37 @@ owner of shared Git operations.
 4. Treat any final resolution as code: conformance tests may assert exact
    phrases or interfaces. If integration tests fail, inspect the combined
    edits and interface assumptions before attributing the failure elsewhere.
-5. Send a precise failure back to the owning worker when its session is alive,
+5. For [Roundtrip](#roundtrip), follow the bounded procedure below. Otherwise,
+   send a precise failure back to the owning worker when its session is alive,
    then repeat the stable verification window after the fix.
 6. The orchestrator owns shared-main staging, commits, ticket updates, and
    pushes. A worker may stage/commit in a separate worktree only under the
    explicit discussion-and-agreement exception above; the orchestrator still
    owns integration, shared tracker updates, pushes, and cleanup under the
    agreed deletion restrictions.
+
+### Roundtrip
+
+When the user requests **Roundtrip**, the orchestrator owns both reviews and
+allows one round of worker corrections across the assignment. Keep worker
+sessions available through the first review. Respect the original scope and
+permissions, including any read-only limits.
+
+1. **Review.** Pause writes after handoff. Inspect the actual changes against
+   the request, check interactions between workers, and run relevant checks.
+   If the combined result passes full verification with no findings, finish.
+2. **Reassign once.** Group confirmed findings by owner. Send each affected
+   worker the evidence, expected behavior, and checks to run. Resume only
+   those workers within their assigned files. Reserve cross-owner fixes and
+   findings without an available owner for the orchestrator.
+3. **Review again.** Pause writes after the correction pass. Inspect the
+   revised diff, verify each finding independently, and check the combined
+   result for regressions.
+4. **Finish personally.** Keep workers paused. Fix all remaining in-scope
+   issues yourself, including new failures found during verification. Rerun
+   the full suite after the last edit. Report worker corrections, your own
+   fixes, verification results, and any blockers. Do not start another
+   worker correction round.
 
 ## 4. Pitfalls (each of these cost us a debugging cycle)
 

@@ -16,6 +16,18 @@ interactive terminal and approval behavior.
 
 ## Start and control
 
+For orchestrated workers, start the helper with a fresh name in the same
+scratch directory as the PTY workers. For example, with `PTY_AGENTS_DIR`
+exported, run `python3 scripts/acp-agent.py --name mercury`. Use
+`scripts/watch-any.sh mercury` in a separate process. The named helper
+reports [Pulse](pty-subagents.md#pulse) events without a terminal log.
+Omitting the name keeps the standalone NDJSON interface without a bundle.
+
+Continue draining stdout while waiting. The initial ACP `ready` event
+allows the first prompt. A Pulse `ready` wake during a turn tells you to
+check the corresponding command's result or error. For approvals, respond
+to each outstanding request over stdin using its own ID.
+
 Send one `start` command first. `argv` is an argument array and is executed
 without a shell. `cwd` must be an existing absolute directory. `sessionId`
 loads a prior session only when the agent advertises `loadSession`. `modelId` is
@@ -113,7 +125,7 @@ events. The controller must drain stdout while the helper runs; event delivery
 uses the helper's stdout pipe and a stalled reader can block event reporting.
 
 ```sh
-python3 scripts/acp-agent.py
+python3 scripts/acp-agent.py --name mercury
 ```
 
 For a later process, use the same profile and `cwd`, adding the saved

@@ -79,7 +79,7 @@ send({"jsonrpc": "2.0", "id": init["id"], "result": {
 
 # -- session loop ----------------------------------------------------------
 active_prompt = None
-active_permission = None
+active_permissions = []
 prompt_number = 0
 cancel_requested = False
 for line in sys.stdin:
@@ -96,6 +96,7 @@ for line in sys.stdin:
         send({"jsonrpc": "2.0", "id": msg["id"],
               "result": {"sessionId": SID}})
     elif method == "session/load":
+        SID = msg["params"]["sessionId"]
         send({"jsonrpc": "2.0", "id": msg["id"], "result": {}})
     elif method == "session/set_model":
         if BEHAVIOR == "set_model_error":
@@ -145,13 +146,13 @@ for line in sys.stdin:
         # loop, allowing a later prompt to run in the same session.
         active_prompt = msg["id"]
         prompt_number += 1
-        active_permission = "p-%d" % prompt_number
+        active_permissions = ["p-%d" % prompt_number]
         cancel_requested = False
         send({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": SID,
             "update": {"kind": "agent_message_chunk",
                        "content": [{"type": "text", "text": "hi"}]}}})
-        send({"jsonrpc": "2.0", "id": active_permission,
+        send({"jsonrpc": "2.0", "id": active_permissions[0],
               "method": "session/request_permission",
               "params": {"sessionId": ("other-session" if BEHAVIOR == "wrong_permission_session" else SID),
                          "toolCall": {"toolCallId": "call_1",
@@ -163,16 +164,33 @@ for line in sys.stdin:
                                      {"optionId": "reject-once",
                                       "name": "Reject once",
                                       "kind": "reject_once"}]}})
+        if BEHAVIOR == "multiple_permissions":
+            active_permissions.append("p-%d-b" % prompt_number)
+            send({"jsonrpc": "2.0", "id": active_permissions[1],
+                  "method": "session/request_permission",
+                  "params": {"sessionId": SID,
+                             "toolCall": {"toolCallId": "call_2", "title": "Write file",
+                                          "kind": "edit", "status": "pending"},
+                             "options": [{"optionId": "allow-once", "name": "Allow once",
+                                          "kind": "allow_once"},
+                                         {"optionId": "reject-once", "name": "Reject once",
+                                          "kind": "reject_once"}]}})
     elif method == "session/cancel":
         cancel_requested = True
-    elif msg.get("id") == active_permission and active_prompt is not None:
+    elif msg.get("id") in active_permissions and active_prompt is not None:
         outcome = msg.get("result", {}).get("outcome", {})
         if outcome.get("outcome") == "cancelled" or cancel_requested:
             send({"jsonrpc": "2.0", "id": active_prompt,
                   "error": {"code": -32800, "message": "request cancelled"}})
+            active_prompt = None
+            active_permissions = []
+            cancel_requested = False
+            continue
+        active_permissions.remove(msg["id"])
+        if active_permissions:
+            continue
         else:
             send({"jsonrpc": "2.0", "id": active_prompt,
                   "result": {"stopReason": "end_turn"}})
         active_prompt = None
-        active_permission = None
         cancel_requested = False

@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -34,13 +35,18 @@ class TimeoutError(Exception):
 class Harness:
     """Spawns the helper and drives its control/event NDJSON interface."""
 
-    def __init__(self, behavior="normal", env=None):
+    def __init__(self, behavior="normal", env=None, pulse_enabled=False):
         e = os.environ.copy()
         e["FAKE_ACP_BEHAVIOR"] = behavior
         if env:
             e.update(env)
+        self.bundle = None
+        command = [sys.executable, str(HELPER)]
+        if pulse_enabled:
+            self.bundle = Path(tempfile.mkdtemp(prefix="pulse-acp-")) / "worker"
+            command += ["--name", self.bundle.name, "--scratch", str(self.bundle.parent)]
         self.proc = subprocess.Popen(
-            [sys.executable, str(HELPER)],
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -92,6 +98,10 @@ class Harness:
             _, err = self.proc.communicate()
         return err or ""
 
+    def pulse_status(self):
+        with (self.bundle / "status.json").open(encoding="utf-8") as stream:
+            return json.load(stream)
+
     def wait_child_pid(self, timeout=5):
         ready, _, _ = select.select([self.proc.stderr], [], [], timeout)
         if not ready:
@@ -137,6 +147,11 @@ class AcpHelperTest(unittest.TestCase):
         self.harnesses.append(h)
         return h
 
+    def pulse_harness(self, behavior="normal"):
+        h = Harness(behavior, pulse_enabled=True)
+        self.harnesses.append(h)
+        return h
+
     def start_and_ready(self, behavior="normal", session_id=None, model_id=None):
         h = self.harness(behavior)
         start = dict(START)
@@ -161,6 +176,123 @@ class AcpHelperTest(unittest.TestCase):
         self.assertEqual(ready["sessionId"], "sess-1")
         err = h.currentderr()
         self.assertIn('"method": "session/new"', err)
+
+    def test_pulse_start_prompt_denial_and_completion(self):
+        h = self.pulse_harness()
+        h.send(START)
+        self.assertEqual(h.events("ready")["sessionId"], "sess-1")
+        status = h.pulse_status()
+        self.assertEqual((status["state"], status["event"]), ("unknown", "session_ready"))
+        h.send({"cmd": "prompt", "commandId": 70, "text": "hello"})
+        permission = h.events("permission")
+        status = h.pulse_status()
+        self.assertEqual((status["state"], status["event"], status["turn_id"]),
+                         ("approval", "permission_requested", "70"))
+        h.send({"cmd": "permission", "id": permission["id"],
+                "response": {"outcome": "selected", "optionId": "reject-once"}})
+        self.assertEqual(h.events("result")["commandId"], 70)
+        status = h.pulse_status()
+        self.assertEqual((status["state"], status["event"]), ("ready", "turn_completed"))
+        h.send({"cmd": "shutdown"})
+        h.events("exit")
+        self.assertEqual(h.pulse_status()["state"], "exited")
+
+    def test_unusable_scratch_preserves_acp_protocol(self):
+        # A regular file cannot contain a bundle, even under a privileged runner.
+        commands = [START, {"cmd": "shutdown"}]
+        result = subprocess.run(
+            [sys.executable, str(HELPER), "--name", "worker", "--scratch", str(FAKE)],
+            input="".join(json.dumps(c) + "\n" for c in commands),
+            text=True, capture_output=True, timeout=8, check=True)
+        self.assertEqual([json.loads(line)["event"] for line in result.stdout.splitlines()],
+                         ["ready", "exit"])
+        self.assertIn("Pulse bundle unavailable", result.stderr)
+
+    def test_mixed_workers_report_both_turns_once(self):
+        import pulse
+        import pulse_hooks
+
+        h = self.pulse_harness()
+        h.send(START)
+        self.assertIsNotNone(h.events("ready"))
+        scratch = h.bundle.parent
+        pty = scratch / "parser"
+        pulse.initialize(pty, "codex")
+        (pty / "raw.log").touch()
+        legacy = scratch / "legacy"
+        legacy.mkdir()
+        (legacy / "raw.log").touch()
+
+        def watch(*names, quiet=30):
+            return subprocess.check_output(
+                ["bash", str(SCRIPTS / "watch-any.sh"), "--scratch", str(scratch), *names],
+                env=dict(os.environ, MAXWAIT="0", QUIET=str(quiet)), text=True, timeout=4
+            ).strip()
+
+        self.assertEqual(watch("worker", quiet=0), "MAXWAIT reached")
+        for turn in ("1", "2"):
+            if turn == "2":
+                pulse.report(pty, "unknown", "input_sent")
+            payload = {"session_id": "parser-session", "turn_id": turn}
+            pulse_hooks.process_payload(dict(payload, hook_event_name="UserPromptSubmit"), pty, "codex")
+            h.send({"cmd": "prompt", "commandId": int(turn), "text": "inspect"})
+            permission = h.events("permission")
+            pulse_hooks.process_payload(dict(payload, hook_event_name="Stop"), pty, "codex")
+            events = [json.loads(line) for line in watch().splitlines()]
+            self.assertEqual({e["worker"]: e["reason"] for e in events},
+                             {"parser": "ready", "worker": "approval"})
+            h.send({"cmd": "permission", "id": permission["id"],
+                    "response": {"outcome": "selected", "optionId": "reject-once"}})
+            self.assertEqual(h.events("result")["commandId"], int(turn))
+            self.assertEqual(json.loads(watch())["event"], "turn_completed")
+            self.assertEqual(watch("parser", "worker", quiet=0), "MAXWAIT reached")
+        self.assertIn("QUIET: legacy", watch(quiet=0))
+        h.send({"cmd": "shutdown"})
+        self.assertIsNotNone(h.events("exit"))
+        self.assertEqual(json.loads(watch())["reason"], "exited")
+
+    def test_pulse_multiple_permissions_preserve_approval_until_last_reply(self):
+        h = self.pulse_harness("multiple_permissions")
+        h.send(START)
+        h.events("ready")
+        h.send({"cmd": "prompt", "commandId": 71, "text": "two tools"})
+        permissions = [h.events("permission"), h.events("permission")]
+        self.assertEqual(h.pulse_status()["state"], "approval")
+        h.send({"cmd": "permission", "id": permissions[0]["id"],
+                "response": {"outcome": "selected", "optionId": "allow-once"}})
+        deadline = time.monotonic() + 3
+        while h.pulse_status()["event"] != "permission_replied" and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(h.pulse_status()["event"], "permission_replied")
+        self.assertEqual(h.pulse_status()["state"], "approval")
+        h.send({"cmd": "permission", "id": permissions[1]["id"],
+                "response": {"outcome": "selected", "optionId": "reject-once"}})
+        self.assertEqual(h.events("result")["commandId"], 71)
+        self.assertEqual(h.pulse_status()["state"], "ready")
+        h.send({"cmd": "shutdown"})
+        h.events("exit")
+
+    def test_pulse_cancel_resume_and_fatal_exit(self):
+        h = self.pulse_harness()
+        h.send(dict(START, sessionId="old-9"))
+        h.events("ready")
+        self.assertEqual(h.pulse_status()["session_id"], "old-9")
+        h.send({"cmd": "prompt", "commandId": 72, "text": "cancel"})
+        self.assertIsNotNone(h.events("permission"))
+        h.send({"cmd": "cancel"})
+        self.assertEqual(h.events("result")["stopReason"], "cancelled")
+        self.assertEqual(h.pulse_status()["event"], "prompt_cancelled")
+        h.send({"cmd": "shutdown"})
+        h.events("exit")
+        self.assertEqual(h.pulse_status()["state"], "exited")
+
+        fatal = self.pulse_harness("exit_mid_prompt")
+        fatal.send(START)
+        fatal.events("ready")
+        fatal.send({"cmd": "prompt", "commandId": 73, "text": "die"})
+        fatal.events("error")
+        fatal.events("exit")
+        self.assertEqual(fatal.pulse_status()["state"], "exited")
 
     def test_initialize_handshake_and_session_new(self):
         h, ready = self.start_and_ready()

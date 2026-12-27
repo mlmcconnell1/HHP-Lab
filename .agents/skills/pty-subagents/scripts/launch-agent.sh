@@ -45,6 +45,7 @@ fi
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 ptycrunch=$script_dir/ptycrunch
+pulse=$script_dir/pulse.py
 for dependency in script tail tee mkfifo stty perl setsid; do
   command -v "$dependency" >/dev/null 2>&1 || {
     echo "launch-agent.sh: missing required command '$dependency'" >&2
@@ -66,7 +67,7 @@ fi
 scratch=$(mkdir -p -- "$scratch" && CDPATH= cd -- "$scratch" && pwd)
 
 bundle=$scratch/$name
-mkdir -- "$bundle" 2>/dev/null || {
+mkdir -m 700 -- "$bundle" 2>/dev/null || {
   echo "launch-agent.sh: worker directory already exists; refusing to reuse logs: $bundle" >&2
   exit 2
 }
@@ -79,6 +80,26 @@ mkfifo -- "$fifo"
 output_fifo=$bundle/agent.stdout
 mkfifo -- "$output_fifo"
 
+provider=$(basename -- "$agent_bin")
+case $provider in
+  codex|codex-luna-high|claude) ;;
+  *) provider=unknown ;;
+esac
+case $provider in
+  codex|codex-luna-high)
+    echo "launch-agent.sh: Codex lifecycle hooks are launch-scoped; review and trust them in Codex if prompted. Trust is never approved automatically." >&2
+    ;;
+  claude)
+    echo "launch-agent.sh: Claude lifecycle hooks use this launch's --settings file and remain subject to Claude workspace trust. If hooks are unavailable, Pulse still reports launch, sent-input invalidation, and process exit." >&2
+    ;;
+esac
+if ! PYTHONDONTWRITEBYTECODE=1 python3 "$pulse" init "$bundle" "$provider" >/dev/null; then
+  echo "launch-agent.sh: Pulse initialization failed; continuing without status reporting" >&2
+  pulse_enabled=0
+else
+  pulse_enabled=1
+fi
+
 # script(1) accepts a command string. Quote each fixed argument before passing
 # it to script so spaces and apostrophes in configured paths remain data, not
 # shell syntax. Subsequent input is sent through the PTY input stream.
@@ -88,14 +109,35 @@ shell_quote() {
   printf "'%s'" "$value"
 }
 
+if [[ $provider == claude ]]; then
+  claude_settings=$bundle/claude-settings.json
+  if ! PYTHONDONTWRITEBYTECODE=1 python3 "$script_dir/pulse_hooks.py" --emit-claude-settings "$script_dir/pulse_hooks.py" > "$claude_settings"; then
+    echo "launch-agent.sh: unable to prepare Claude hook settings; lifecycle hooks unavailable" >&2
+    claude_settings=''
+  fi
+fi
+
+agent_command="$(shell_quote "$agent_bin")"
+if [[ $provider == claude && -n ${claude_settings:-} ]]; then
+  agent_command+=" --settings $(shell_quote "$claude_settings")"
+fi
+if [[ $provider == codex || $provider == codex-luna-high ]]; then
+  while IFS= read -r hook_config; do agent_command+=" -c $(shell_quote "$hook_config")"; done \
+    < <(PYTHONDONTWRITEBYTECODE=1 python3 "$script_dir/pulse_hooks.py" --emit-codex-config "$script_dir/pulse_hooks.py")
+fi
 if [[ $request == resume:* ]]; then
   session=${request#resume:}
   [[ -n $session ]] || { echo "launch-agent.sh: empty resume session id" >&2; exit 2; }
-  command_string="$(shell_quote stty) cols 200 rows 50; $(shell_quote "$agent_bin") resume $(shell_quote "$session")"
+  if [[ $provider == claude ]]; then
+    agent_command+=" --resume $(shell_quote "$session")"
+  else
+    agent_command+=" resume $(shell_quote "$session")"
+  fi
 else
   prompt=$(<"$request")
-  command_string="$(shell_quote stty) cols 200 rows 50; $(shell_quote "$agent_bin") $(shell_quote "$prompt")"
+  agent_command+=" $(shell_quote "$prompt")"
 fi
+command_string="$(shell_quote stty) cols 200 rows 50; PULSE_BUNDLE=$(shell_quote "$bundle") PULSE_PROVIDER=$(shell_quote "$provider") $agent_command"
 
 cd -- "$workdir"
 tail_pid=''
@@ -124,11 +166,17 @@ cleanup_children() {
   fi
 }
 cancel() {
+  local exit_status=${1:-143}
   trap - HUP INT TERM
   cleanup_children
-  exit 143
+  if (( pulse_enabled )); then
+    PYTHONDONTWRITEBYTECODE=1 python3 "$pulse" report "$bundle" exited "signal_exit_$exit_status" >/dev/null 2>&1 || true
+  fi
+  exit "$exit_status"
 }
-trap cancel HUP INT TERM
+trap 'cancel 129' HUP
+trap 'cancel 130' INT
+trap 'cancel 143' TERM
 trap cleanup_children EXIT
 
 # Keep feeder, filter, and agent separate so cancellation can terminate and
@@ -155,8 +203,10 @@ filter_status=$?
 set -e
 filter_pid=''
 trap - EXIT HUP INT TERM
+if (( pulse_enabled )); then
+  PYTHONDONTWRITEBYTECODE=1 python3 "$pulse" report "$bundle" exited process_exit >/dev/null 2>&1 || true
+fi
 if (( agent_status != 0 )); then
   exit "$agent_status"
-else
-  exit "$filter_status"
 fi
+exit "$filter_status"

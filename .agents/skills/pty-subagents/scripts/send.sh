@@ -19,14 +19,21 @@ name=$1; shift
 input=$scratch/$name/in.stream
 [[ -f $input && -w $input ]] || { echo "send.sh: input stream is not writable: $input" >&2; exit 1; }
 (( $# >= 1 )) || { usage; exit 2; }
+case $1 in
+  --enter|--esc) (($# == 1)) || { usage; exit 2; } ;;
+esac
+pulse=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/pulse.py
+if [[ -f $scratch/$name/status.json ]]; then
+  if ! PYTHONDONTWRITEBYTECODE=1 python3 "$pulse" report "$scratch/$name" unknown input_sent >/dev/null 2>&1; then
+    echo "send.sh: Pulse input invalidation failed; continuing with send" >&2
+  fi
+fi
 
 case $1 in
   --enter)
-    (($# == 1)) || { usage; exit 2; }
     printf '\r' >> "$input"
     ;;
   --esc)
-    (($# == 1)) || { usage; exit 2; }
     printf '\033' >> "$input"
     ;;
   *)
