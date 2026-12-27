@@ -185,6 +185,7 @@ CANONICAL_PATTERNS: dict[str, list[re.Pattern[str]]] = {
     ],
     "cpi": [
         re.compile(r"^cpi_u__Aall\.parquet$"),
+        re.compile(r"^cpi_bulk__A\d{4}-\d{4}__[0-9a-f]{64}\.parquet$"),
     ],
     "prism": [
         re.compile(r"^prism_county_monthly__\w+__Y\d{4}M\d{2}@C\d{4}\.parquet$"),

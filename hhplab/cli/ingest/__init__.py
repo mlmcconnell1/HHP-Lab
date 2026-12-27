@@ -11,7 +11,7 @@ from hhplab.cli.ingest.census import (
     ingest_urban_areas_cmd,
 )
 from hhplab.cli.ingest.covariates import ingest_covariate
-from hhplab.cli.ingest.cpi import ingest_cpi_u
+from hhplab.cli.ingest.cpi import ingest_cpi_bulk, ingest_cpi_u
 from hhplab.cli.ingest.decennial_tract_population import ingest_decennial_tract_population
 from hhplab.cli.ingest.hic import ingest_hic
 from hhplab.cli.ingest.laus_metro import ingest_laus_metro
@@ -35,6 +35,7 @@ def register_commands(app: typer.Typer) -> None:
     app.command("acs1-county")(ingest_acs1_county)
     app.command("laus-metro")(ingest_laus_metro)
     app.command("cpi-u")(ingest_cpi_u)
+    app.command("cpi-bulk")(ingest_cpi_bulk)
     app.command("acs5-tract")(ingest_acs_population)
     app.command("decennial-tracts")(ingest_decennial_tract_population)
     app.command("pl-blocks")(ingest_pl_block_population)

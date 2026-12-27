@@ -14,6 +14,7 @@ from hhplab.sources.bls.cpi.ingest import (
 )
 
 CPI_U_LOCAL_RENT_SOURCE_ID = "bls/cpi_u_local_rent"
+CPI_LOCAL_RENT_PATTERN = re.compile(r"CUUS(?:S[1-4][0-9][A-G]|A[0-9]{3})SEHA")
 CPI_BULK_ROOT = "https://downloadt.bls.gov/pub/time.series/cu/"
 CPI_PRODUCTS = frozenset({CPI_U_ALL_ITEMS_SOURCE_ID, CPI_U_LOCAL_RENT_SOURCE_ID})
 
@@ -39,7 +40,7 @@ def register_cpi_download(
     for series in sorted(set(series_ids)):
         if series == CPI_U_ALL_ITEMS_SERIES_ID:
             national.append(series)
-        elif re.fullmatch(r"CUUS(?:S[1-4]\d[A-G]|A\d{3})SEHA", series):
+        elif CPI_LOCAL_RENT_PATTERN.fullmatch(series):
             local.append(series)
         else:
             raise ValueError(f"Unsupported CPI series {series!r}. Use national SA0 or local SEHA")

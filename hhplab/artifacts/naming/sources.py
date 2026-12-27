@@ -22,6 +22,7 @@ __all__ = [
     "cdc_overdose_msa_filename",
     "coc_pep_filename",
     "coc_pit_filename",
+    "cpi_bulk_filename",
     "cpi_u_filename",
     "cpi_u_path",
     "decennial_tracts_filename",
@@ -208,6 +209,11 @@ def coc_pit_filename(pit_year: str | int, boundary_vintage: str | int) -> str:
         Filename like 'pit__P2024@B2024.parquet'
     """
     return f"pit__P{pit_year}@B{boundary_vintage}.parquet"
+
+def cpi_bulk_filename(start_year: int, end_year: int, request_sha256: str) -> str:
+    """Keep each release and series selection separate from the national API artifact."""
+    return f"cpi_bulk__A{start_year}-{end_year}__{request_sha256}.parquet"
+
 
 def cpi_u_filename() -> str:
     """Generate filename for the curated annual CPI-U index artifact.

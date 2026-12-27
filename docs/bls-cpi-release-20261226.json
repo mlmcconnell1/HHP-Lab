@@ -1,0 +1,11 @@
+{
+  "schema": "bls-cpi-release/1",
+  "vintage": "2026-12-26",
+  "download_date": "2026-12-26",
+  "files": {
+    "cu.data.0.Current": "7706598ea74530fe0a4dafee669f8087d6da541fd305b2f9b22e59445df68064",
+    "cu.series": "6512b03ca6ff93a8b62ce77e904b97c1061d6eb79dfc5a8983ce46a52286c8a0",
+    "cu.item": "54db526cda529d9426a4fd974179f449463cae7666ce5c2cc94b6175e2503b43",
+    "cu.txt": "1394b7f4210fda3d6dab62437bae5bd3664ed040612dd3df6268bc4e2911a471"
+  }
+}

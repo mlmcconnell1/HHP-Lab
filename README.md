@@ -88,9 +88,10 @@ make sources available and reproducible, not to pre-filter them.
 Use `hhplab list sources --json` to inspect coverage. The national inflation
 recipe still uses `bls/cpi_u`. Its unadjusted series `CUUR0000SA0` reports
 annual averages as `M13`. Local unadjusted `CUUS…SEHA` series use `S03`.
-Local registration and [dated area matching](docs/bls-cpi-geography.md)
-are available separately from recipe ingestion. Check both endpoint years
-before treating a local index as comparable across a boundary change.
+Use `hhplab ingest cpi-bulk` to extract pinned annual observations offline.
+See [the bulk example and dated area matching](docs/bls-cpi-geography.md).
+Check both endpoint years before treating a local index as comparable
+across a boundary change. Local rent recipe integration remains pending.
 
 For retained files from `https://downloadt.bls.gov/pub/time.series/cu/`,
 `hhplab.sources.bls.cpi.acquisition.register_cpi_download` records the

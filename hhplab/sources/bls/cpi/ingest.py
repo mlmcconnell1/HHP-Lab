@@ -8,6 +8,7 @@ annual index artifact for inflation adjustment in recipe outputs.
 from __future__ import annotations
 
 import logging
+import math
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -83,6 +84,8 @@ def fetch_cpi_u_annual_index(
     series = body.get("Results", {}).get("series", [])
     if not series:
         raise ValueError("BLS CPI-U response contained no series data.")
+    if len(series) != 1 or series[0].get("seriesID") != CPI_U_ALL_ITEMS_SERIES_ID:
+        raise ValueError(f"Expected only {CPI_U_ALL_ITEMS_SERIES_ID}. Check the BLS response.")
 
     rows: list[dict[str, object]] = []
     for obs in series[0].get("data", []):
@@ -90,9 +93,11 @@ def fetch_cpi_u_annual_index(
             continue
         try:
             value = float(str(obs.get("value", "")).replace(",", ""))
-            year = int(obs["year"])
-        except (TypeError, ValueError, KeyError):
-            continue
+            year = int(str(obs["year"]))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ValueError("Invalid M13 row. Check the national CPI-U response.") from exc
+        if not math.isfinite(value) or value <= 0 or not start_year <= year <= end_year:
+            raise ValueError(f"Invalid CPI-U annual observation for {year}. Check the BLS release.")
         rows.append(
             {
                 "year": year,
@@ -115,6 +120,8 @@ def fetch_cpi_u_annual_index(
         )
 
     result = pd.DataFrame(rows).sort_values("year").reset_index(drop=True)
+    if result["year"].duplicated().any():
+        raise ValueError("Duplicate M13 year. Check the national CPI-U response.")
     missing = sorted(set(range(start_year, end_year + 1)) - set(result["year"].astype(int)))
     if missing:
         raise ValueError(f"BLS CPI-U annual index missing requested year(s): {missing}.")

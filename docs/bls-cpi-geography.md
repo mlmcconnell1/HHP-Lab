@@ -22,14 +22,54 @@ The county membership in `hhplab/sources/bls/cpi/counties.py` comes from the BLS
 
 ## Coverage and overlaps
 
-The December 26, 2026 download from https://downloadt.bls.gov/pub/time.series/cu/
-pins two files by SHA-256. The catalog `cu.series` has digest
+### Ingest a retained release
+
+Set `CPI_DIR` to the directory containing the four original BLS files and
+`NATIONAL_CPI` to the existing national parquet from `hhplab ingest cpi-u`.
+This example requests national CPI-U, Riverside and the retired Pittsburgh
+series. It checks the national reference on every run.
+
+```sh
+hhplab ingest cpi-bulk --input-dir "$CPI_DIR" \
+  --pins docs/bls-cpi-release-20261226.json \
+  --series CUUR0000SA0 --series CUUSS49CSEHA --series CUUSA104SEHA \
+  --start-year 2015 --end-year 2023 \
+  --national-reference "$NATIONAL_CPI" --json
+```
+
+Omit `--national-reference` for local-only extraction. Use a fresh
+`--output-dir` to retain an independent run. Each release manifest records
+the vintage, download date and SHA-256 of one observation file, `cu.series`,
+`cu.item` and `cu.txt`. For another release, supply a new manifest with
+its exact filenames and hashes. Keep the original files accessible for
+offline verification. The command checks all four hashes before cache
+reuse and reports conflicting data without replacing the artifact.
+
+The output has one row per series and calendar year. Filter by `status`
+before using `value`. An observed annual value comes directly from M13
+or S03. Flagged values retain the original text and footnote codes.
+Missing annual observations stay null, even when other periods exist.
+The release and request are embedded in parquet provenance.
+
+### December 26 comparison
+
+The [release manifest](bls-cpi-release-20261226.json) pins four files from
+https://downloadt.bls.gov/pub/time.series/cu/ by SHA-256. The catalog `cu.series` has digest
 `6512b03ca6ff93a8b62ce77e904b97c1061d6eb79dfc5a8983ce46a52286c8a0`.
 The observations in `cu.data.0.Current` have digest
 `7706598ea74530fe0a4dafee669f8087d6da541fd305b2f9b22e59445df68064`.
 `series_available` requires an S03 year in that snapshot. Its earliest
 annual value is 1997 even when the catalog series began earlier.
 The matcher never certifies a pre-2018 county footprint from the modern list.
+
+On December 27, the 2015–2023 bulk extract matched all nine national
+M13 values in the retained API parquet (SHA-256
+`26421ea548c38ce063a5c6a1f4cbcc814fc1686c80931eec4bec694179f29984`).
+The 21 current local series supplied 186 S03 observations. Riverside
+had no S03 value for 2015–2017. The eight retired series supplied 24
+observations through 2017 and had 48 out-of-coverage years thereafter.
+All 210 available local values matched the retained file exactly. None
+had observation footnotes. All 51 out-of-coverage values stayed null.
 
 Series coverage is based on the pinned semiannual BLS `cu.series` catalog and S03 observations in the local BLS bulk file, reviewed 2026-12-27. Across the 21 `prices.py` areas, the pinned `begin_year` values are 1984 except S35A and S35E (2015), S35D (1987), S48A (2002), and S49C (2018). The pinned S03 file ends in 2025, so requests after 2025 are reported unavailable even where a series catalog entry has a later end year.
 
@@ -43,7 +83,7 @@ Series coverage is based on the pinned semiannual BLS `cu.series` catalog and S0
 
 ## HF-Analysis comparison
 
-`prices.py` maps 21 CBSAs directly to current S-area codes. The `legacy_prices` mode marks these matches as proxies. Checking S03 availability in both prior calendar years reproduced all 307 inclusion decisions in the retained study panel, with 37 matched rows across 12 metros. This checks membership only.
+`prices.py` maps 21 CBSAs directly to current S-area codes. The `legacy_prices` mode marks these matches as proxies. Comparing S03 levels in both prior calendar years reproduced all 307 inclusion decisions and all 37 available growth values across 12 metros. This verifies the legacy comparison only. Historical comparability still requires dated footprint evidence.
 
 ## Limitations
 

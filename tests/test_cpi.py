@@ -133,6 +133,28 @@ def test_fetch_cpi_u_annual_index_extracts_annual_rows() -> None:
     assert result["geography"].unique().tolist() == ["U.S. city average"]
 
 
+@pytest.mark.parametrize(
+    ("field", "replacement", "error"),
+    [
+        ("seriesID", "CUSR0000SA0", "Expected only"),
+        ("year", "2021", "Duplicate M13"),
+        ("year", "2019", "Invalid CPI-U"),
+        ("year", 2022.5, "Invalid M13"),
+        ("value", "NaN", "Invalid CPI-U"),
+        ("period", "M12", "missing requested year"),
+    ],
+)
+def test_national_api_rejects_inconsistent_annual_data(field, replacement, error):
+    body = _mock_cpi_response()
+    series = body["Results"]["series"][0]
+    target = series if field == "seriesID" else series["data"][0]
+    target[field] = replacement
+    with patch("hhplab.sources.bls.cpi.ingest.httpx.Client") as client:
+        client.return_value.__enter__.return_value.post.return_value.json.return_value = body
+        with pytest.raises(ValueError, match=error):
+            fetch_cpi_u_annual_index(2020, 2022)
+
+
 def test_ingest_cpi_u_writes_canonical_artifact(tmp_path) -> None:
     with patch(
         "hhplab.sources.bls.cpi.ingest.fetch_cpi_u_annual_index",
