@@ -252,6 +252,28 @@ def test_research_product_publishes_statistics_and_preserves_row_limits(tmp_path
     assert any("missing public use" in error for error in _audit_source_credits(finding, [])[2])
 
 
+@pytest.mark.parametrize("product", ["zori", "zillow/zori"])
+def test_zori_publishes_cited_model_only(tmp_path, product):
+    bundle = _run_bundle(tmp_path, "supports_claim", input_product=product)
+    assert not (bundle / "panels/panel.parquet").exists()
+    assert not (bundle / "samples/fit@base.parquet").exists()
+    assert (bundle / "tables/coefficients.csv").is_file()
+    credit = "ZORI Data Provided by Zillow Group"
+    assert credit in (bundle / "README.md").read_text()
+    assert credit in (bundle / "report/index.html").read_text()
+    dest = tmp_path / "export"
+    publisher.publish(_source(tmp_path, bundle), dest, bundle=bundle, skip_reproduce=True)
+    finding = dest / "study"
+    decisions = json.loads((finding / "provenance.json").read_text())["permission_decisions"]
+    uses = [u for d in decisions for u in d.get("source_uses", []) if u["source_id"] == product]
+    assert uses and all(u["action"] == "allow" and not u["assumed"] for u in uses)
+    entry, = [c for c in decisions[0]["source_credits"]["sources"] if c["source_id"] == product]
+    assert entry["credit"] == credit and entry["credit_type"] == "required"
+    assert entry["redistribution"] == {"row_level": "restricted", "aggregate": "allowed"}
+    assert credit in (finding / "index.md").read_text()
+    assert not _audit_source_credits(finding, [])[2]
+
+
 @pytest.mark.parametrize("verdict", SYNTHETIC_SLOPES)
 def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict):
     bundle = _run_bundle(tmp_path, verdict)

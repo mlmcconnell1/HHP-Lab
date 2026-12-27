@@ -77,6 +77,13 @@ def requires_original_value_guard(source_id: str) -> bool:
     return source_id in RESEARCH_EVIDENCE
 
 
+def requires_explicit_zori_credit(source_id: str) -> bool:
+    """Require the owner-reviewed release terms for both Zillow product aliases."""
+    from hhplab.sources.coverage import ZORI_SOURCE_IDS
+
+    return source_id in ZORI_SOURCE_IDS
+
+
 def build_public_source_credits(
     source_ids: Any,
     *,
@@ -92,7 +99,7 @@ def build_public_source_credits(
     review details and is not needed by downstream renderers.
     """
     from hhplab.covariates.catalog import COVARIATE_SOURCE_SPECS
-    from hhplab.sources.coverage import source_credit
+    from hhplab.sources.coverage import ZORI_SOURCE_IDS, source_credit
 
     if isinstance(source_ids, (str, bytes)):
         raise ExternalSourceRecordError("source_ids must be an iterable of source IDs")
@@ -198,12 +205,18 @@ def build_public_source_credits(
                 scoped["aggregate"] = "restricted"
             record["license_status"] = "restricted"
             record["redistribution"] = scoped
-            record["use_notice"] = (
-                "Withhold original or reconstructable observations. "
-                + ("Independent statistics rely on assumed permission."
-                   if scoped["aggregate"] == "unknown"
-                   else "Aggregate distribution is also restricted.")
-            )
+            if source_id in ZORI_SOURCE_IDS and scoped["aggregate"] == "allowed":
+                record["use_notice"] = (
+                    "Withhold original or reconstructable ZORI observations. "
+                    "Independent summaries, model results and figures require Zillow attribution."
+                )
+            else:
+                record["use_notice"] = (
+                    "Withhold original or reconstructable observations. "
+                    + ("Independent statistics rely on assumed permission."
+                       if scoped["aggregate"] == "unknown"
+                       else "Aggregate distribution is also restricted.")
+                )
         elif record["license_status"] == "unknown":
             record["permission_assumption"] = (
                 "License terms are unknown; this uncertainty is recorded for review."

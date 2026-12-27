@@ -558,6 +558,7 @@ def coverage_inventory(
         CORE_SOURCE_COVERAGE_SPECS,
         REVIEWED_RESEARCH_PRODUCTS,
         STUDY_SOURCE_COVERAGE_SPECS,
+        ZORI_SOURCE_IDS,
         source_credit,
         source_policy_basis,
     )
@@ -668,6 +669,9 @@ def coverage_inventory(
             terms = declared_terms or SourceRedistribution.from_dict(
                 {"row_level": "unknown", "aggregate": "unknown"}
             )
+            if (row["source_id"] in ZORI_SOURCE_IDS
+                    and use is UseCategory.TRANSFORMED_OBSERVATIONS):
+                terms = SourceRedistribution(base_terms.row_level, base_terms.row_level)
             merged = merge_license_policy(
                 {row["source_id"]: terms}, policy, use, scope,
                 source_aliases={row["source_id"]: (f"{row['provider']}/{row['product']}",)},

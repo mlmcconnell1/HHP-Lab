@@ -70,6 +70,7 @@ from hhplab.schema.contracts import (
 )
 from hhplab.schema.measures import analysis_measure_metadata
 from hhplab.schema.redistribution import (
+    SMALL_GROUP_THRESHOLD,
     ArtifactScope,
     LicensePolicy,
     UseCategory,
@@ -100,6 +101,8 @@ from hhplab.schema.results import (
 )
 from hhplab.storage.provenance import PROVENANCE_KEY, ProvenanceBlock, read_provenance
 from hhplab.storage.run_ledger import RunLedger
+
+_PERFECT_FIT_R_SQUARED_THRESHOLD = 1.0 - 1e-12
 
 
 class ResultsRunError(RuntimeError):
@@ -2681,7 +2684,27 @@ def _bundle_payload(
         if item.effective_spec.get("sample_from"):
             table_sources.update(sample_sources_by_key.get(item.result_key, ()))
     result_tables = replay["tables"]
-    descriptive_result_scope = _descriptive_result_scope(replay, plan)
+    has_zori_source = any(_is_zori_source(source) for source in table_sources)
+    zori_columns_by_panel = {
+        panel_name: tuple(
+            column for column, sources in columns.items()
+            if any(_is_zori_source(source) for source in sources)
+        )
+        for panel_name, columns in panel_lineage.items()
+    }
+    descriptive_result_scope = _descriptive_result_scope(
+        replay,
+        plan,
+        protect_all_small_groups=has_zori_source,
+        protected_columns_by_panel=zori_columns_by_panel,
+    )
+    zori_small_sample_scope = (
+        _zori_small_sample_table_scope(replay)
+        if has_zori_source else ArtifactScope.AGGREGATE
+    )
+    zori_regression_scope = (
+        _zori_regression_scope(replay) if has_zori_source else ArtifactScope.AGGREGATE
+    )
     result_table_lineage = {
         name: ArtifactLineage(
             f"results/{name}.parquet",
@@ -2689,6 +2712,10 @@ def _bundle_payload(
             (
                 descriptive_result_scope
                 if name == "descriptive_stats"
+                else zori_regression_scope
+                if name in {"regression_estimates", "regression_fit"}
+                else zori_small_sample_scope
+                if name in {"correlations", "lagged_associations"}
                 else ArtifactScope.AGGREGATE
             ),
         )
@@ -2725,7 +2752,12 @@ def _bundle_payload(
         path = f"results/{kind}.json"
         # Deletion diagnostics and small matched groups can expose individual
         # contributions. Apply row-level terms to the complete research file.
-        scope = ArtifactScope.ROW_LEVEL if kind == "research" else ArtifactScope.AGGREGATE
+        scope = (
+            ArtifactScope.ROW_LEVEL
+            if kind == "research"
+            or (has_zori_source and zori_regression_scope is ArtifactScope.ROW_LEVEL)
+            else ArtifactScope.AGGREGATE
+        )
         artifacts.append(
             BundleArtifact(
                 path,
@@ -2847,7 +2879,13 @@ def _bundle_payload(
         figures=tuple(figure.model_dump(exclude_none=True) for figure in recipe.figures),
         report_tables=result_tables,
         report_lineage=ArtifactLineage(
-            "report/index.html", tuple(sorted(table_sources)), ArtifactScope.AGGREGATE
+            "report/index.html",
+            tuple(sorted(table_sources)),
+            (
+                ArtifactScope.ROW_LEVEL
+                if has_zori_source and _zori_diagnostics_expose_keys(diagnostics)
+                else ArtifactScope.AGGREGATE
+            ),
         ),
         measures=measures,
         input_measures=measures["input_measures"],
@@ -2861,7 +2899,74 @@ def _bundle_payload(
     return payload, content_hashes
 
 
-def _descriptive_result_scope(replay, plan):
+def _is_zori_source(source_id: str) -> bool:
+    return source_id in {"zori", "zillow/zori"} or RESEARCH_IDS.get(source_id) == "zori"
+
+
+def _zori_regression_scope(replay) -> ArtifactScope:
+    """Hide fits that could expose a small or exactly recoverable ZORI sample."""
+    for fit in replay.get("tables", {}).get("regression_fit", ()):
+        if not isinstance(fit, Mapping):
+            return ArtifactScope.ROW_LEVEL
+        n = fit.get("n")
+        rank = fit.get("design_rank")
+        residual_df = fit.get("df_resid")
+        r_squared = fit.get("r2")
+        if (
+            isinstance(n, bool)
+            or not isinstance(n, int)
+            or n < SMALL_GROUP_THRESHOLD
+            or isinstance(rank, bool)
+            or not isinstance(rank, int)
+            or rank >= n
+            or isinstance(residual_df, bool)
+            or not isinstance(residual_df, (int, float))
+            or residual_df <= 0
+            or isinstance(r_squared, bool)
+            or not isinstance(r_squared, (int, float))
+            or r_squared >= _PERFECT_FIT_R_SQUARED_THRESHOLD
+        ):
+            return ArtifactScope.ROW_LEVEL
+    return ArtifactScope.AGGREGATE
+
+
+def _zori_small_sample_table_scope(replay) -> ArtifactScope:
+    """Hide aggregate association outputs when their samples are too small."""
+    for table_name in ("correlations", "lagged_associations"):
+        for row in replay.get("tables", {}).get(table_name, ()):
+            if not isinstance(row, Mapping):
+                return ArtifactScope.ROW_LEVEL
+            n = row.get("n")
+            if (
+                isinstance(n, bool)
+                or not isinstance(n, int)
+                or n < SMALL_GROUP_THRESHOLD
+            ):
+                return ArtifactScope.ROW_LEVEL
+    return ArtifactScope.AGGREGATE
+
+
+def _zori_diagnostics_expose_keys(diagnostics) -> bool:
+    """Column identity diagnostic examples contain source-row geo/time keys."""
+    payload = diagnostics.to_dict() if hasattr(diagnostics, "to_dict") else diagnostics
+    records = payload.get("diagnostics", ()) if isinstance(payload, Mapping) else ()
+    for record in records:
+        if isinstance(record, Mapping):
+            details = record.get("details", {})
+        else:
+            details = getattr(record, "details", {})
+        if isinstance(details, Mapping) and details.get("example_keys"):
+            return True
+    return False
+
+
+def _descriptive_result_scope(
+    replay,
+    plan,
+    *,
+    protect_all_small_groups=False,
+    protected_columns_by_panel=None,
+):
     """Classify descriptive output using actual included sample group sizes."""
     rows = replay.get("tables", {}).get("descriptive_stats", ())
     if not rows:
@@ -2886,20 +2991,52 @@ def _descriptive_result_scope(replay, plan):
             if isinstance(frame, pd.DataFrame):
                 grouping = tuple(analysis.effective_spec.get("by", ()))
                 if grouping:
+                    group_positions: dict[str, list[int]] = {}
                     group_counts: dict[str, int] = {}
-                    for values in frame.loc[:, list(grouping)].itertuples(
+                    for position, values in enumerate(
+                        frame.loc[:, list(grouping)].itertuples(
                         index=False, name=None
+                        )
                     ):
                         group = {
                             column: _json_group_value(value)
                             for column, value in zip(grouping, values, strict=True)
                         }
                         group_key = canonical_json(group)
+                        group_positions.setdefault(group_key, []).append(position)
                         group_counts[group_key] = group_counts.get(group_key, 0) + 1
                     group_rows = group_counts.get(row.get("group"), 0)
+                    positions = group_positions.get(row.get("group"), [])
                 else:
                     group_rows = len(frame)
-        if descriptive_scope(statistic, group_rows) is ArtifactScope.ROW_LEVEL:
+                    positions = list(range(len(frame)))
+                column = row.get("column")
+                if protect_all_small_groups and isinstance(column, str) and column in frame:
+                    valid = frame[column].iloc[positions].notna()
+                    weights = analysis.effective_spec.get("weights")
+                    if (
+                        isinstance(weights, str)
+                        and weights not in {"none", column}
+                        and weights in frame
+                    ):
+                        valid &= frame[weights].iloc[positions].notna()
+                    group_rows = int(valid.sum())
+                protected_columns = set(
+                    (protected_columns_by_panel or {}).get(analysis.panel_name, ())
+                )
+                if protect_all_small_groups and set(grouping) & protected_columns:
+                    return ArtifactScope.ROW_LEVEL
+        if protect_all_small_groups:
+            # Order statistics expose original levels even in large groups;
+            # small groups can expose a level through otherwise ordinary means.
+            if statistic in {
+                "min", "max", "median", "p10", "p25", "p75", "p90",
+                "quantile", "percentile",
+            } or statistic.startswith(("quantile_", "percentile_")):
+                return ArtifactScope.ROW_LEVEL
+            if statistic != "n" and group_rows < SMALL_GROUP_THRESHOLD:
+                return ArtifactScope.ROW_LEVEL
+        elif descriptive_scope(statistic, group_rows) is ArtifactScope.ROW_LEVEL:
             return ArtifactScope.ROW_LEVEL
     return ArtifactScope.AGGREGATE
 

@@ -1092,7 +1092,17 @@ reports its scope, structural fields, measures grouped by source,
 redistribution terms and unmapped columns. Apply §6.1 to identified
 sources. Investigate unmapped fields and
 unreadable tables before releasing. Exclude restricted values, including
-ZORI derivatives. Review free text, charts and other formats separately.
+original and reconstructable ZORI observations. Review free text, charts
+and other formats separately.
+
+The December 27, 2026 owner decision for `zori` and `zillow/zori` allows
+independent summaries, regression results and intervals, narrative findings
+and figures, including downloadable summary and estimate tables. Required
+credit is **ZORI Data Provided by Zillow Group**. The decision applies only
+when underlying observations cannot be recovered, including by combining
+files. Source rows, transformed observation tables and membership files
+stay private. The decision records the owner's review of Zillow's terms.
+It leaves other sources' restrictions and historical permissions intact.
 
 Keep the JSON result with the verification evidence. The table digest
 binds the sorted relative paths and file contents. It excludes the JSON

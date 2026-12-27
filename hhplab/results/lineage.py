@@ -39,12 +39,14 @@ from hhplab.sources.coverage import (
     REVIEWED_RESEARCH_PRODUCTS,
     STUDY_SOURCE_COVERAGE_SPECS,
     VERA_EVIDENCE,
+    ZORI_OUTPUT_TERMS,
+    ZORI_SOURCE_IDS,
     canonical_source_id,
     source_credit,
     source_id_aliases,
 )
 
-# These three products have an owner-reviewed original-value restriction.
+# These covariates have an owner-reviewed original-value restriction.
 # Keep product identity independent of geography, file name and provider prefix.
 RESEARCH_PRODUCTS = {
     name: spec for name, spec in COVARIATE_SOURCE_SPECS.items()
@@ -64,6 +66,15 @@ RESEARCH_EVIDENCE = {
 }
 # The raw registry predates the separate jail and prison covariate identities.
 RESEARCH_EVIDENCE["vera"] = (VERA_EVIDENCE,)
+RESEARCH_IDS.update(dict.fromkeys(ZORI_SOURCE_IDS, "zori"))
+RESEARCH_MEASURES.update(dict.fromkeys(("zori", "zori_coc"), "zori"))
+RESEARCH_EVIDENCE.update(dict.fromkeys(
+    ZORI_SOURCE_IDS, CORE_SOURCE_COVERAGE_SPECS["zori"].redistribution_evidence
+))
+
+
+def _owner_terms(source_id: str) -> SourceRedistribution:
+    return ZORI_OUTPUT_TERMS if source_id in ZORI_SOURCE_IDS else RESEARCH_OUTPUT_TERMS
 
 
 def mpi_count_fields(columns: Iterable[str]) -> dict[str, str]:
@@ -200,7 +211,7 @@ def _resolve_source_declaration(
     """Select the single shared registry/catalog/default declaration branch."""
     entry = registry_entries.get(source_id)
     if source_id in RESEARCH_EVIDENCE:
-        terms = RESEARCH_OUTPUT_TERMS
+        terms = _owner_terms(source_id)
         evidence = RESEARCH_EVIDENCE[source_id] if include_evidence else ()
         if entry is not None and "redistribution" in entry.metadata:
             terms = combine_source_terms({"owner": terms, "registry": entry.redistribution})
@@ -325,7 +336,7 @@ def permission_record(
                     combine_source_terms({
                         "owner": current.terms,
                         "submitted": submitted.terms if submitted else fallback.get(
-                            source_id, UNKNOWN_TERMS
+                            source_id, current.terms
                         ),
                     }),
                     PermissionTermsOrigin.CATALOG,
@@ -479,6 +490,15 @@ def _artifact_use(artifact: ArtifactLineage) -> UseCategory:
 def _artifact_additional_uses(artifact: ArtifactLineage) -> tuple[UseCategory, ...]:
     primary = _artifact_use(artifact)
     values = [UseCategory(value) for value in artifact.additional_uses]
+    # A model or report filename cannot override a row disclosure identified
+    # during analysis. Freeze the additional veto for downstream verification.
+    if (
+        artifact.scope is ArtifactScope.ROW_LEVEL
+        and primary in {UseCategory.MODEL_OUTPUTS, UseCategory.NARRATIVE_FIGURES,
+                        UseCategory.AGGREGATES}
+        and ZORI_SOURCE_IDS.intersection(artifact.sources)
+    ):
+        values.append(UseCategory.ORIGINAL_REDISTRIBUTION)
     if artifact.path.startswith(("figures/", "report/")) or artifact.path in {
         "findings.json", "README.md",
     }:
@@ -493,16 +513,7 @@ def _policy_from_sources(
     rules = []
     for source_id in sources:
         source = source_map[source_id]
-        if use is UseCategory.TRANSFORMED_OBSERVATIONS:
-            status = source.aggregate
-        elif use in {
-            UseCategory.AGGREGATES,
-            UseCategory.MODEL_OUTPUTS,
-            UseCategory.NARRATIVE_FIGURES,
-        }:
-            status = source.aggregate
-        else:
-            status = source.row_level
+        status = _use_status(source_id, source.terms, use)
         credit = (
             source_credit(source_id, catalog=COVARIATE_SOURCE_SPECS)
             if source_id in RESEARCH_EVIDENCE else None
@@ -515,6 +526,19 @@ def _policy_from_sources(
     return LicensePolicy("license-policy/1", tuple(rules))
 
 
+def _use_status(
+    source_id: str, terms: SourceRedistribution, use: UseCategory,
+) -> RedistributionStatus:
+    if use is UseCategory.TRANSFORMED_OBSERVATIONS and source_id in ZORI_SOURCE_IDS:
+        return terms.row_level
+    if use in {
+        UseCategory.TRANSFORMED_OBSERVATIONS, UseCategory.AGGREGATES,
+        UseCategory.MODEL_OUTPUTS, UseCategory.NARRATIVE_FIGURES,
+    }:
+        return terms.aggregate
+    return terms.row_level
+
+
 def _policy_from_terms(
     source_terms: Mapping[str, SourceRedistribution], sources: tuple[str, ...],
     use: UseCategory, scope: ArtifactScope,
@@ -523,14 +547,8 @@ def _policy_from_terms(
     for source_id in sources:
         terms = source_terms.get(source_id, UNKNOWN_TERMS)
         if source_id in RESEARCH_EVIDENCE:
-            terms = combine_source_terms({"owner": RESEARCH_OUTPUT_TERMS, "submitted": terms})
-        if use in {
-            UseCategory.TRANSFORMED_OBSERVATIONS, UseCategory.AGGREGATES,
-            UseCategory.MODEL_OUTPUTS, UseCategory.NARRATIVE_FIGURES,
-        }:
-            status = terms.aggregate
-        else:
-            status = terms.row_level
+            terms = combine_source_terms({"owner": _owner_terms(source_id), "submitted": terms})
+        status = _use_status(source_id, terms, use)
         rules.append(LicenseRule(
             f"base:{source_id}:{use.value}", source_id, use, RuleStatus(status.value)
         ))

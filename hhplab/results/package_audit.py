@@ -19,11 +19,16 @@ import pyarrow.parquet as pq
 from hhplab.results.lineage import (
     RESEARCH_EVIDENCE,
     RESEARCH_MEASURES,
+    ZORI_SOURCE_IDS,
     declared_source_terms,
     mpi_count_fields,
     policy_rules_for_sources,
 )
-from hhplab.results.source_records import SOURCE_CREDITS_SCHEMA, _safe_public_url
+from hhplab.results.source_records import (
+    SOURCE_CREDITS_SCHEMA,
+    _safe_public_url,
+    build_public_source_credits,
+)
 from hhplab.schema.measures import PANEL_MEASURE_DICTIONARY
 from hhplab.schema.redistribution import (
     ArtifactScope,
@@ -238,6 +243,12 @@ _BACKING_NOTE_CITATION_COLUMNS = (
 )
 _BACKING_NOTE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+_ZORI_SOURCE_ID = "zillow/zori"
+
+
+def _zori_required_credit() -> str:
+    credits = build_public_source_credits([_ZORI_SOURCE_ID])["sources"]
+    return next(item["credit"] for item in credits if item["source_id"] in ZORI_SOURCE_IDS)
 
 
 def _is_backing_note_citation_path(relative: str) -> bool:
@@ -439,11 +450,24 @@ def _column_candidates(column: str) -> tuple[str, ...]:
     return tuple(pending)
 
 
+def _is_zori_original_column(column: str) -> bool:
+    """Recognize raw ZORI names after standard lag/prefix/suffix wrappers."""
+    return any(
+        (candidate in RESEARCH_MEASURES and RESEARCH_MEASURES[candidate] == "zori")
+        or (candidate.endswith("_zori") and candidate not in {
+            "coverage_ratio_zori", "rent_to_income_zori",
+        })
+        for candidate in _column_candidates(column)
+    )
+
+
 def _measure_mapping(column: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
     candidates = _column_candidates(column)
     for candidate in candidates:
         if candidate in RESEARCH_MEASURES:
             product = RESEARCH_MEASURES[candidate]
+            if product == "zori":
+                return ("zori:zori_coc",), (_ZORI_SOURCE_ID,)
             return (f"{product}:{candidate}",), (product,)
         exact_sources = _EXACT_COLUMN_SOURCES.get(candidate)
         if exact_sources is not None:
@@ -750,9 +774,18 @@ def _audit_file(
             RESEARCH_MEASURES[name] for name in _column_candidates(column)
             if name in RESEARCH_MEASURES
         ), None)
+        zori_exposed = exposed == "zori" or (
+            exposed is None and _is_zori_original_column(column)
+        )
         if exposed:
-            source_allowed[exposed] = False
-            assumptions.discard(exposed)
+            exposed_sources = ZORI_SOURCE_IDS if exposed == "zori" else {exposed}
+            for source_id in exposed_sources:
+                source_allowed[source_id] = False
+                assumptions.discard(source_id)
+        elif zori_exposed:
+            for source_id in ZORI_SOURCE_IDS:
+                source_allowed[source_id] = False
+                assumptions.discard(source_id)
         allowed = all(source_allowed.values())
         decisions.append(allowed)
         for source_id in sources:
@@ -762,7 +795,9 @@ def _audit_file(
                     "measure": list(measure_ids),
                     "terms": source_terms[source_id].to_dict(),
                     "scope_allowed": source_allowed[source_id],
-                    **({"exposure": "source_observation"} if source_id == exposed else {}),
+                    **({"exposure": "source_observation"}
+                       if source_id == exposed or (source_id in ZORI_SOURCE_IDS and zori_exposed)
+                       else {}),
                     **({"single_source": True} if column in singletons else {}),
                     **({"permission_assumption": True} if source_id in assumptions else {}),
                 }
@@ -925,6 +960,7 @@ def audit_package(
             "status": "partial" if credit_warnings else "complete",
             "sources": list(combined.values()), "warnings": list(credit_warnings),
         }
+    errors.extend(_zori_credit_errors(root, file_reports, source_credits))
     passed = bool(paths) and not errors and all(
         report["status"] == "pass" for report in file_reports
     )
@@ -939,6 +975,56 @@ def audit_package(
         credit_warnings=tuple(credit_warnings),
         source_credits=source_credits,
     )
+
+
+def _zori_credit_errors(
+    root: Path, file_reports: list[dict[str, Any]], source_credits: dict[str, Any] | None,
+) -> list[str]:
+    """Require the reviewed Zillow wording in every package that uses ZORI."""
+    contributes_zori = any(
+        ZORI_SOURCE_IDS.intersection(report.get("columns_by_source", {}))
+        for report in file_reports
+    )
+    sources = source_credits.get("sources", []) if isinstance(source_credits, dict) else []
+    contributes_zori = contributes_zori or any(
+        isinstance(item, dict) and item.get("source_id") in ZORI_SOURCE_IDS for item in sources
+    )
+    if not contributes_zori:
+        return []
+    zori_credits = [
+        item for item in sources
+        if isinstance(item, dict) and item.get("source_id") in ZORI_SOURCE_IDS
+    ]
+    errors = []
+    if not zori_credits:
+        return [f"{_ZORI_SOURCE_ID}: required public credit record is missing"]
+    required_credit = _zori_required_credit()
+    for zori_credit in zori_credits:
+        source_id = zori_credit["source_id"]
+        if zori_credit.get("credit") != required_credit:
+            errors.append(f"{source_id}: required credit must be {required_credit!r}")
+        if zori_credit.get("credit_type") != "required":
+            errors.append(f"{source_id}: required credit type is missing")
+        if zori_credit.get("placement", "source_list") not in {"source_list", "download_metadata"}:
+            errors.append(f"{source_id}: required credit placement cannot be verified")
+    page = root / "index.md"
+    if not page.exists():
+        page = root / "README.md"
+    try:
+        page_has_credit = (
+            page.is_file() and not page.is_symlink()
+            and required_credit in page.read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeError):
+        page_has_credit = False
+    if not page_has_credit:
+        errors.append(f"{_ZORI_SOURCE_ID}: required credit wording is missing from {page.name}")
+    return errors
+
+
+def _canonical_public_source_id(source_id: str) -> str:
+    """Collapse reviewed source aliases when checking citation coverage."""
+    return _ZORI_SOURCE_ID if source_id in ZORI_SOURCE_IDS else source_id
 
 
 def _audit_source_credits(
@@ -1075,25 +1161,34 @@ def _audit_source_credits(
                 warnings.append(f"{source_id}: producer or dataset title is incomplete.")
             if source.get("credit_type") == "required" and placement == "source_list":
                 page = root / "index.md"
+                if source_id in ZORI_SOURCE_IDS and not page.exists():
+                    page = root / "README.md"
                 if not page.is_file() or source.get("credit", "") not in page.read_text(
                     encoding="utf-8"
                 ):
-                    errors.append(f"{source_id}: required credit wording is missing from index.md")
+                    errors.append(
+                        f"{source_id}: required credit wording is missing from {page.name}"
+                    )
         covered = {
-            source_id
+            _canonical_public_source_id(source_id)
             for report in file_reports
             for source_id in report.get("columns_by_source", {})
         }
-        covered.update(source for item in decisions for source in item.get("sources", {}))
+        covered.update(
+            _canonical_public_source_id(source)
+            for item in decisions for source in item.get("sources", {})
+        )
         for decision in decisions:
             for source_id, terms in decision.get("sources", {}).items():
                 if source_id not in RESEARCH_EVIDENCE:
                     continue
+                is_zori = source_id in ZORI_SOURCE_IDS
                 uses = [
                     use for use in decision.get("source_uses", [])
                     if isinstance(use, dict) and use.get("source_id") == source_id
                 ]
                 if (not isinstance(terms, dict) or terms.get("row_level") != "restricted"
+                        or (is_zori and terms.get("aggregate") != "allowed")
                         or decision.get("strict_disposition") != "included"
                         or not uses or any(
                             use.get("action") != "allow"
@@ -1101,6 +1196,7 @@ def _audit_source_credits(
                                 UseCategory.AGGREGATES, UseCategory.MODEL_OUTPUTS,
                                 UseCategory.NARRATIVE_FIGURES, UseCategory.TRANSFORMED_OBSERVATIONS,
                             }
+                            or (is_zori and use.get("use") == UseCategory.TRANSFORMED_OBSERVATIONS)
                             or not use.get("policy_version")
                             or not isinstance(use.get("assumed"), bool)
                             for use in uses
@@ -1108,7 +1204,18 @@ def _audit_source_credits(
                         or any(use["assumed"] for use in uses)
                         != (source_id in decision.get("assumed_sources", []))):
                     errors.append(f"{source_id}: invalid or missing public use decision")
-        missing = covered - seen
+                if is_zori and (
+                    any(use.get("assumed") for use in uses)
+                    or any(
+                        _canonical_public_source_id(assumed) == _ZORI_SOURCE_ID
+                        for assumed in decision.get("assumed_sources", [])
+                    )
+                ):
+                    errors.append(
+                        f"{source_id}: ZORI public use must not rely on assumed permission"
+                    )
+        credited = {_canonical_public_source_id(source_id) for source_id in seen}
+        missing = covered - credited
         if missing:
             errors.append(f"Source credits omit contributing sources: {sorted(missing)}")
         warnings.extend(item for item in record.get("warnings", []) if isinstance(item, str))

@@ -250,6 +250,179 @@ def test_missing_credits_for_audited_source_fail(tmp_path, monkeypatch):
     assert any("credits are missing" in error for error in report.errors)
 
 
+@pytest.mark.parametrize(
+    ("credit", "credit_type", "page_mode", "expected"),
+    [
+        pytest.param(
+            "ZORI Data Provided by Zillow Group", "required", "index", "pass",
+            id="exact-required-credit-in-index",
+        ),
+        pytest.param(
+            "ZORI Data Provided by Zillow Group", "required", "readme", "pass",
+            id="exact-required-credit-in-readme",
+        ),
+        pytest.param(
+            "ZORI Data Provided by Zillow Group", "required", "altered-index", "fail",
+            id="existing-index-must-carry-credit",
+        ),
+        pytest.param(
+            "Zillow Group", "required", "index", "fail", id="credit-wording-changed",
+        ),
+        pytest.param(
+            "ZORI Data Provided by Zillow Group", "courtesy", "index", "fail",
+            id="credit-not-required",
+        ),
+        pytest.param(
+            "ZORI Data Provided by Zillow Group", "required", "no-credit", "fail",
+            id="credit-missing-from-public-page",
+        ),
+    ],
+)
+def test_zori_credit_is_exact_required_and_present_in_package_index(
+    tmp_path, monkeypatch, credit, credit_type, page_mode, expected,
+):
+    from hhplab.results.source_records import build_public_source_credits
+    from hhplab.schema.redistribution import SourceRedistribution
+
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({"rent_estimate": [2000.0]}).to_csv(root / "fit.csv", index=False)
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("zori:zori_coc",), ("zillow/zori",))
+        if column == "rent_estimate" else None,
+    )
+    monkeypatch.setattr(
+        "hhplab.results.package_audit.declared_source_terms",
+        lambda sources: {
+            source_id: SourceRedistribution("restricted", "allowed")
+            for source_id in sources
+        },
+    )
+    credits = build_public_source_credits(
+        ["zillow/zori"], artifacts_by_source={"zillow/zori": ["fit.csv"]},
+        terms_by_source={"zillow/zori": {"row_level": "restricted", "aggregate": "allowed"}},
+    )
+    credits["sources"][0]["credit"] = credit
+    credits["sources"][0]["credit_type"] = credit_type
+    (root / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{"source_credits": credits}],
+    }))
+    if page_mode in {"index", "altered-index"}:
+        index = "# Results\n" + (
+            "\nZORI Data Provided by Zillow Group\n" if page_mode == "index" else ""
+        )
+        (root / "index.md").write_text(index)
+    if page_mode == "readme":
+        (root / "README.md").write_text("ZORI Data Provided by Zillow Group\n")
+
+    report = audit_package(root)
+
+    assert report.status == expected, report.errors
+    if expected == "fail":
+        assert any("zillow/zori" in error for error in report.errors)
+
+
+@pytest.mark.parametrize("source_id", ["zori", "zillow/zori"], ids=["short-alias", "canonical-id"])
+@pytest.mark.parametrize(
+    ("aggregate", "use", "assumed", "assumed_sources", "expected"),
+    [
+        pytest.param("allowed", "model_outputs", False, [], "pass", id="allowed-model"),
+        pytest.param("restricted", "model_outputs", False, [], "fail", id="restricted-aggregate"),
+        pytest.param(
+            "allowed", "transformed_observations", False, [], "fail",
+            id="transformed-observations-disallowed",
+        ),
+        pytest.param("allowed", "model_outputs", True, ["zori"], "fail", id="assumed-use"),
+        pytest.param("allowed", "model_outputs", False, ["zillow/zori"], "fail",
+                     id="assumed-source-listed"),
+    ],
+)
+def test_zori_public_use_decision_requires_allowed_non_assumed_aggregate_terms(
+    tmp_path, monkeypatch, source_id, aggregate, use, assumed, assumed_sources, expected,
+):
+    from hhplab.results.source_records import build_public_source_credits
+    from hhplab.schema.redistribution import SourceRedistribution
+
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({"rent_estimate": [2000.0]}).to_csv(root / "fit.csv", index=False)
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("zori:zori_coc",), ("zillow/zori",))
+        if column == "rent_estimate" else None,
+    )
+    monkeypatch.setattr(
+        "hhplab.results.package_audit.declared_source_terms",
+        lambda sources: {
+            key: SourceRedistribution("restricted", "allowed") for key in sources
+        },
+    )
+    credits = build_public_source_credits(
+        ["zillow/zori"], artifacts_by_source={"zillow/zori": ["fit.csv"]},
+        terms_by_source={"zillow/zori": {"row_level": "restricted", "aggregate": "allowed"}},
+    )
+    decision = {
+        "sources": {source_id: {"row_level": "restricted", "aggregate": aggregate}},
+        "strict_disposition": "included",
+        "source_uses": [{
+            "source_id": source_id, "action": "allow", "use": use,
+            "policy_version": "license-policy/1", "assumed": assumed,
+        }],
+        "assumed_sources": assumed_sources,
+    }
+    (root / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{"source_credits": credits}, decision],
+    }))
+    (root / "index.md").write_text("ZORI Data Provided by Zillow Group\n")
+
+    report = audit_package(root)
+
+    assert report.status == expected, report.errors
+
+
+@pytest.mark.parametrize(
+    "raw_column",
+    ["zori", "first_zori", "last_zori", "first_population_zori_prior", "source_ref_zori"],
+    ids=["canonical", "first-prefix", "last-prefix", "lagged-suffix", "source-reference-suffix"],
+)
+def test_estimate_named_package_rejects_raw_zori_column_even_with_valid_credit(
+    tmp_path, monkeypatch, raw_column,
+):
+    from hhplab.results.package_audit import _measure_mapping
+    from hhplab.results.source_records import build_public_source_credits
+
+    root = tmp_path / "package"
+    root.mkdir()
+    pd.DataFrame({"estimate": [0.25], raw_column: [2000.0]}).to_csv(
+        root / "fit.csv", index=False,
+    )
+    original_mapping = _measure_mapping
+    monkeypatch.setattr(
+        "hhplab.results.package_audit._measure_mapping",
+        lambda column: (("zori:zori_coc",), ("zillow/zori",))
+        if column == "estimate" else original_mapping(column),
+    )
+    credits = build_public_source_credits(
+        ["zillow/zori"], artifacts_by_source={"zillow/zori": ["fit.csv"]},
+        terms_by_source={"zillow/zori": {"row_level": "restricted", "aggregate": "allowed"}},
+    )
+    (root / "provenance.json").write_text(json.dumps({
+        "permission_decisions": [{"source_credits": credits}],
+    }))
+    (root / "index.md").write_text("ZORI Data Provided by Zillow Group\n")
+
+    report = audit_package(root)
+
+    assert report.status == "fail"
+    file_report = report.files[0]
+    assert file_report["scope"] == "aggregate"
+    zori_columns = file_report["columns_by_source"]["zillow/zori"]
+    raw_entry = next(item for item in zori_columns if item["column"] == raw_column)
+    assert raw_entry["scope_allowed"] is False
+    assert raw_entry["exposure"] == "source_observation"
+
+
 def test_mixed_source_table_reports_scope_decision_per_source(tmp_path, monkeypatch):
     from hhplab.schema.redistribution import SourceRedistribution
 

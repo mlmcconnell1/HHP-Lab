@@ -48,6 +48,7 @@ from hhplab.schema.results import ResultContractError
 from hhplab.sources.coverage import CORE_SOURCE_COVERAGE_SPECS, STUDY_SOURCE_COVERAGE_SPECS
 
 RESTRICTED = SourceRedistribution("restricted", "restricted")
+ZORI_TERMS = SourceRedistribution("restricted", "allowed")
 PERMISSION_PROPERTY_SEEDS = range(64)
 
 
@@ -179,7 +180,7 @@ def test_registry_terms_roundtrip_and_unknown_default(tmp_path):
 
 def test_reviewed_products_and_unknown_defaults():
     assert CORE_SOURCE_COVERAGE_SPECS["acs5"].redistribution == PUBLIC_DATA_TERMS
-    assert CORE_SOURCE_COVERAGE_SPECS["zori"].redistribution == RESTRICTED
+    assert CORE_SOURCE_COVERAGE_SPECS["zori"].redistribution == ZORI_TERMS
     assert CORE_SOURCE_COVERAGE_SPECS["pit"].redistribution == PUBLIC_DATA_TERMS
     assert COVARIATE_SOURCE_SPECS["census_bps"].redistribution == PUBLIC_DATA_TERMS
     assert CORE_SOURCE_COVERAGE_SPECS["acs5"].to_dict()["redistribution_evidence"]
@@ -214,7 +215,7 @@ def test_study_product_terms_are_scoped_and_evidenced():
          "hhplab/augmented_msa_roster")
     )
     assert resolved["fred/unrelated-series"].terms == UNKNOWN_TERMS
-    assert resolved["zillow/zori"].terms == RESTRICTED
+    assert resolved["zillow/zori"].terms == ZORI_TERMS
     assert resolved["zillow/zori"].terms_origin is PermissionTermsOrigin.CATALOG
     assert resolved["zillow/zori"].evidence
     assert resolved["zillow"].terms == UNKNOWN_TERMS
@@ -228,7 +229,7 @@ def test_study_product_terms_are_scoped_and_evidenced():
 
 @pytest.mark.parametrize("source_id", ["zori", "zillow/zori"])
 @pytest.mark.parametrize("scope", [ArtifactScope.ROW_LEVEL, ArtifactScope.AGGREGATE])
-def test_zillow_zori_permissions_are_restricted_with_dated_evidence(source_id, scope):
+def test_zillow_zori_permissions_by_scope_with_dated_evidence(source_id, scope):
     permissions = resolve_permission_sources((source_id,))
     record = permission_record(
         [ArtifactLineage("results/zori.json", (source_id,), scope)],
@@ -237,15 +238,36 @@ def test_zillow_zori_permissions_are_restricted_with_dated_evidence(source_id, s
     )
 
     source = record.sources[source_id]
-    assert source.terms == RESTRICTED
+    assert source.terms == ZORI_TERMS
     assert source.terms_origin is PermissionTermsOrigin.CATALOG
     assert {item.url for item in source.evidence} == {
         "https://www.zillow.com/research/data/",
         "https://www.zillow.com/corporate/terms-of-use/",
     }
-    assert {item.reviewed_on for item in source.evidence} == {"2026-12-12"}
-    assert record.artifacts[0].strict_disposition.value == "withheld"
-    assert record.artifacts[0].written_disposition.value == "withheld"
+    assert {item.reviewed_on for item in source.evidence} == {"2026-12-27"}
+    expected = "included" if scope is ArtifactScope.AGGREGATE else "withheld"
+    assert record.artifacts[0].strict_disposition.value == expected
+    assert record.artifacts[0].written_disposition.value == expected
+    assert not record.artifacts[0].strict_use_decision.assumed_sources
+    rule, = record.license_policy.rules
+    assert rule.attribution["credit_type"] == "required"
+    assert rule.attribution["credit"] == "ZORI Data Provided by Zillow Group"
+
+
+@pytest.mark.parametrize("source_id", ["zori", "zillow/zori"])
+@pytest.mark.parametrize("operation", ["growth", "lag", "log", "ratio", "reconstructable"])
+def test_zori_observations_stay_private_even_with_permissive_override(source_id, operation):
+    tag = f"reconstructable:{source_id}" if operation == "reconstructable" else operation
+    artifact = ArtifactLineage(
+        "derived/rents.parquet", (source_id,), ArtifactScope.ROW_LEVEL, transformations=(tag,),
+    )
+    permissions = resolve_permission_sources(
+        (source_id,), direct_terms={source_id: PUBLIC_DATA_TERMS},
+    )
+    entry, = permission_record([artifact], permissions, private=True).artifacts
+    assert entry.strict_disposition.value == "withheld"
+    assert entry.written_disposition.value == "included_private"
+    assert distribution_plan([artifact], {source_id: PUBLIC_DATA_TERMS})["included"] == []
 
 
 def test_exact_product_declarations_and_explicit_ingestion_restrictions():
@@ -257,7 +279,7 @@ def test_exact_product_declarations_and_explicit_ingestion_restrictions():
         metadata={"redistribution": RESTRICTED.to_dict()},
     )
     terms = declared_source_terms(("acs5", "census_unknown", "zori"), {"acs5": restricted})
-    assert terms == {"acs5": RESTRICTED, "census_unknown": UNKNOWN_TERMS, "zori": RESTRICTED}
+    assert terms == {"acs5": RESTRICTED, "census_unknown": UNKNOWN_TERMS, "zori": ZORI_TERMS}
     assert declared_source_terms(("census/acs5", "bls/laus", "census/unreviewed")) == {
         "census/acs5": PUBLIC_DATA_TERMS,
         "bls/laus": PUBLIC_DATA_TERMS,

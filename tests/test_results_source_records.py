@@ -107,7 +107,13 @@ def test_source_record_binds_exact_hash_and_inventories_both_manifest_sections(t
     assert source["access_date"] == "2026-12-12"
     assert source["sha256"] == SHA256
     assert source["wayback_url"] == WAYBACK_URL
-    assert source["terms_links"] == [TERMS_EVIDENCE.url]
+    assert set(source["terms_links"]) == {
+        "https://www.zillow.com/research/data/", TERMS_EVIDENCE.url,
+    }
+    assert source["aggregate"] == "restricted"
+    credit, = record["source_credits"]["sources"]
+    assert credit["credit"] == "ZORI Data Provided by Zillow Group"
+    assert credit["redistribution"]["aggregate"] == "restricted"
     assert source["redistribution_status"] == "restricted"
     assert {item["file_id"] for item in source["manifest_inputs"]} == {
         "source_files/zori_download",

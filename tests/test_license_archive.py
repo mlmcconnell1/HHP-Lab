@@ -308,7 +308,7 @@ def test_coverage_inventory_includes_known_products_credit_and_gaps(tmp_path: Pa
     inventory = coverage_inventory(tmp_path / "empty-archive")
     products = {product["source_id"]: product for product in inventory["products"]}
 
-    assert products["zori"]["policy_basis"] == "owner_restriction"
+    assert products["zori"]["policy_basis"] == "owner_decision"
     assert products["zori"]["source_credit"]["producer"] == "Zillow"
     assert products["local/hha_pit_override"]["capture_gap"] is True
     assert products["local/hha_pit_override"]["redistribution"] == {
@@ -342,14 +342,16 @@ def test_reviewed_allowance_does_not_erase_existing_restriction(tmp_path: Path) 
     policy_path.write_text(json.dumps({
         "schema_version": "license-rules/1", "policy_version": "test/1",
         "rules": [{
-            "rule_id": "test-zori-allow", "source_id": "zori", "use": "aggregates",
+            "rule_id": "test-zori-allow", "source_id": "zori", "use": "transformed_observations",
             "status": "allowed", "evidence": [], "conditions": [],
         }],
     }), encoding="utf-8")
     inventory = coverage_inventory(tmp_path / "empty-archive", policy_path=policy_path)
     zori = {row["source_id"]: row for row in inventory["products"]}["zori"]
 
-    assert zori["decisions_by_use"]["aggregates"]["findings"][0]["status"] == "restricted"
+    assert zori["decisions_by_use"]["transformed_observations"]["effective_action"] == "withhold"
+    assert zori["decisions_by_use"]["aggregates"]["findings"][0]["status"] == "allowed"
+    assert zori["source_credit"]["credit"] == "ZORI Data Provided by Zillow Group"
     assert zori["decisions_by_use"]["internal_research"]["findings"][0]["assumed"] is True
 
 

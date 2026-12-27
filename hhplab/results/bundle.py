@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -17,6 +17,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from hhplab.results.lineage import (
+    RESEARCH_IDS,
     SOURCE_TERMS_WITHHELD_CODE,
     SOURCE_TERMS_WITHHELD_MESSAGE,
     ArtifactLineage,
@@ -312,7 +313,8 @@ class BundleWriter:
         results_json_lineage = ArtifactLineage(
             "results/results.json",
             result_json_sources,
-            ArtifactScope.AGGREGATE if result_json_sources else ArtifactScope.SAMPLE,
+            _combined_result_scope(table_lineages[name] for name in allowed_table_names)
+            if result_json_sources else ArtifactScope.SAMPLE,
         )
         policy_artifacts.append(results_json_lineage)
         plan = distribution_plan(
@@ -346,6 +348,11 @@ class BundleWriter:
             fallback_terms=source_terms,
             license_policy=payload.license_policy,
         )
+        required_credits = sorted({
+            rule.attribution["credit"]
+            for rule in permissions.license_policy.rules
+            if rule.attribution and rule.attribution.get("credit_type") == "required"
+        })
         safe_annotations = _distribution_safe_annotations(
             payload.annotations, private=payload.private, withheld=withheld
         )
@@ -387,6 +394,7 @@ class BundleWriter:
                 if included.issuperset(_figure_paths(figure))
             ]
             report_payload = _full_report_payload(payload, withheld)
+            report_payload["required_credits"] = required_credits
             report_payload["figures"] = [
                 {
                     "id": figure["id"],
@@ -442,6 +450,7 @@ class BundleWriter:
                 if item.get("path") not in {"report/index.html", "README.md"}
             ]
             report_payload = _status_only_report_payload(payload, withheld)
+            report_payload["required_credits"] = required_credits
             report_html = render_report(report_payload).encode("utf-8")
             _write_new_file(self.bundle_dir, "report/index.html", report_html)
             written.append("report/index.html")
@@ -701,6 +710,18 @@ def read_bundle(bundle_dir: Path | str, *, verify: bool = True) -> BundleContent
         raise BundleError(f"bundle validation failed: {type(exc).__name__}: {exc}") from exc
 
 
+def _combined_result_scope(tables: Iterable[ArtifactLineage]) -> ArtifactScope:
+    """Companion outputs must respect disclosure checks on their source tables."""
+    if any(
+        table.scope is ArtifactScope.ROW_LEVEL and any(
+            RESEARCH_IDS.get(source) == "zori" for source in table.sources
+        )
+        for table in tables
+    ):
+        return ArtifactScope.ROW_LEVEL
+    return ArtifactScope.AGGREGATE
+
+
 def _planned_files(payload: BundlePayload) -> list[dict[str, Any]]:
     paths = {
         "recipe/original.yaml",
@@ -726,15 +747,17 @@ def _planned_files(payload: BundlePayload) -> list[dict[str, Any]]:
     if len(payload.artifacts) != len(paths) - (7 if payload.lock_document is not None else 6):
         raise BundleError("bundle artifact paths must be unique")
 
-    artifacts.extend(_result_table_lineages(payload).values())
+    tables = _result_table_lineages(payload).values()
+    artifacts.extend(tables)
+    result_scope = _combined_result_scope((*tables, payload.report_lineage))
     artifacts.extend(_figure_lineages(payload))
     artifacts.extend(
         (
             ArtifactLineage(
-                "diagnostics.json", payload.report_lineage.sources, ArtifactScope.AGGREGATE
+                "diagnostics.json", payload.report_lineage.sources, result_scope
             ),
             ArtifactLineage(
-                "findings.json", payload.report_lineage.sources, ArtifactScope.AGGREGATE
+                "findings.json", payload.report_lineage.sources, result_scope
             ),
         )
     )

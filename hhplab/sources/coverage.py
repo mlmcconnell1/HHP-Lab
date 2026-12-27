@@ -134,19 +134,23 @@ HHP_CURATION_LICENSE_EVIDENCE = RedistributionEvidence(
     "roster are distributed under CC BY 4.0 with attribution to HHP-Lab; covers only "
     "HHP-Lab's own curation and roster, not the third-party sources they cite.",
 )
+ZORI_SOURCE_IDS = frozenset({"zori", "zillow/zori"})
+ZORI_CREDIT = "ZORI Data Provided by Zillow Group"
+ZORI_OUTPUT_TERMS = SourceRedistribution("restricted", "allowed")
 ZILLOW_ZORI_RESEARCH_EVIDENCE = RedistributionEvidence(
     "https://www.zillow.com/research/data/",
-    "2026-12-12",
+    "2026-12-27",
     "Zillow Research identifies the downloadable Zillow Observed Rent Index (ZORI). "
-    "HHP-Lab owner decision: ZORI values and derived area aggregates are restricted "
-    "for redistribution unless written permission or applicable terms expressly allow it.",
+    "HHP-Lab owner decision allows independent summaries, regression results, figures "
+    "and downloadable summary and estimate tables with mandatory attribution. "
+    "Withhold original, transformed and reconstructable observations, including in archives.",
 )
 ZILLOW_TERMS_EVIDENCE = RedistributionEvidence(
     "https://www.zillow.com/corporate/terms-of-use/",
-    "2026-12-12",
-    "Zillow Terms of Use §4(C), consulted for the HHP-Lab owner's dated decision to "
-    "restrict ZORI values and derived area aggregates absent written permission or "
-    "applicable terms allowing redistribution.",
+    "2026-12-27",
+    "The HHP-Lab owner reviewed Zillow's terms and revised the December 12 decision. "
+    "This records the owner's publication policy and makes no claim of a grant by Zillow. "
+    f"Required credit: {ZORI_CREDIT}",
 )
 
 
@@ -284,7 +288,7 @@ CORE_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
         ),
     ),
     "zori": SourceCoverageSpec(
-        redistribution=SourceRedistribution("restricted", "restricted"),
+        redistribution=ZORI_OUTPUT_TERMS,
         redistribution_evidence=(ZILLOW_ZORI_RESEARCH_EVIDENCE, ZILLOW_TERMS_EVIDENCE),
         source_id="zori",
         provider="zillow",
@@ -501,7 +505,7 @@ _POLICIES = {
     "bls": ("BLS copyright information", BLS_DATA_EVIDENCE.url, "requested"),
     "fred": ("FRED Terms of Use", FRED_BLS_LAUS_EVIDENCE.url, "requested"),
     "hhplab": ("CC BY 4.0", HHP_CURATION_LICENSE_EVIDENCE.url, "required"),
-    "zillow": ("Zillow Terms of Use", ZILLOW_TERMS_EVIDENCE.url, "courtesy"),
+    "zillow": ("Zillow Terms of Use", ZILLOW_TERMS_EVIDENCE.url, "required"),
 }
 
 
@@ -511,7 +515,7 @@ def source_policy_basis(source_id: str) -> str:
     if key in REVIEWED_RESEARCH_PRODUCTS:
         return "owner_restriction"
     if key == "zori":
-        return "owner_restriction"
+        return "owner_decision"
     if key in {"hhplab/augmented_msa_count_curation", "hhplab/augmented_msa_roster"}:
         return "owner_license"
     spec = CORE_SOURCE_COVERAGE_SPECS.get(key) or STUDY_SOURCE_COVERAGE_SPECS.get(key)
@@ -582,6 +586,8 @@ def source_credit(
     if distributor:
         credit += f" Distributed by {distributor}."
     result = {"producer": producer, "title": title, "credit": credit, "credit_type": "courtesy"}
+    if key == "zori":
+        result.update(credit=ZORI_CREDIT, placement="source_list")
     if url:
         result["source_url"] = url
     if distributor:

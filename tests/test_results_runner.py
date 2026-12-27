@@ -1015,6 +1015,219 @@ def test_small_group_descriptive_quantiles_are_withheld_even_when_aggregates_all
         assert "descriptive_stats" not in result_copy
 
 
+@pytest.mark.parametrize(
+    ("statistic", "row_count", "expected_scope"),
+    [
+        ("mean", 9, "row_level"),
+        ("mean", 10, "aggregate"),
+        ("n", 1, "aggregate"),
+        ("min", 100, "row_level"),
+        ("p90", 100, "row_level"),
+    ],
+)
+def test_zori_descriptive_disclosure_scope_blocks_direct_and_small_group_values(
+    statistic, row_count, expected_scope
+):
+    from types import SimpleNamespace
+
+    from hhplab.results.runner import _descriptive_result_scope
+
+    frame = pd.DataFrame({"geo_id": range(row_count)})
+    plan = SimpleNamespace(analyses=[SimpleNamespace(
+        result_key="describe@base",
+        panel_name="panel",
+        method="descriptive",
+        effective_spec={"by": []},
+    )])
+    replay = {
+        "tables": {"descriptive_stats": [{
+            "analysis": "describe", "variant": "base", "stat": statistic,
+        }]},
+        "sample_results": {"describe@base": {
+            "resolved": SimpleNamespace(frame=frame),
+        }},
+    }
+
+    scope = _descriptive_result_scope(
+        replay, plan, protect_all_small_groups=True
+    )
+
+    assert scope.value == expected_scope
+
+
+@pytest.mark.parametrize(
+    ("statistic", "by", "protected_columns", "missing_count", "expected_scope"),
+    [
+        ("mean", [], (), 2, "row_level"),
+        ("n", ["x"], ("x",), 0, "row_level"),
+        ("n", [], ("x",), 0, "aggregate"),
+    ],
+)
+def test_zori_descriptive_scope_uses_effective_n_and_blocks_value_groups(
+    statistic, by, protected_columns, missing_count, expected_scope
+):
+    from types import SimpleNamespace
+
+    from hhplab.results.runner import _descriptive_result_scope
+
+    values = [float(index) for index in range(10)]
+    if missing_count:
+        values[-missing_count:] = [None] * missing_count
+    frame = pd.DataFrame({"geo_id": [f"g{index}" for index in range(10)], "x": values})
+    plan = SimpleNamespace(analyses=[SimpleNamespace(
+        result_key="describe@base",
+        panel_name="panel",
+        method="descriptive",
+        effective_spec={"by": by},
+    )])
+    group = "{}" if not by else '{"x":0.0}'
+    replay = {
+        "tables": {"descriptive_stats": [{
+            "analysis": "describe", "variant": "base", "column": "x",
+            "group": group, "stat": statistic,
+        }]},
+        "sample_results": {"describe@base": {
+            "resolved": SimpleNamespace(frame=frame),
+        }},
+    }
+
+    scope = _descriptive_result_scope(
+        replay,
+        plan,
+        protect_all_small_groups=True,
+        protected_columns_by_panel={"panel": protected_columns},
+    )
+
+    assert scope.value == expected_scope
+
+
+@pytest.mark.parametrize(
+    ("fit", "expected_scope"),
+    [
+        ({"n": 10, "design_rank": 2, "df_resid": 8, "r2": 0.5}, "aggregate"),
+        ({"n": 9, "design_rank": 2, "df_resid": 7, "r2": 0.5}, "row_level"),
+        ({"n": 10, "design_rank": 10, "df_resid": 0, "r2": 0.5}, "row_level"),
+        ({"n": 10, "design_rank": 2, "df_resid": 8, "r2": 1.0}, "row_level"),
+        ({"n": 10, "design_rank": 2, "df_resid": 8, "r2": 0.9999999999995}, "row_level"),
+    ],
+)
+def test_zori_regression_disclosure_scope_blocks_small_or_reconstructable_fits(
+    fit, expected_scope
+):
+    from hhplab.results.runner import _zori_regression_scope
+
+    scope = _zori_regression_scope({"tables": {"regression_fit": [fit]}})
+
+    assert scope.value == expected_scope
+
+
+@pytest.mark.parametrize(
+    ("table_name", "rows", "expected_scope"),
+    [
+        ("correlations", [{"n": 9}], "row_level"),
+        ("correlations", [{"n": 10}], "aggregate"),
+        ("lagged_associations", [{"n": 8}], "row_level"),
+        ("lagged_associations", [], "aggregate"),
+    ],
+)
+def test_zori_association_disclosure_scope_requires_minimum_sample_size(
+    table_name, rows, expected_scope
+):
+    from hhplab.results.runner import _zori_small_sample_table_scope
+
+    scope = _zori_small_sample_table_scope({"tables": {table_name: rows}})
+
+    assert scope.value == expected_scope
+
+
+def test_zori_diagnostics_are_row_level_when_they_include_example_keys():
+    from hhplab.results.runner import _zori_diagnostics_expose_keys
+
+    assert _zori_diagnostics_expose_keys({
+        "diagnostics": [{"details": {"example_keys": [["g1", 2020]]}}],
+    })
+    assert not _zori_diagnostics_expose_keys({
+        "diagnostics": [{"details": {"example_keys": []}}],
+    })
+
+
+def test_zori_bundle_withholds_rows_but_keeps_safe_model_and_figure(tmp_path):
+    import json
+
+    frame = pd.DataFrame({
+        "geo_id": [f"g{index}" for index in range(12)],
+        "year": [2020] * 12,
+        "x": [float(index) for index in range(12)],
+        "y": [float(index * index + (index % 3)) for index in range(12)],
+    })
+    frame.attrs["results_source_lineage_by_column"] = {
+        column: ("zillow/zori",) for column in frame.columns
+    }
+    raw_recipe = _recipe().model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    raw_recipe["figures"] = [{
+        "id": "model", "kind": "estimate_plot", "analysis": "fit",
+    }]
+    recipe = load_recipe(raw_recipe)
+
+    result = run_results(
+        recipe,
+        original_recipe_bytes=b"submitted bytes",
+        outputs_root=tmp_path,
+        panel_frames={"panel": frame},
+    )
+
+    bundle = tmp_path / "results" / recipe.id / result["run_id"]
+    manifest = json.loads((bundle / "manifest.json").read_text())
+    included = {item["path"] for item in manifest["files"]}
+    withheld = json.loads((bundle / "withheld.json").read_text())
+    withheld_paths = {item["path"] for item in withheld["withheld"]}
+    assert "panels/panel.parquet" in withheld_paths
+    assert "samples/fit@base.parquet" in withheld_paths
+    assert "results/regression_estimates.parquet" in included
+    assert "results/regression_fit.parquet" in included
+    assert {"figures/model.svg", "figures/model.json"} <= included
+    assert "results/results.json" in included
+
+
+def test_zori_bundle_withholds_small_fit_and_figure_outputs(tmp_path):
+    import json
+
+    frame = PANEL.copy()
+    frame.attrs["results_source_lineage_by_column"] = {
+        column: ("zillow/zori",) for column in frame.columns
+    }
+    raw_recipe = _recipe().model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    raw_recipe["figures"] = [{
+        "id": "small-model", "kind": "estimate_plot", "analysis": "fit",
+    }]
+    recipe = load_recipe(raw_recipe)
+
+    result = run_results(
+        recipe,
+        original_recipe_bytes=b"submitted bytes",
+        outputs_root=tmp_path,
+        panel_frames={"panel": frame},
+    )
+
+    bundle = tmp_path / "results" / recipe.id / result["run_id"]
+    manifest = json.loads((bundle / "manifest.json").read_text())
+    included = {item["path"] for item in manifest["files"]}
+    withheld = json.loads((bundle / "withheld.json").read_text())
+    withheld_paths = {item["path"] for item in withheld["withheld"]}
+    assert "results/regression_estimates.parquet" in withheld_paths
+    assert "results/regression_fit.parquet" in withheld_paths
+    assert {"figures/small-model.svg", "figures/small-model.json"} <= withheld_paths
+    assert "report/index.html" in included
+    assert "results/regression_estimates.parquet" not in included
+    assert "figures/small-model.svg" not in included
+    report = (bundle / "report" / "index.html").read_text()
+    assert "Report values and claims are withheld by redistribution policy." in report
+
+
 def test_run_scope_bundle_io_failure_writes_separate_failure_package(
     tmp_path, monkeypatch
 ):

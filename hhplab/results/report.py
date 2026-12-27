@@ -338,6 +338,8 @@ def render_report(payload: Mapping[str, Any]) -> str:
         [{field: statuses.get(field, "unknown") for field in STATUS_FIELDS}], STATUS_FIELDS
     )
     body += f"<p>Lock: {_escape(_display(payload.get('lock_status', 'unlocked')))}</p></section>"
+    for credit in payload.get("required_credits", ()):
+        body += f"<p>{_escape(credit)}</p>"
     body += (
         '<p class="muted">A lock records event order in this ledger. It does not establish '
         "that the researcher had not previously examined the data or tried other specifications. "
@@ -483,6 +485,10 @@ def _wcr_confidence_set_notes(
 def render_readme(payload: Mapping[str, Any]) -> str:
     statuses = payload.get("statuses", {})
     lines = [_safe_text(payload.get("title", payload.get("recipe_id", "Results bundle"))), ""]
+    if payload.get("required_credits"):
+        lines.extend(["Required dataset credits", ""])
+        lines.extend(_safe_text(credit) for credit in payload["required_credits"])
+        lines.append("")
     lines.extend(f"{field}: {statuses.get(field, 'unknown')}" for field in STATUS_FIELDS)
     lines.extend(
         [

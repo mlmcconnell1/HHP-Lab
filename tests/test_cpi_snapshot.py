@@ -206,9 +206,12 @@ def test_example_build_and_offline_replay(tmp_path, monkeypatch, mixed):
     ]
     assert "tables/coefficients.csv" in artifacts["report/index.html"]["companions"]
     assert {frozenset(artifacts[p]["sources"]) for p in paths} == {frozenset(expected_sources)}
-    assert {artifacts[p]["strict_disposition"] for p in paths} == {
-        "withheld" if mixed else "included"
-    }
+    # Each annual descriptive cell contains just five metros. The full model
+    # pools fifteen observations and its non-identifying slope can be shown.
+    restricted = {
+        "samples/association@base.parquet", "panels/prices.parquet", "report/index.html",
+    } if mixed else set()
+    assert {p for p in paths if artifacts[p]["strict_disposition"] == "withheld"} == restricted
     release = read_provenance(bundle / "panels/prices.parquet").extra["cpi_changes"]["release"]
     assert release == json.loads(pins.read_text())
     credits = build_public_source_credits(

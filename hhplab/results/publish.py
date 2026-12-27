@@ -93,7 +93,11 @@ def _permission_decision(
     contents: BundleContents, path: str, *, membership_count: bool = False,
     allow_row_level: bool = False,
 ) -> dict[str, Any]:
-    from hhplab.results.source_records import requires_original_value_guard
+    from hhplab.results.source_records import (
+        build_public_source_credits,
+        requires_explicit_zori_credit,
+        requires_original_value_guard,
+    )
 
     record = contents.permissions
     if path not in {file["path"] for file in contents.manifest.files}:
@@ -139,6 +143,29 @@ def _permission_decision(
                 )
             for decision in policy_decisions:
                 finding = next(item for item in decision.findings if item.source_id == source)
+                if requires_explicit_zori_credit(source):
+                    credit, = build_public_source_credits([source])["sources"]
+                    rules = record.license_policy.rules if record.license_policy else ()
+                    if (
+                        terms.aggregate is not RedistributionStatus.ALLOWED
+                        or finding.assumed or finding.status != "allowed"
+                        or decision.use.value not in {
+                            "aggregates", "model_outputs", "narrative_figures",
+                        }
+                        or not any(
+                            rule.source_id == source and rule.rule_id in finding.rule_ids
+                            and rule.attribution and all(
+                                rule.attribution.get(key) == credit[key]
+                                for key in ("credit_type", "credit", "placement")
+                            )
+                            for rule in rules
+                        )
+                    ):
+                        raise PublicationError(
+                            "permission_denied",
+                            "ZORI results require reviewed attribution and independent outputs. "
+                            "Regenerate the bundle.",
+                        )
                 uses.append({
                     "source_id": source, "use": decision.use.value,
                     "action": decision.effective_action, "assumed": finding.assumed,
