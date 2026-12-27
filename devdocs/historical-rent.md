@@ -21,8 +21,20 @@ Scope: eviction timing, QCEW, subsidized stock, Census BPS benchmark, and BPS re
 - **BPS benchmark:** `$RUN_ROOT/bps_valuation_benchmark/` matches retained
   2024 BPS/PPI indexes 235.721/227.982, log-change r=.520868 (24 years),
   distinctness r=.154582 (316 MSAs), and 6,642/9,675 non-null MSA-years
-  (68.65%). Summary agrees logically; byte identity and recipe replacement
-  are not established.
+  (68.65%). The low year is 2011 at 55.04% coverage; the MSA missingness rate
+  correlates with log average permitted units at -.567. Retained output hashes
+  and logical tables reproduce across two module runs; Parquet byte hashes
+  differ only because provenance records each write time. A retained-input
+  Results recipe now locks, executes, and verifies both annual log-change and
+  distinctness correlations, including permission lineage and exact sample
+  counts. The US series uses national panel geometry. Python preparation
+  independently rebuilds all five benchmark artifacts from curated inputs
+  and the embedded BLS series, including the coverage diagnostics.
+  The retained summary's non-null share is 6,642/9,675 =
+  0.6865116279069767; the baseline manifest records 0.6865116274509804, a
+  4.56e-10 difference. The private check derives the share from the counts and
+  tolerates that manifest rounding discrepancy. Missingness versus log
+  permitted units is -0.5668129442981906.
 - **BPS rent channel:** `$RUN_ROOT/bps_valuation_rent_channel/` matches
   retained contemporaneous estimates and reverse-placebo n (720 and 515).
   Retained lead n=660 is not reproduced: current n=613 / 131 MSAs;

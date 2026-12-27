@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -151,19 +153,65 @@ def test_documented_workflow_mapping_is_frozen(workflow_name: str) -> None:
     assert evidence
 
 
-def test_inventory_pins_9081c47_and_all_32_discovery_names() -> None:
-    from hhplab.cli.build_cmds.results import RESULT_WORKFLOWS
+@pytest.mark.parametrize("module", FROZEN_MODULE_ORDER)
+def test_retained_module_has_structured_contract(module):
+    assert callable(import_module(f"hhplab.results.workflows.{module}").run)
 
+
+def test_inventory_pins_9081c47_and_all_32_discovery_names() -> None:
     text = INVENTORY_PATH.read_text(encoding="utf-8")
     rows = _inventory_rows()
 
-    assert {key: entry.modules for key, entry in RESULT_WORKFLOWS.items()} == FROZEN_WORKFLOWS
     assert "\n".join(FROZEN_MODULE_ORDER) in text
     assert "source commit `9081c47`" in text
     assert list(rows) == sorted(FROZEN_WORKFLOWS)
     assert len(rows) == 32
     assert len(set(FROZEN_MODULE_ORDER)) == 29
     assert "docs/historical-baselines.md" in text
+
+
+def test_lookup_covers_every_name_and_retained_module():
+    lookup = INVENTORY_PATH.read_text().split("## Frozen historical inventory")[0]
+    entries = [line.split("|") for line in lookup.splitlines() if line.startswith("| `")]
+    assert sorted(row[1].strip(" `") for row in entries) == sorted(FROZEN_WORKFLOWS)
+    for row in entries:
+        for check in row[2].strip().split(", "):
+            assert Path(__file__).with_name(f"test_historical_{check}.py").is_file()
+    assert set(FROZEN_MODULE_ORDER) == {
+        module for name, modules in FROZEN_WORKFLOWS.items()
+        if name != "all-documented-results" for module in modules
+    }
+    for modules in FROZEN_WORKFLOWS.values():
+        assert tuple(sorted(set(modules), key=FROZEN_MODULE_ORDER.index)) == modules
+
+
+def test_archived_aggregate_handoffs():
+    vintage = os.getenv("HHPLAB_HISTORICAL_VINTAGE_DIR")
+    if not vintage:
+        pytest.skip("provide the private historical vintage to audit aggregate handoffs")
+    root = Path(vintage)
+    steps = json.loads((root / "all.json").read_text())["steps"]
+    outputs, findings = [], []
+    for module, step in zip(FROZEN_MODULE_ORDER, steps, strict=True):
+        assert step["module"] == f"hhplab.results.workflows.{module}"
+        assert step["script"] == f"scripts/{module}.py"
+        result = step["result"]
+        if module == "build_supply_iv_panel":
+            assert len(result["manifests"]) == 3
+            for manifest in result["manifests"]:
+                outputs.extend([manifest["fd_path"], manifest["longdiff_path"]])
+        else:
+            outputs.extend(result["outputs"].values())
+        if "finding_sidecar" in step:
+            path = Path(step["finding_sidecar"])
+            assert path.name == f"all-documented-results__{module}.finding.json"
+            assert json.loads(path.read_text())
+            findings.append(path)
+    assert len(findings) == 15
+    paths = [root / str(path).removeprefix("outputs/") for path in outputs]
+    assert len(paths) == len(set(paths)) == 113
+    for path in paths:
+        assert path.is_relative_to(root) and path.is_file(), path
 
 
 def test_historical_hic_inputs_follow_isolated_output_root(tmp_path: Path) -> None:

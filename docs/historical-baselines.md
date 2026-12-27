@@ -1,5 +1,8 @@
 # Historical workflow baselines
 
+For current use follow [complete replay](historical-comparison.md#complete-replay).
+The study commands below record the pre-retirement checkout.
+
 Historical workflow reproductions belong in private output roots. Record the
 code revision, exact command, retained input paths and SHA-256 digests,
 source vintages and terms evidence, environment, outputs, and expected claims
@@ -104,8 +107,8 @@ with the run. The following procedure explains what was reconstructed.
    1,000. Preserve the 500-row version and write the extended 750-row version
    separately at the paths in the inventory.
 3. Add 2010–2014 and 2016–2019 HIC rollups to the six above with B2018 and
-   C2023. With the candidate root configured, run
-   `hhplab reference study all-documented-results --json` once and retain
+   C2023. The original run of
+   `hhplab reference study all-documented-results --json` produced the archived
    `all.json`. All 29 steps succeeded. The earlier 23 successful modules
    still use their established inputs. In particular, the composition modules
    continue to read the shorter top-150 source panel.

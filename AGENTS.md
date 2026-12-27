@@ -431,7 +431,7 @@ Prefer these HHP-Lab runtime features when automating:
   - `hhplab results check --recipe <file> --json`
   - `hhplab results run --recipe <file> --json`
   - `hhplab results verify <directory> --json`
-- Reserve `hhplab reference` for historical reproduction, manifest inspection and methods outside recipe support. Discover retained studies with `hhplab reference study --list --json`.
+- Use [docs/reference-study-workflows.md](../docs/reference-study-workflows.md) to look up retained historical workflows and [docs/historical-comparison.md](../docs/historical-comparison.md) for private replay steps. Reserve `hhplab reference` for manifest inspection and methods outside recipe support.
 
 ## Measure Discovery
 

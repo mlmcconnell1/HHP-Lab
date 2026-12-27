@@ -14,7 +14,7 @@ and PEP inputs; no shared originals were overwritten.
 
 | Workflow | Retained finding vs current isolated run | Status and remaining gap |
 |---|---|---|
-| Supply IV | Retained top-50 long-difference OLS is 1.605 (n=50), permits IV 0.949 (F=17.5); retained top-150 complete-case OLS is 0.589 and IV −1.329 (n=136). | A later provisional reconstruction supplied the top-50 2015–2025 panel and the current builder completed: top-50 400 FD rows/50 long-difference rows; top-150 1,200/150. Its top-150 complete-case output has 1,168 FD rows/146 long-difference MSAs after four legacy BPS exclusions. These are panel-build results only; the historical estimates have not been rerun against these candidates. The original panel's identity is unproved. |
+| Supply IV | Retained top-50 long-difference OLS is 1.605 (n=50), permits IV 0.949 (F=17.5); retained top-150 complete-case OLS is 0.589 and IV −1.329 (n=136). | Locked Results checks now reproduce the top-50 BPS and Saiz specifications and top-150 OLS, IV, reduced form, and AR interval. The 146-to-136 sample difference is accounted for by model-wise missingness. The exact historical source panel is still unavailable, and the retained top-150 candidate's integer PIT allocation differs slightly from the historical estimates; fractional-count sensitivity restores the reported rounding. |
 | Pooled IRS migration | Retained note reports 959 complete rows; state-year outflow AGI coefficient −0.000143 (p=0.000073), joint inflow/outflow +0.000063 (p=0.0405) and −0.000205 (p=0.00000052). Current summary has 959 rows and the same rounded coefficients and p-values. | Panel build and analysis completed, including robustness outputs. Retained-to-current comparison matches the cited values; audit all model families and artifact schemas before claiming full parity. |
 | Core rent shock | Retained documented state-year coefficient 1.795 (SE 0.693, p=0.0095). Current: 1.7874 (SE 0.6954, p=0.01017), n=1,090; year-FE current 1.9144 vs documented 1.921. | Analysis completed, but both exact-rounded reproduction flags are false. Resolve small coefficient/SE/p differences by checking panel lineage, sample construction, and estimation/version details; then compare asymmetry outputs too. |
 | Rent-growth R² | Retained common sample: 281 rows, 106 MSAs, 2016–18; R² values 0.067, 0.242, 0.492, 0.526, 0.589. Current run reports the same sample and values (full model 0.589302; adjusted 0.554281). | Analysis completed and the displayed values match. Validate all model rows/order, coverage table, schemas, and artifact hashes against retained artifacts before parity certification. |
@@ -155,20 +155,39 @@ baseline manifests for earlier preparation and exclusions.
 ## Supply instrument check
 
 On the same 50 long differences for 2015–2025, omitting population
-growth gives a first-stage loading of .022062 and F of 2.4489. Restoring
-the documented control yields .091326 and 17.4740. Independent OLS
-confirms the loading and F. The ratio of reduced-form to first-stage
-coefficients confirms the recipe slope of .947568. This rounds to .948,
-while the report gives .949. The Anderson–Rubin grid includes zero
-(p about .61). The slope difference remains unresolved. This check
-does not validate the larger cohort or the first-difference models.
+growth gives a first-stage loading of .022062 and F of 2.4489. Restoring the
+documented control yields .091326 and 17.4740. Independent OLS confirms the
+loading and F. Results' locked 2SLS slope is .947568 with integer prepared PIT
+counts; the retained note reports .949. The fractional-allocation sensitivity
+returns .948854, which rounds to .949, so this discrepancy is explained by
+PIT count precision. The same restoration returns the historical OLS
+rounding. The AR interval remains wide and includes zero (p about .61).
+
+The two top-50 Saiz alternatives are also locked in Results. Saiz inverse
+elasticity gives −130.043 (F=.00351) and undevelopable-land share gives
+−78.544 (F=.01009); both are effectively unidentified by their first stages.
+The BPS reduced form is .086538 (SE=.168402, p=.609745), matching the note's
+rounded .087. Results confirms these are 49-row Saiz samples and a 50-row BPS
+sample.
+
+For the top-150 retained candidate, the complete-case build manifest has 146
+MSAs after excluding four Connecticut MSAs with missing 2010–2014 BPS. Within
+those 146 rows, one lacks the unsheltered outcome and nine lack rent growth;
+all 10 have population and BPS values. Thus OLS and 2SLS each use 136 rows,
+while the BPS reduced form uses 145. The locked current Results slopes are
+.588262 (OLS), −1.329674 (2SLS; F=36.6726), and −.028299 (reduced form).
+The historical note gives .589, −1.329, and −.028, respectively. Restoring
+fractional PIT counts gives .589125 and −1.329044, which match the reported
+rounding. The 2SLS AR grid gives [−4.50, +1.25]. These results reconcile the
+sample-size difference and the remaining slope rounding on the candidate
+inputs; they do not establish byte-level or membership identity with the
+original historical panel, whose files were not retained.
 
 ## Exact next steps
 
-1. Rerun historical IV specifications with the [approved replacement panels](../docs/historical-baselines.md#approved-replacement-baselines). Compare exact samples, estimates, standard errors, first-stage diagnostics and AR sets with the retained report. Preserve the earlier missing-file attempt separately.
+1. Compare the original top-150 membership and source values if the historical panel or its complete key list is recovered. The current candidate reproduces the reported rounded top-150 results after restoring fractional PIT counts, but cannot certify original input identity.
 2. Retain the separate population-control and count-precision sensitivity checks for the core rent study.
-3. Reconcile the original top-150 sample of 136 with the reconstructed 146 before interpreting its IV estimate.
-4. Keep raw inputs, numerical tables, manifests, and hashes under the private output root. Publish only reviewed qualitative status here; follow the manifest and regeneration conventions in `docs/historical-baselines.md`.
+3. Keep raw inputs, numerical tables, manifests, and hashes under the private output root. Publish only reviewed qualitative status here; follow the manifest and regeneration conventions in `docs/historical-baselines.md`.
 
 IRS and R² reproduce the documented rounded claims. The core rent
 comparison and supply estimates retain the qualifications above.

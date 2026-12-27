@@ -1,5 +1,13 @@
 # State-Level Robustness Rechecks (2026-07-07)
 
+**Archived provenance:** Historical `hhplab reference study` command names in
+this note record how these checks were exposed at the time; they are not current
+CLI instructions. For retained study lookup and private replay steps, see
+[the workflow inventory](../docs/reference-study-workflows.md) and
+[the historical comparison guide](../docs/historical-comparison.md). For
+supported new research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
 Prompted by the Vera jail work finding that a state x year FE check can
 either reveal or erase an MSA-panel signal depending on how well multi-MSA
 states identify it (`devdocs/vera_jail_hic_pit_longitudinal.md` and
@@ -181,22 +189,22 @@ pooled FD panel built inline from `outputs/top50_msa_longitudinal_2010_2025.parq
 `scripts/build_vera_hic_pit_longitudinal_pooled.py` if this needs to be
 reproduced.
 
-The core rent-shock check in section 2 is now tracked by
-`scripts/analyze_core_rent_shock_state_year_fe.py` and the
+The core rent-shock check in section 2 was tracked by
+`scripts/analyze_core_rent_shock_state_year_fe.py` and the now-retired
 `hhplab reference study core-rent-shock-state-year-fe --json` workflow. A July
 2026 rerun against the current panel artifacts retained the documented 1,090
 observations but produced slightly different estimates (plain year FE 1.915;
 state x year FE 1.787, p=0.0102), so the output records the historical
 benchmarks and whether each rounded value reproduces exactly.
 
-The sanctuary long-difference checks in section 1 are now tracked by
+The sanctuary long-difference checks in section 1 were tracked by
 `scripts/analyze_sanctuary_longdiff_robustness.py` and
-`hhplab reference study sanctuary-longdiff-robustness --json`. The output
+the now-retired `hhplab reference study sanctuary-longdiff-robustness --json` command. The output
 contains the HC1 baseline, state-clustered standard errors, and
 leave-California-out estimates for all three outcomes.
 
-The PSH-to-overdose lag checks in section 3 are now tracked by
+The PSH-to-overdose lag checks in section 3 were tracked by
 `scripts/analyze_overdose_psh_state_year_robustness.py` and
-`hhplab reference study overdose-psh-state-year-robustness --json`. The workflow
+the now-retired `hhplab reference study overdose-psh-state-year-robustness --json` command. The workflow
 builds the overdose/HIC panel and writes the year-FE and state-by-year-FE
 comparisons with their inference settings recorded explicitly.

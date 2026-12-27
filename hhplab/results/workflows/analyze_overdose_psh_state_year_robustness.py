@@ -124,8 +124,11 @@ def fit_spec(frame: pd.DataFrame, spec: RegressionSpec) -> dict[str, object]:
 def run() -> dict[str, object]:
     if not INPUT.exists():
         raise FileNotFoundError(
-            f"Required overdose lag panel not found: {INPUT}. Run "
-            "`uv run hhplab reference study overdose-lag --json` first."
+            f"Required overdose lag panel not found: {INPUT}. Look up `overdose-lag` "
+            "in docs/reference-study-workflows.md and follow docs/historical-comparison.md "
+            "for private historical replay. For supported new analyses, run "
+            "`hhplab results check --recipe <file> --json` and then "
+            "`hhplab results run --recipe <file> --json`."
         )
     frame = pd.read_parquet(INPUT)
     results = pd.DataFrame([fit_spec(frame, spec) for spec in SPECS])

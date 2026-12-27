@@ -171,8 +171,11 @@ def load_source(spec: SourceSpec, root: Path = OUTPUTS_ROOT) -> pd.DataFrame:
     path = root / spec.relative_path
     if not path.exists():
         raise FileNotFoundError(
-            f"Required R-squared decomposition artifact not found: {path}. Run "
-            f"`uv run hhplab reference study {spec.build_workflow} --json` first."
+            f"Required R-squared decomposition artifact not found: {path}. Look up "
+            f"{spec.build_workflow!r} in docs/reference-study-workflows.md and follow "
+            "docs/historical-comparison.md for private historical replay. For supported "
+            "new analyses, run `hhplab results check --recipe <file> --json` and then "
+            "`hhplab results run --recipe <file> --json`."
         )
     frame = pd.read_parquet(path, columns=[*KEY_COLUMNS, *spec.columns])
     missing = sorted(set((*KEY_COLUMNS, *spec.columns)) - set(frame.columns))

@@ -1,6 +1,13 @@
 # Eviction-rate timing and rent growth
 
-Run the tracked top-150 workflow with:
+**Archived provenance:** The command below records the historical top-150
+workflow entrypoint; it is not a current CLI instruction. For a retained study,
+use the [workflow lookup](../docs/reference-study-workflows.md) and
+[private replay guide](../docs/historical-comparison.md). For supported new
+research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
+Historical command:
 
 ```bash
 uv run hhplab reference study eviction-rate-timing --json

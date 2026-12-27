@@ -1,5 +1,13 @@
 # Compositional Effects on Rent Independent of Population
 
+**Archived provenance:** The `hhplab reference study` commands in this note
+record historical reproduction entrypoints; they are not current CLI
+instructions. For retained studies, use the
+[workflow lookup](../docs/reference-study-workflows.md) and
+[private replay guide](../docs/historical-comparison.md). For supported new
+research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
 ## Overall Result
 
 The six composition and direct-demand screens do not support a positive,

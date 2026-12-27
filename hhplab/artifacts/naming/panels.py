@@ -76,6 +76,7 @@ def geo_panel_filename(
     For ``geo_type="metro"``, delegates to :func:`metro_panel_filename`.
     For ``geo_type="msa"``, delegates to :func:`msa_panel_filename`.
     For ``geo_type="county"``, delegates to :func:`county_panel_filename`.
+    National time series have no boundary or roster vintage.
     """
     if geo_type == "coc":
         if boundary_vintage is None:
@@ -102,6 +103,8 @@ def geo_panel_filename(
         if boundary_vintage is None:
             raise ValueError("boundary_vintage is required for geo_type='county'")
         return county_panel_filename(start_year, end_year, boundary_vintage)
+    if geo_type == "national":
+        return f"panel__national__Y{start_year}-{end_year}.parquet"
     raise ValueError(f"Unsupported geo_type: {geo_type!r}")
 
 def measures_filename(

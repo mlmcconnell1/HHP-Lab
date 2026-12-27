@@ -56,7 +56,8 @@ AGENTS_GUIDANCE = {
         ),
     },
     "reference_exceptions": {
-        "historical_study_discovery": "hhplab reference study --list --json",
+        "historical_study_lookup": "docs/reference-study-workflows.md",
+        "historical_study_private_replay": "docs/historical-comparison.md",
         "ledger": [
             "hhplab reference ledger list --json",
             "hhplab reference ledger show --manifest <file> --json",
@@ -253,14 +254,16 @@ AGENTS_INFO_TEXT = f"""# HHP-Lab Agent Quick Reference
   CoC boundary geometry. It builds one 2024 CoC panel and reports `n`, mean,
   and median for `pit_sheltered` and `hic_total_beds`, plus their Pearson
   correlation. It does not specify a regression or controls.
-- List historical workflows with `hhplab reference study --list --json`.
-  Pass a workflow name to `hhplab reference study WORKFLOW` to reproduce it.
+- Look up retained workflow names in `docs/reference-study-workflows.md` and
+  follow `docs/historical-comparison.md` for private historical replay.
+- For supported new analyses, use `hhplab results check --recipe <file> --json`
+  and `hhplab results run --recipe <file> --json`.
 - Use `hhplab reference ledger list` and
   `hhplab reference ledger show --manifest <file>` to inspect historical panel
   manifest sidecars. Use `hhplab reference iv-ar` with explicit
   `--grid-min`, `--grid-max` or `--grid-step` for custom Anderson–Rubin grids.
-  Use `hhplab reference correlate` only for
-  partial-control correlations and pass `--partial-controls COL[,COL]`.
+  Use recipes for Pearson partial-control correlations. For historical comparisons
+  with `hhplab reference correlate`, pass `--partial-controls COL[,COL]`.
   Reserve `hhplab reference regress` for `--standardize predictors|all` or
   exceptional inference such as `--inference permutation` or
   `--inference wild-cluster --inference-terms TERM[,TERM]`.

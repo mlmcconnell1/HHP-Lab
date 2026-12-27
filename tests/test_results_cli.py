@@ -62,7 +62,7 @@ RECIPE = {
         (["analyze", "lagged"], "hhplab results run --recipe"),
         (["analyze", "iv-ar"], "hhplab reference"),
         (["analyze", "ledger", "list"], "hhplab reference ledger list"),
-        (["build", "result", "unknown"], "hhplab reference study"),
+        (["build", "result", "unknown"], "docs/reference-study-workflows.md"),
     ],
     ids=["describe", "correlate", "regress", "lagged", "iv-ar", "ledger", "study"],
 )

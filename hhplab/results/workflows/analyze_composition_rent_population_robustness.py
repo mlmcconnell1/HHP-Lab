@@ -697,10 +697,11 @@ def fit_spec(frame: pd.DataFrame, spec: RegressionSpec) -> pd.DataFrame:
 def load_required_parquet(path: Path) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(
-            f"Required composition panel artifact not found: {path}. "
-            "Run `uv run hhplab reference study composition-rent-population --json` "
-            "or the corresponding `python -m hhplab.results.workflows.build_*` "
-            "module first."
+            f"Required composition panel artifact not found: {path}. Look up "
+            "`composition-rent-population` in docs/reference-study-workflows.md and "
+            "follow docs/historical-comparison.md for private historical replay. For "
+            "supported new analyses, run `hhplab results check --recipe <file> --json` "
+            "and then `hhplab results run --recipe <file> --json`."
         )
     return pd.read_parquet(path)
 

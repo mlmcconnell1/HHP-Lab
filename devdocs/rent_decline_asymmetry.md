@@ -1,6 +1,13 @@
 # Rent-decline asymmetry in the top-150 MSA panel
 
-Run the tracked analysis with:
+**Archived provenance:** The command below records the historical analysis
+entrypoint; it is not a current CLI instruction. For a retained study, use the
+[workflow lookup](../docs/reference-study-workflows.md) and
+[private replay guide](../docs/historical-comparison.md). For supported new
+research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
+Historical analysis command:
 
 ```bash
 uv run hhplab reference study core-rent-shock-state-year-fe --json

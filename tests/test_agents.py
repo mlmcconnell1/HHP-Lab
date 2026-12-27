@@ -21,7 +21,8 @@ def test_human_guidance_prioritizes_recipe_and_results_workflows() -> None:
     assert "hhplab reference ledger list" in AGENTS_INFO_TEXT
     assert "partial-control correlations" in AGENTS_INFO_TEXT
     assert "--standardize predictors|all" in AGENTS_INFO_TEXT
-    assert "hhplab reference study WORKFLOW" in AGENTS_INFO_TEXT
+    assert "docs/reference-study-workflows.md" in AGENTS_INFO_TEXT
+    assert "docs/historical-comparison.md" in AGENTS_INFO_TEXT
     assert "PIT vintage" in AGENTS_INFO_TEXT
     assert "Pearson" in AGENTS_INFO_TEXT
     assert "does not specify a regression or controls" in AGENTS_INFO_TEXT
@@ -78,7 +79,8 @@ def test_json_guidance_exposes_workflows_and_valid_recipe_example() -> None:
     assert "Regression migration is separate" in workflows["migration"]
     assert "recipe pipeline" in AGENTS_GUIDANCE["measure_discovery"]["rule"]
     exceptions = payload["reference_exceptions"]
-    assert exceptions["historical_study_discovery"] == "hhplab reference study --list --json"
+    assert exceptions["historical_study_lookup"] == "docs/reference-study-workflows.md"
+    assert exceptions["historical_study_private_replay"] == "docs/historical-comparison.md"
     assert all(
         flag in exceptions["iv_ar"]
         for flag in ("--grid-min", "--grid-max", "--grid-step")

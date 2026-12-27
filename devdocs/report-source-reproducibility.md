@@ -1,5 +1,13 @@
 # Report-source reproducibility
 
+**Archived provenance:** The `hhplab reference study` command below records a
+historical analysis entrypoint; it is not a current CLI instruction. For the
+retained study lookup and private replay steps, see
+[the workflow inventory](../docs/reference-study-workflows.md) and
+[the historical comparison guide](../docs/historical-comparison.md). For
+supported new research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
 This note resolves bead `coclab-xfy3f`. The three files under `report_src/`
 are report-specific assembly and audit entrypoints, not duplicate result
 workflows. They should remain tracked because `report.html` embeds their
@@ -28,14 +36,14 @@ fixed report labels, figure dimensions, colors, and the Los Angeles CoC map
 extent. Generalizing those details into package APIs would add a second
 parameter surface without a current consumer.
 
-The package result CLI remains the replacement for producing the underlying
-analysis artifacts, for example:
+The package workflow historically produced the underlying analysis artifacts.
+Its command is retained here as provenance:
 
 ```bash
 HHPLAB_NON_INTERACTIVE=1 uv run hhplab reference study sanctuary-longdiff-robustness --json
 ```
 
-That command does not replace the report scripts because it does not promise
+That historical command did not replace the report scripts because it did not promise
 the report's five SVGs, static map, or exact headline-audit printout. If a
 future report needs reusable chart or map specifications, promote that
 specific requirement into a package workflow first; do not silently delete

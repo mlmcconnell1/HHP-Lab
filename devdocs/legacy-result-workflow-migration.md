@@ -6,19 +6,23 @@ thin compatibility entrypoints that delegate to
 
 ## Migration policy
 
-For new research use a version 2 recipe with `hhplab results check` and
-`hhplab results run`. To reproduce a historical artifact, consult the
-[retained study inventory](../docs/reference-study-workflows.md) and run
+**Current guidance:** For supported new research, use a version 2 recipe with
+`hhplab results check --recipe <file> --json` and
+`hhplab results run --recipe <file> --json`. For a retained historical study,
+consult the [workflow lookup](../docs/reference-study-workflows.md) and follow
+the [private replay procedure](../docs/historical-comparison.md).
+
+**Archived command syntax:** This command was used by the former CLI and is
+preserved as historical provenance; it is retired and cannot be run:
 
 ```bash
 HHPLAB_NON_INTERACTIVE=1 uv run hhplab reference study <workflow> --json
 ```
 
-The legacy scripts remain available through 2026-12-31 (or until the next
-breaking release, whichever is later) so historical commands remain
-reproducible. New analyses belong in recipes.
-Before removal, re-check downstream use and retain this mapping in the release
-notes. The wrappers should not gain new analysis logic.
+The package's named study command has been retired. The historical wrapper
+scripts and workflow-name mapping below document the prior entrypoints; consult
+the linked private replay procedure for present-day reproduction instructions.
+The wrappers should not gain new analysis logic.
 
 The repository search on 2026-08-10 found no CI, package entrypoint, or tracked
 documentation dependency on the `scripts/` paths. Existing tests intentionally
@@ -26,7 +30,7 @@ cover the delegation contract.
 
 ## Complete command mapping
 
-| Legacy script | Canonical workflow command |
+| Legacy script | Historical workflow lookup name |
 | --- | --- |
 | `scripts/analyze_composition_rent_population_robustness.py` | `composition-rent-population-robustness` |
 | `scripts/analyze_core_rent_shock_state_year_fe.py` | `core-rent-shock-state-year-fe` |

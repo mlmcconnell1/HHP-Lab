@@ -58,6 +58,12 @@ def test_canonical_filename_golden_contracts(
     assert getattr(naming, name)(*args) == expected
 
 
+def test_national_panel_filename_requires_no_local_boundary() -> None:
+    assert naming.geo_panel_filename(2000, 2024, geo_type="national") == (
+        "panel__national__Y2000-2024.parquet"
+    )
+
+
 def test_naming_facade_declares_complete_public_surface() -> None:
     assert set(naming.__all__) >= {
         "boundary_filename",

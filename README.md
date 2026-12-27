@@ -174,7 +174,6 @@ Common entry points:
 - `hhplab build recipe --recipe <file>`: the production panel build workflow (validation and preflight included)
 - `hhplab results check --recipe <file> --json` and `hhplab results run --recipe <file> --json`: check and run a RecipeV2 Results study
 - `hhplab results verify <bundle> --json`: verify a portable Results bundle
-- `hhplab reference study --list --json` and `hhplab reference study <workflow> --json`: discover and reproduce a named historical workflow
 - `hhplab results history --json`: inspect RecipeV2 run history
 - `hhplab reference ledger list` and `hhplab reference ledger show --manifest <file>`: inspect historical panel manifest sidecars
 - `hhplab reference iv-ar`: run a custom Anderson–Rubin grid with `--grid-min`, `--grid-max`, and `--grid-step`
@@ -290,9 +289,11 @@ pipelines, then check and run that recipe. The larger
 [`shelter-capacity-results.yaml`](recipes/examples/shelter-capacity-results.yaml)
 example shows a complete RecipeV2 document with unresolved study parameters.
 
-To reproduce a [retained historical study](docs/reference-study-workflows.md),
-find its name with `hhplab reference study --list --json` and run
-`hhplab reference study <workflow> --json`.
+For retained historical studies, use the [workflow lookup](docs/reference-study-workflows.md)
+to identify the documented study and the [private replay procedure](docs/historical-comparison.md)
+to reproduce and compare it. For supported new analyses, use
+`hhplab results check --recipe <file> --json` followed by
+`hhplab results run --recipe <file> --json`.
 
 The standalone aggregate and panel commands remain useful for source
 prerequisites, inspection, and explicit debugging operations. They do not
@@ -300,17 +301,18 @@ replace the recipe workflow for a production panel build.
 
 ## Legacy CLI Migration
 
-Named build orchestration has been retired. The direct `analyze` CLI is also
-retired for ordinary Results work; RecipeV2 studies use `results check` and
-`results run`, while named historical studies and explicit exception commands
-live under `reference`.
+Named build orchestration and the direct `analyze` CLI have been retired.
+RecipeV2 studies use `results check` and `results run`. Historical workflow
+names remain in the lookup documentation, with private replay steps in the
+historical comparison guide. The `reference` command remains for panel
+manifests and specialized methods outside recipe support.
 
 - Use `hhplab build recipe --recipe <file>` as the single end-to-end build entrypoint.
 - Use `hhplab build recipe-preflight --recipe <file> --json` as the no-execute readiness gate.
 - Use `hhplab build recipe-plan --recipe <file> --json` only to inspect resolved tasks while authoring or debugging.
 - Use `hhplab results check --recipe <file> --json`, then `hhplab results run --recipe <file> --json`, for RecipeV2 studies. Verify the resulting bundle with `hhplab results verify <bundle> --json`.
-- Use `hhplab reference study --list --json` to find a named historical workflow, then `hhplab reference study <workflow> --json` to reproduce it.
-- Use `hhplab reference correlate` only when the question requires partial controls; use `reference regress` only for exceptional standardization or inference settings.
+- Use [the historical workflow lookup](docs/reference-study-workflows.md) and [private replay guide](docs/historical-comparison.md) for retained study reproduction.
+- Use RecipeV2 for supported correlations, including Pearson partial controls. Reserve `hhplab reference correlate` for historical partial-control comparisons and `reference regress` for exceptional standardization or inference settings.
 - Use low-level commands such as `ingest`, `generate xwalks`, and `aggregate` only to materialize curated prerequisites or standalone debug artifacts.
 
 If you previously used legacy commands/flags:

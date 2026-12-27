@@ -5,6 +5,13 @@ This note resolves beads `coclab-u3xij` and `coclab-dje6b` for the
 
 ## Reproduction
 
+**Archived provenance:** The command snippets below record historical reproduction
+entrypoints and are not current CLI instructions. For a retained study, use the
+[workflow lookup](../docs/reference-study-workflows.md) and
+[private replay guide](../docs/historical-comparison.md). For supported new
+research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
 Run:
 
 ```bash

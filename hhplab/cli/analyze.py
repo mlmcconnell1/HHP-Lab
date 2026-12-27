@@ -20,7 +20,7 @@ from hhplab.analysis.analyze import (
 
 reference_app = typer.Typer(
     name="reference",
-    help="Reproduce retained studies, inspect manifests and run specialized analyses.",
+    help="Inspect manifests and run specialized analyses.",
     no_args_is_help=True,
 )
 ledger_app = typer.Typer(

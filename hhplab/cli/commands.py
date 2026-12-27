@@ -17,7 +17,6 @@ from hhplab.cli.agents import agents
 from hhplab.cli.aggregate_cli import aggregate_app
 from hhplab.cli.analyze import reference_app
 from hhplab.cli.build_cmds.recipe import recipe_init_cmd
-from hhplab.cli.build_cmds.results import build_result_cmd
 from hhplab.cli.panel import panel_app
 from hhplab.cli.results import results_app
 from hhplab.cli.status import status_cmd
@@ -55,7 +54,7 @@ def _retired_study(ctx: typer.Context) -> None:
         ctx,
         "hhplab build result",
         "Use hhplab results run --recipe <file> for new research. "
-        "To reproduce a retained study, use hhplab reference study WORKFLOW.",
+        "For historical replay, see docs/reference-study-workflows.md.",
     )
 
 
@@ -89,7 +88,6 @@ def register_commands(
     app.add_typer(aggregate_app, name="aggregate")
     app.add_typer(show_app, name="show")
     app.add_typer(registry_app, name="registry")
-    reference_app.command("study")(build_result_cmd)
     app.add_typer(reference_app, name="reference")
     app.add_typer(panel_app, name="panel")
     app.add_typer(results_app, name="results")

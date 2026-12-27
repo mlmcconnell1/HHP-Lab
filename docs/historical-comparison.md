@@ -175,15 +175,13 @@ verification additionally checks the files listed inside each manifest.
 
 ## Scope
 
-These BPS comparisons begin with prepared national and MSA outputs. Each
-tests the Results correlation, sample membership, bundle creation, and offline
-replay for that prepared panel. It does not reproduce the upstream Census BPS
-ingest, county aggregation, 2010–2014 distinctness preparation, or all five
-outputs of the historical benchmark workflow. It therefore documents prepared
-correlation parity and verifier behavior, not full recipe adoption or source
-pipeline migration. The retained summary does not contain per-MSA membership;
-the exact member comparison is against the retained distinctness parquet
-itself.
+The BPS private check rebuilds the national index and 2010–2014 distinctness
+frame from the hashed curated county and MSA inputs and embedded BLS series.
+It compares both Parquet tables, both CSV digests and the complete coverage
+summary. Source ingest and county aggregation precede this check. Python
+retains the preparation, while locked Results recipes handle both correlations,
+sample membership, bundle creation and offline replay. The retained summary
+lacks per-MSA keys, so membership is checked against the distinctness Parquet.
 
 ## Expanded private replay
 
@@ -226,7 +224,7 @@ membership check. Neither supplies the adopted evidence.
 | POVERTY | The longer rebuild has 1,750 levels and 1,450 differences. Seven models use the historical subsets with 1,364 levels or 1,090 differences. The [secondary result](../devdocs/historical-panel.md) remains sensitive to adding population growth. |
 | QCEW and STOCK | Each rebuild matches 1,500 levels and 1,200 differences. Ten partially covered QCEW metro-years are excluded. The 18 labor-market and six stock models use 1,096 complete observations. All 30 reported terms match on slopes and standard errors with no 5% changes. |
 | IRSfull | The pooled rebuild matches 1,350 levels and 1,050 differences. See [migration and supply](../devdocs/historical-supply.md) for inference and exclusions. |
-| SUPPLYcontrol | One 50-metro specification only. The first stage reconciles after controlling for population growth. The IV slope differs at the reported precision. Keep the study open. |
+| SUPPLYcontrol | Initial 50-metro specification. The [final reconciliation](#supply-reconciliation) accounts for the slope difference and checks the other models. |
 
 ### Inference in the Results contract
 
@@ -270,3 +268,81 @@ CLI. The comparisons apply to the approved replacement inputs.
 | `EVICT` | [Eviction timing](../devdocs/historical-rent.md) covers all 12 models, including reverse timing and placebo checks. |
 | `VERA`, `TOPfinal`, `POOLfinal` | [Contemporaneous and longitudinal Vera panels](../devdocs/historical-vera.md) with both longitudinal first-difference outputs. |
 | `HIC/vera`, `PIT/vera-pit` | All 100 Vera annual, pooled and controlled pairs with exact membership and offline replay. |
+
+## Supply reconciliation
+
+The [long-difference checks](../devdocs/historical-supply.md) use the
+approved reconstructed panels. Original row-level membership is unavailable.
+Six rebuilt tables and the Saiz match audit agree exactly with the approved
+inputs. Of 146 metros after Connecticut exclusions, nine lack rent growth
+and one lacks the outcome. This leaves 136 for IV and 145 for reduced form.
+
+The sensitivity check restores fractional unsheltered counts for the top 50
+only, after checking that truncation gives the retained counts. It reproduces
+the printed long-difference OLS and permits IV slopes. For the nine annual
+models, fractional counts and the uncorrected clustered sandwich reproduce
+the [historical table](../devdocs/supply_instrument_iv.md) within display
+precision. Intermediate rounding matters. For example, early OLS gives
+1.084546 (1.085 then 1.09), unavailable-land SE gives 11.614688 (11.615
+then 11.62) and early permits p gives .758475 (.7585 then .759).
+This explains the scale of the differences without establishing the exact
+historical rounding procedure.
+
+Use the approved integer counts, explicit year effects and CR1 with
+cluster-count minus one degrees of freedom. Independent matrix calculations
+check slopes, SEs, p-values and first-stage F on each recipe sample.
+Annual OLS is 1.580 (SE .556, p=.0066). With the exposure main effect,
+permits IV is −11.433 (SE 8.131, p=.166, F=12.68). Omitting that main
+effect gives p=.055, but remains an invalid identification strategy.
+The annual association survives. These checks do not support a causal claim.
+
+## Complete replay
+
+Use Bash in the checkout with the development environment, curated store and
+[approved private inputs](historical-baselines.md). Run the following in a
+fresh shell. For one study, use only the file suffixes in the
+[lookup](reference-study-workflows.md) after setting the same environment.
+The checks materialize study-specific projects and compare them with the
+archived inputs. They require local data and can take several minutes.
+
+```bash
+umask 077
+trial=$(mktemp -d "$HOME/HHP-Output/study-replay-XXXXXXXX")
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 HHPLAB_NON_INTERACTIVE=1
+export HHPLAB_OUTPUT_ROOT="$HOME/HHP-Output/historical-vintage-0kEk7xG2"
+export HHPLAB_HISTORICAL_VINTAGE_DIR="$HHPLAB_OUTPUT_ROOT"
+export HHPLAB_HISTORICAL_WINDOW_DIR="$HOME/HHP-Output/historical-window-wljC6LdQ"
+export HHPLAB_HISTORICAL_IRS_DIR="$HHPLAB_OUTPUT_ROOT/irs_migration_pooled"
+export HHPLAB_HISTORICAL_BPS_DIR="$HOME/HHP-Output/historical-baseline-bps-20261226/run-1/bps_valuation_benchmark"
+export HHPLAB_HISTORICAL_BPS_OUTPUT_ROOT="$trial/benchmark"
+export HHPLAB_NONCOMPOSITIONAL_REAL_DATA=1 HHPLAB_NONCOMPOSITIONAL_PRIVATE_ROOT="$trial/noncomp"
+for study in BPS COC IRS POVERTY FIT CORR LAG STOCK QCEW SUPPLY DIAGNOSTICS COMPOSITION ROBUST EVICT VERA_PANEL TOP POOL PIT CLI PREPARED_REGRESSION; do
+  export "HHPLAB_HISTORICAL_${study}_OUTPUTS=$trial/$study"
+done
+.venv/bin/pytest -q -rs --tb=short \
+  tests/test_historical_{inventory,window,coc_2010,poverty,irs,supply_diagnostics,supply_iv}.py \
+  tests/test_historical_{vera_panel,vera_top,vera_pool,overdose_panel,partial,vera_pit}.py \
+  tests/test_historical_{composition,stock,eviction,qcew,bps,bps_channel,prepared_cli}.py \
+  tests/test_historical_{composition_robustness,noncompositional,prepared_regressions,r2}.py
+```
+
+Check for skips before relying on the run. Keep the whole project with each
+YAML, including inputs, definitions, lock and permissions. Inspect a generated
+project from its directory with the checkout's `hhplab results check --recipe
+recipe.yaml --json` and `hhplab results verify BUNDLE_PATH --json`. The BPS
+benchmark uses `annual.yaml` and `distinctness.yaml`. For a new run use a
+fresh project and output root. Never target the vintage directory for writes.
+Use `hhplab results run --private --recipe recipe.yaml --json` after locking.
+
+The final review is under `~/HHP-Output/final-replay-bJRjW1KI/review`.
+Use `national3` for the benchmark, `diagnostics` for annual supply and
+`SUPPLY` for long differences. Earlier attempts remain separate.
+From `review`, run `sha256sum --quiet -c ../verified.sha256` to verify
+the 2,444 files from the successful checks, including 49 Results bundles.
+The national filename fix permits the US series to retain its actual
+geography. Prepared-parent validation, exact sample checks, partial correlations
+and inference corrections are shared across the affected families. The
+deferred HF-Analysis simulation, paired-error and future study adoption work
+(`coclab-sdn9q.8` through `.10`) has no additional output in this inventory.
+This review covers private analytical reproduction. Public release still
+requires source and permission checks.

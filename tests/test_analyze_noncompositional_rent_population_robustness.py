@@ -183,7 +183,7 @@ def test_noncompositional_robustness_requires_panel_artifact(tmp_path, monkeypat
 
     with pytest.raises(
         FileNotFoundError,
-        match="hhplab reference study noncompositional-rent-population",
+        match="docs/reference-study-workflows.md",
     ):
         robustness.load_required_parquet(missing_path)
 

@@ -81,9 +81,9 @@ def test_build_pooled_fd_panel_requires_reference_population() -> None:
 
 
 def test_load_required_parquet_gives_actionable_command(tmp_path) -> None:
-    with pytest.raises(FileNotFoundError, match="Run `uv run hhplab reference study example"):
+    with pytest.raises(FileNotFoundError, match="Run `uv run hhplab build recipe"):
         analysis.load_required_parquet(
-            tmp_path / "missing.parquet", "uv run hhplab reference study example --json"
+            tmp_path / "missing.parquet", "uv run hhplab build recipe --recipe panel.yaml --json"
         )
 
 

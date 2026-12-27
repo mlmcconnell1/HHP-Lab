@@ -10,6 +10,13 @@ closed on 2026-07-09 with that step still undone; it was reopened to run it.
 
 ## Reproduction
 
+**Archived provenance:** The command snippets below record historical reproduction
+entrypoints and are not current CLI instructions. For a retained study, use the
+[workflow lookup](../docs/reference-study-workflows.md) and
+[private replay guide](../docs/historical-comparison.md). For supported new
+research, use `hhplab results check --recipe <file> --json`, then
+`hhplab results run --recipe <file> --json`.
+
 ```bash
 uv run python -m hhplab.results.workflows.build_bps_valuation_rent_channel
 ```
