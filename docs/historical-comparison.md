@@ -243,3 +243,30 @@ reasons. Spearman rows carry no p-value.
 For OLS with an intercept, adjusted R² equals
 1 − (1 − R²)(n − 1)/(n − rank). The rank includes fixed effects.
 Undefined fits carry a reason. This adjustment is unavailable for 2SLS.
+
+## Composition, eviction and Vera replay
+
+Use the environment and cohort roots in [Expanded private replay](#expanded-private-replay)
+with a fresh trial directory. Run the two commands below in order so the
+rebuilds validate the retained parents before downstream comparisons.
+
+```bash
+for study in COMPOSITION ROBUST EVICT VERA_PANEL TOP POOL PIT CORR; do
+  export "HHPLAB_HISTORICAL_${study}_OUTPUTS=$trial/$study"
+done
+.venv/bin/pytest -q tests/test_historical_{composition,eviction,vera_panel,vera_top,vera_pool}.py
+.venv/bin/pytest -q tests/test_historical_{composition_robustness,partial,vera_pit}.py
+```
+
+Private evidence is under `$HOME/HHP-Output/pulse-trial-OnXeSUqE`.
+Use `inputs.sha256` for source fingerprints, `checksums.sha256` for
+verified artifacts and `verified-thresholds.txt` for term-level changes.
+Each study uses the retained preparation helpers followed by the Results
+CLI. The comparisons apply to the approved replacement inputs.
+
+| Evidence directories | Coverage and interpretation |
+|---|---|
+| `comp1`, `rob4` through `rob8` | [Seven primary screens and 11 robustness groups](../devdocs/historical-composition.md). All 183 models reconcile after accounting for the fixed-effect correction. |
+| `EVICT` | [Eviction timing](../devdocs/historical-rent.md) covers all 12 models, including reverse timing and placebo checks. |
+| `VERA`, `TOPfinal`, `POOLfinal` | [Contemporaneous and longitudinal Vera panels](../devdocs/historical-vera.md) with both longitudinal first-difference outputs. |
+| `HIC/vera`, `PIT/vera-pit` | All 100 Vera annual, pooled and controlled pairs with exact membership and offline replay. |

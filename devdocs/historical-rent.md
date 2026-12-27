@@ -52,6 +52,14 @@ It independently reproduced the same three lead estimates, p-values and
 
 ## Recipe parity and next steps
 
+The [eviction replay](../docs/historical-comparison.md#composition-eviction-and-vera-replay)
+reads the curated national MSA covariate directly. It reproduces 600
+levels and 450 adjacent differences. The three same-year specifications
+each use 411 complete observations. The lag, lead placebo and reverse
+timing specifications each use 274. All 12 models match on membership,
+estimates and standard errors. The 24 reported terms retain their
+classifications at .10, .05, .01, .001 and .0001 with cluster-t inference.
+
 The [prepared Results replay](../docs/historical-comparison.md#expanded-private-replay)
 verified exact BPS lead keys, estimates and standard errors across the
 extended window. Cluster-t inference with 130 degrees of freedom leaves

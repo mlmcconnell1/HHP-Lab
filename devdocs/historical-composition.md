@@ -5,8 +5,8 @@
 The retained composition study covers seven channels and a pooled top-150 MSA
 design: 2010–2020 and 2022–2025 (2021 excluded). Its documented reference is
 [`composition_rent_population_findings.md`](composition_rent_population_findings.md).
-The current production builder still uses the 2015–2025 window, so recipe and
-production parity are not established.
+The default production builder uses the 2015–2025 window. The verified
+historical replay below explicitly supplies the approved longer window.
 
 ## Prior independent replay evidence
 
@@ -116,3 +116,58 @@ rent burden had 1,090 each, and household formation had 1,096. The combined
 robustness workflow completed. These results are sensitivity evidence,
 not a verified historical roster: original membership, missingness,
 coefficients, and standard errors still require historical source evidence.
+
+## Approved replacement replay
+
+The study owner approved the reconstructed inputs for migration on
+2026-12-26. The [private CLI checks](../docs/historical-comparison.md#composition-eviction-and-vera-replay)
+pin both cohort digests before combining them. The retained helpers rebuild
+all seven panels. All 1,750 levels and 1,450 adjacent differences per
+channel match the extended-window tables exactly, including missing values
+and types. Each recipe binds a prepared table and checks included metro-year
+keys against the corresponding complete cases. The original roster caveat
+above still applies.
+
+| Primary channel | Models | Terms | Observations per model |
+|---|---:|---:|---|
+| Employment and labor force | 10 | 25 | 1,078 or 1,084 |
+| Household size | 6 | 15 | 1,078 or 1,084 |
+| Housing cost burden | 63 | 135 | 1,078, 1,084, 1,090 or 1,096 |
+| Income inequality | 2 | 5 | 1,090 or 1,096 |
+| Local income | 4 | 10 | 1,078 or 1,084 |
+| Recent mover income | 16 | 40 | 1,070, 1,076, 1,078 or 1,084 |
+| Renter household share | 8 | 20 | 1,090 or 1,096 |
+
+All 250 slopes and standard errors match. Using cluster-t inference with
+136 degrees of freedom preserves all 5% decisions (124 below .05).
+The population-growth control in the lagged ACS5 rent-burden 30% model
+with state-year effects moves from .0991 to .1014. Four other population
+controls move above .001 in the owner-cost and rent-to-income screens.
+
+The robustness analysis follows the panel builds. It reads differences
+for renter share, local income, employment and inequality, then levels
+for those four plus household size and mover income. The rent-level
+comparison reuses renter-share levels. Cost burden has primary screens
+only. The model inventory and a one-to-one comparison on model and term
+account for all 74 robustness models and 145 terms.
+
+### Why some standard errors changed
+
+The historical clustered covariance correction counted all columns in
+the explicit dummy design. Results omits metro effects nested within
+metro clusters from the correction and uses the rank of the remaining
+design. The full regression still includes metro effects. Multiplying
+the historical standard error by √((n − historical column count) /
+(n − reduced rank)) reconciles every term. The largest reduction was
+7.64%. The test independently builds both designs and checks the
+two-sided t probability with cluster count minus one degrees of freedom.
+
+All 80 robustness terms below .05 remain there and none enter. Two
+unsheltered-rate models with metro and state-year effects move below
+.10 for log rent, from .1039 to .0807 without log population and from
+.1214 to .0960 with it. Neither supports a 5% claim. Two population
+controls move below .01, the income, labor-force participation and
+unemployment measures move below .001 in individual specifications,
+and one population control moves below .0001. Use the Results inference
+for these comparisons and preserve the original estimates as development
+evidence.

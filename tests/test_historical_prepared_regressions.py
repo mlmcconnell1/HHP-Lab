@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
+from scipy.stats import t as student_t
 
 from hhplab.results.workflows import analyze_overdose_psh_state_year_robustness as overdose
 from hhplab.results.workflows import analyze_sanctuary_longdiff_robustness as sanctuary
@@ -208,6 +209,10 @@ def check_fd_screen(
         assert observed["estimate"] == pytest.approx(row.estimate, rel=1e-8, abs=1e-10)
         assert observed["se"] == pytest.approx(row.std_error, rel=1e-8, abs=1e-10)
         assert observed["df"] == row.clusters - 1
+        statistic = abs(row.estimate / row.std_error)
+        assert observed["p"] == pytest.approx(
+            2 * student_t.sf(statistic, row.clusters - 1), rel=1e-7, abs=1e-12
+        )
 
 
 def test_private_core_rent_fd_prepared_cli(monkeypatch: pytest.MonkeyPatch) -> None:

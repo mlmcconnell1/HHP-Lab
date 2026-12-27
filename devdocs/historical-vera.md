@@ -222,5 +222,30 @@ classical partial correlation. Eleven of the 14 partial correlations
 meet the 5% threshold under either calculation, with no classification
 changes. Neither calculation models dependence among repeated metro
 observations. Interpret these as descriptive screens. The recipe now
-records the control, rank, degrees of freedom and p-value. The separate
-Vera/PIT annual and pooled comparisons remain open under coclab-e5g8g.27.
+records the control, rank, degrees of freedom and p-value.
+
+## Longitudinal tables and PIT correlations
+
+The [private replay](../docs/historical-comparison.md#composition-eviction-and-vera-replay)
+rebuilds the top-50 and pooled longitudinal tables with the approved
+cohorts. The former has 650 levels and 550 adjacent differences for
+2010–2023 excluding 2021. The latter has 1,200 levels and 900 adjacent
+differences for 2015–2023 excluding 2021. Both match the retained tables
+exactly before recipe execution. Locked replay preserves all keys,
+values and missing positions. The pooled sheltered and unsheltered
+counts are whole numbers and finalize as nullable integers. The test
+accepts that conversion only for those two fields after checking that
+the reference has no fractional values. The descriptive analysis in
+each bundle exercises the prepared input. These two historical builders
+produce panels and do not supply regression benchmarks.
+
+The correlation workflow takes the contemporaneous 1,200-row panel
+as its input. Its retained SHA-256 digest is
+`e057ac90fa7ebdff818432f3b242313df58c926dfd119ab439c6c7c3d8caf612`.
+Both the HIC and PIT recipes bind this same parent. The two longitudinal
+tables are separate outputs. The three PIT categories add 24 annual,
+three pooled and three population-controlled comparisons to the 70 HIC
+comparisons. All three controlled PIT associations remain below .05
+after using n−3 degrees of freedom. Unsheltered PIT has a positive
+association with the jail rate, while sheltered and total PIT have
+negative associations. These comparisons support no causal inference.
