@@ -184,3 +184,62 @@ correlation parity and verifier behavior, not full recipe adoption or source
 pipeline migration. The retained summary does not contain per-MSA membership;
 the exact member comparison is against the retained distinctness parquet
 itself.
+
+## Expanded private replay
+
+Use the approved replacement baselines and the separate extended BPS
+window. Run from the repository root with the historical curated inputs
+available. Each test stages its own prepared inputs, checks and locks a
+recipe, runs privately and verifies offline. The lock binds the prepared
+data and its declared parents. Earlier source preparation still relies on
+the retained helpers and the [baseline record](historical-baselines.md).
+
+```bash
+umask 077
+trial=$(mktemp -d "$HOME/HHP-Output/roundtrip-XXXXXXXX")
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 HHPLAB_NON_INTERACTIVE=1
+export HHPLAB_OUTPUT_ROOT="$HOME/HHP-Output/historical-vintage-0kEk7xG2"
+export HHPLAB_HISTORICAL_VINTAGE_DIR="$HHPLAB_OUTPUT_ROOT"
+export HHPLAB_HISTORICAL_WINDOW_DIR="$HOME/HHP-Output/historical-window-wljC6LdQ"
+export HHPLAB_HISTORICAL_IRS_DIR="$HHPLAB_OUTPUT_ROOT/irs_migration_pooled"
+export HHPLAB_NONCOMPOSITIONAL_REAL_DATA=1 HHPLAB_NONCOMPOSITIONAL_PRIVATE_ROOT="$trial/noncomp"
+for study in BPS COC IRS POVERTY FIT CORR LAG STOCK QCEW SUPPLY; do
+  export "HHPLAB_HISTORICAL_${study}_OUTPUTS=$trial/$study"
+done
+.venv/bin/pytest -q tests/test_historical_{bps_channel,coc_2010,irs,poverty,r2,partial,overdose_panel,stock,qcew,supply_iv,noncompositional}.py
+```
+
+The December 26 verification record is under
+`$HOME/HHP-Output/roundtrip-scale-yaOM6cD8`. Use the directories below
+and `checksums.sha256`. Earlier attempts remain separate. In particular,
+`BPS` used the superseded 613-row sample and `CORR` stopped during a
+membership check. Neither supplies the adopted evidence.
+
+| Evidence | Comparison and effect on interpretation |
+|---|---|
+| BPS660 | The extended window restores 47 leads. All three effects match the [660-row reference](../devdocs/historical-rent.md) in 131 metros. All three cluster-t p-values exceed .05. |
+| COCfull | The retained builder reproduces 100 rows across 50 non-PR metros and 2010/2020. Replay preserves the measures and adds panel metadata. This is an endpoint comparison. |
+| LAG | The [overdose rebuild](../devdocs/historical-overdose.md) matches 750 levels and 450 adjacent differences. All four PSH models retain their samples and 5% conclusions. |
+| CORRfinal | Seven HIC categories for each study. The 35 overdose and 56 Vera annual correlations, 14 pooled correlations and 14 controlled correlations match on sample and coefficient. Eleven controlled associations pass .05 under either convention. These are descriptive associations. |
+| FIT | All five models match on ordering, coverage, common keys, raw and adjusted R². The 281-row intersection limits generalization. |
+| noncomp | All 30 terms across 12 [rent and population models](../devdocs/historical-noncompositional.md) retain their 5% classifications. |
+| POVERTY | The longer rebuild has 1,750 levels and 1,450 differences. Seven models use the historical subsets with 1,364 levels or 1,090 differences. The [secondary result](../devdocs/historical-panel.md) remains sensitive to adding population growth. |
+| QCEW and STOCK | Each rebuild matches 1,500 levels and 1,200 differences. Ten partially covered QCEW metro-years are excluded. The 18 labor-market and six stock models use 1,096 complete observations. All 30 reported terms match on slopes and standard errors with no 5% changes. |
+| IRSfull | The pooled rebuild matches 1,350 levels and 1,050 differences. See [migration and supply](../devdocs/historical-supply.md) for inference and exclusions. |
+| SUPPLYcontrol | One 50-metro specification only. The first stage reconciles after controlling for population growth. The IV slope differs at the reported precision. Keep the study open. |
+
+### Inference in the Results contract
+
+The pinned `historical-inference` intent keeps sample selection in the
+recipe and estimation in the shared analysis layer. A Pearson analysis can
+declare `partial_controls`. Fit both variables on an intercept and those
+controls using identical complete rows, then correlate the residuals.
+The two-sided Student t test uses n − 2 − k degrees of freedom for k
+independent controls. The historical one-control tests used n − 2.
+Preserve those p-values for comparison and use n − 3 for that design
+going forward. Constant residuals and deficient controls yield explicit
+reasons. Spearman rows carry no p-value.
+
+For OLS with an intercept, adjusted R² equals
+1 − (1 − R²)(n − 1)/(n − rank). The rank includes fixed effects.
+Undefined fits carry a reason. This adjustment is unavailable for 2SLS.

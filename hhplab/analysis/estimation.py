@@ -43,6 +43,9 @@ class _WeightedRegressionFit:
     r2: float | None
     r2_status: str
     r2_reason: str | None
+    adjusted_r_squared: float | None
+    adjusted_r_squared_status: str
+    adjusted_r_squared_reason: str | None
     r2_within: float | None
     r2_within_status: str
     r2_within_reason: str | None
@@ -170,6 +173,9 @@ def _fit_wls(
     r2, r2_status, r2_reason = _fit_statistic(
         ssr, design.total_sum_squares, "zero_total_sum_squares"
     )
+    adjusted_r_squared, adjusted_r_squared_status, adjusted_r_squared_reason = (
+        _adjusted_r_squared(r2, r2_status, r2_reason, n=n, df_resid=design.df_resid)
+    )
     r2_within, r2_within_status, r2_within_reason = _fit_statistic(
         ssr, design.within_sum_squares, "zero_within_sum_squares"
     )
@@ -190,10 +196,32 @@ def _fit_wls(
         r2=r2,
         r2_status=r2_status,
         r2_reason=r2_reason,
+        adjusted_r_squared=adjusted_r_squared,
+        adjusted_r_squared_status=adjusted_r_squared_status,
+        adjusted_r_squared_reason=adjusted_r_squared_reason,
         r2_within=r2_within,
         r2_within_status=r2_within_status,
         r2_within_reason=r2_within_reason,
     )
+
+
+def _adjusted_r_squared(
+    r2: float | None,
+    r2_status: str,
+    r2_reason: str | None,
+    *,
+    n: int,
+    df_resid: int,
+) -> tuple[float | None, str, str | None]:
+    """Adjust R-squared with the estimator's complete effective design rank."""
+    if r2_status != "evaluated" or r2 is None:
+        return None, "not_evaluated", r2_reason or "r_squared_unavailable"
+    if df_resid < 1:
+        return None, "not_evaluated", "nonpositive_residual_degrees_of_freedom"
+    adjusted = 1.0 - (1.0 - r2) * (n - 1) / df_resid
+    if not math.isfinite(adjusted):
+        return None, "not_evaluated", "nonfinite_arithmetic"
+    return float(adjusted), "evaluated", None
 
 
 def _fit_statistic(

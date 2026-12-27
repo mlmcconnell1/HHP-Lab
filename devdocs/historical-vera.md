@@ -130,13 +130,12 @@ Comparing its 2020 rows to the pooled file's approved top-50 cohort produced
 the same 50 MSA-year keys and exact population values. Raw jail totals agree
 within `2e-12` for every row (maximum absolute difference `1.82e-12`, due to
 aggregation order). The three PIT measures differ in all 50 rows. Absolute
-row differences have medians/maxima of 111.26/1497.63 for total PIT,
+row differences have medians/maxima of 111.08/1497.04 for total PIT,
 77.68/717.75 for sheltered PIT, and 19.97/777.66 for unsheltered PIT. These
-differences persist after rounding. Current recipe
-totals are integer-valued while approved totals are fractional, but current
-recipe shelter components are fractional while approved components are
-integer-valued. Rounding the approved values matches only 4/50 current total
-PIT rows and 0/50 sheltered or unsheltered rows.
+differences persist after fixing fractional PIT truncation in panel
+finalization (coclab-cxumj). A fresh 2020 run preserved fractions in all
+50 rows of each measure. Earlier integer recipe totals understated the
+allocated counts. The approved cohort remains unchanged.
 
 The 2020 Vera recipe transforms CoC to MSA with `weighting.scheme: area`.
 The pooled panel uses `allocation_method: block_population`. The latter
@@ -204,14 +203,14 @@ have separate acceptance checks.
 
 ## Population adjustment and overdose comparison
 
-Run `tests/test_historical_partial.py` with `HHPLAB_HISTORICAL_PARTIAL_DIR`
+Run `tests/test_historical_partial.py` with `HHPLAB_HISTORICAL_VINTAGE_DIR`
 set to the same B2020 candidate directory and
-`HHPLAB_HISTORICAL_PARTIAL_OUTPUT_ROOT` set to a fresh private path.
-The test includes 35 annual and seven pooled overdose comparisons and
-seven pooled partial correlations for each study. Each category uses
-its own positive, complete log-rate pairs. For the partials, regress
-both log rates separately on an intercept and log population over that
-pair's rows. Feed the two residual columns to Results. Compare included
+`HHPLAB_HISTORICAL_CORR_OUTPUTS` set to a fresh private path.
+The test includes 35 annual overdose and 56 annual Vera comparisons,
+plus seven pooled and seven controlled correlations for each study.
+Each category uses its own positive, complete log-rate pairs. For the
+partials, Results regresses both log rates separately on an intercept
+and log population over that pair's rows. Compare included
 keys, category labels, sample sizes, coefficients and bundle replay.
 Synthetic constant and all-missing groups must yield explicit undefined
 results.
@@ -222,6 +221,6 @@ Allowing for the fitted population control instead gives n−3 for a
 classical partial correlation. Eleven of the 14 partial correlations
 meet the 5% threshold under either calculation, with no classification
 changes. Neither calculation models dependence among repeated metro
-observations. Interpret these as descriptive screens. Residual construction
-and p-value calculations still occur outside the recipe. Preserve them
-and their lineage before replacing either reference workflow.
+observations. Interpret these as descriptive screens. The recipe now
+records the control, rank, degrees of freedom and p-value. The separate
+Vera/PIT annual and pooled comparisons remain open under coclab-e5g8g.27.

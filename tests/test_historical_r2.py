@@ -1,26 +1,29 @@
 """Opt-in RecipeV2 parity check for the historical rent-growth R-squared models.
 
-Set ``HHPLAB_HISTORICAL_R2_DIR`` to the private historical-vintage directory
-and ``HHPLAB_HISTORICAL_R2_OUTPUTS`` to a new or empty private output directory.
+Set ``HHPLAB_HISTORICAL_VINTAGE_DIR`` to the private historical-vintage directory
+and ``HHPLAB_HISTORICAL_FIT_OUTPUTS`` to a new or empty private output directory.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
+from typer.testing import CliRunner
 
-from hhplab.recipe.loader import load_recipe
-from hhplab.results.runner import run_results
-from hhplab.results.verify import verify_bundle
+from hhplab.cli.results import results_app
 from hhplab.results.workflows import analyze_rent_growth_r2_decomposition as decomposition
+from hhplab.results.workflows._paths import write_result_parquet
 
-DATA_DIR_ENV = "HHPLAB_HISTORICAL_R2_DIR"
-OUTPUTS_ENV = "HHPLAB_HISTORICAL_R2_OUTPUTS"
+DATA_DIR_ENV = "HHPLAB_HISTORICAL_VINTAGE_DIR"
+OUTPUTS_ENV = "HHPLAB_HISTORICAL_FIT_OUTPUTS"
 SUMMARY_NAME = "rent_growth_r2_decomposition/rent_growth_r2_decomposition_summary.json"
 MODELS_NAME = "rent_growth_r2_decomposition/rent_growth_r2_decomposition_models.parquet"
 TOLERANCE = 1e-8
@@ -33,7 +36,11 @@ REPORTED_R2 = {
 }
 
 
-def _recipe_data() -> dict[str, object]:
+GEOMETRY = {"type": "msa", "source": "census_msa_2023"}
+DEFINITIONS = Path("data/curated/msa/msa_definitions__census_msa_2023.parquet")
+
+
+def _recipe_data(metadata: dict[str, object]) -> dict[str, object]:
     analyses: list[dict[str, object]] = []
     for model, predictors in decomposition.MODEL_BLOCKS:
         # RecipeV2 requires a predictor, so encode the baseline's year effects
@@ -49,7 +56,7 @@ def _recipe_data() -> dict[str, object]:
                     "require": [
                         decomposition.OUTCOME,
                         *decomposition.ALL_PREDICTORS,
-                        "msa_id",
+                        "geo_id",
                         "year",
                     ],
                     "drop_singletons": False,
@@ -65,13 +72,32 @@ def _recipe_data() -> dict[str, object]:
         "title": "Historical rent-growth R-squared decomposition parity",
         "authors": ["HHP-Lab"],
         "universe": {"range": "2016-2018"},
-        "targets": [{"id": "target", "geometry": {"type": "msa", "vintage": 2023}}],
-        "datasets": {},
-        "pipelines": [{"id": "build", "target": "target", "steps": []}],
+        "targets": [{"id": "target", "geometry": GEOMETRY, "outputs": ["panel"]}],
+        "datasets": {
+            "base": {
+                "provider": "hhplab",
+                "product": "prepared_panel",
+                "version": 1,
+                "native_geometry": GEOMETRY,
+                "geo_column": "msa_id",
+                "year_column": "year",
+                "path": "inputs/base.parquet",
+                "years": {"range": "2016-2018"},
+                "params": metadata,
+            }
+        },
+        "pipelines": [{"id": "build", "target": "target", "steps": [
+            {"resample": {"dataset": "base", "to_geometry": GEOMETRY,
+                           "method": "identity", "measures": [
+                               decomposition.OUTCOME, *decomposition.ALL_PREDICTORS,
+                               "year_2017", "year_2018",
+                           ]}},
+            {"join": {"datasets": ["base"], "join_on": ["geo_id", "year"]}},
+        ]}],
         "panels": {
             "panel": {
                 "ref": {"pipeline": "build", "output": "panel"},
-                "geo_key": "msa_id",
+                "geo_key": "geo_id",
                 "time_key": "year",
             }
         },
@@ -85,6 +111,12 @@ def _recipe_data() -> dict[str, object]:
             "report": {"title": "Historical rent-growth R-squared decomposition parity"},
         },
     }
+
+
+def _cli(*args: str) -> dict[str, object]:
+    result = CliRunner().invoke(results_app, [*args, "--json"])
+    assert result.exit_code == 0, (result.output, result.exception)
+    return json.loads(result.stdout)
 
 
 def _private_paths() -> tuple[Path, Path]:
@@ -102,12 +134,14 @@ def _private_paths() -> tuple[Path, Path]:
     return data_root, outputs_root
 
 
-def test_historical_r2_models_match_recipev2_bundle() -> None:
+def test_historical_r2_models_match_recipev2_bundle(monkeypatch: pytest.MonkeyPatch) -> None:
     data_root, outputs_root = _private_paths()
+    inputs_root = outputs_root / "inputs"
+    inputs_root.mkdir(mode=0o700)
     frames = {
         spec.name: decomposition.load_source(spec, data_root) for spec in decomposition.SOURCES
     }
-    merged, _coverage = decomposition.merge_sources(frames)
+    merged, coverage = decomposition.merge_sources(frames)
     merged["year_2017"] = merged["year"].eq(2017).astype(float)
     merged["year_2018"] = merged["year"].eq(2018).astype(float)
     sample = decomposition.common_sample(merged)
@@ -122,21 +156,51 @@ def test_historical_r2_models_match_recipev2_bundle() -> None:
         == summary["intersection_years"]
         == [2016, 2017, 2018]
     )
+    assert coverage.to_dict(orient="records") == summary["coverage"]
 
-    recipe_data = _recipe_data()
+    parent_rows: list[dict[str, str]] = []
+    source_lineage: dict[str, list[str]] = {}
+    for index, spec in enumerate(decomposition.SOURCES):
+        source_path = data_root / spec.relative_path
+        copied_path = inputs_root / f"parent-{index}.parquet"
+        shutil.copyfile(source_path, copied_path)
+        source_id = f"hhplab/historical-r2-{spec.name.replace('_', '-')}"
+        parent_rows.append(
+            {
+                "path": f"inputs/{copied_path.name}",
+                "sha256": hashlib.sha256(copied_path.read_bytes()).hexdigest(),
+                "source_id": source_id,
+            }
+        )
+        for column in spec.columns:
+            source_lineage.setdefault(column, []).append(source_id)
+    source_lineage["year_2017"] = [parent_rows[0]["source_id"]]
+    source_lineage["year_2018"] = [parent_rows[0]["source_id"]]
+    prepared_path = inputs_root / "base.parquet"
+    metadata: dict[str, object] = {
+        "preparation": "historical-rent-growth-r2/v1",
+        "parents": parent_rows,
+        "source_lineage": source_lineage,
+    }
+    write_result_parquet(merged, prepared_path, index=False, extra={"prepared_panel": metadata})
+    metadata["sha256"] = hashlib.sha256(prepared_path.read_bytes()).hexdigest()
+    (outputs_root / DEFINITIONS).parent.mkdir(parents=True)
+    shutil.copyfile(DEFINITIONS, outputs_root / DEFINITIONS)
+    recipe_data = _recipe_data(metadata)
     assert [item["id"] for item in recipe_data["analyses"]] == list(REPORTED_R2)
-    bundle = run_results(
-        load_recipe(recipe_data),
-        original_recipe_bytes=json.dumps(recipe_data, sort_keys=True).encode(),
-        outputs_root=outputs_root,
-        project_root=Path(__file__).resolve().parents[1],
-        private=True,
-        panel_frames={"panel": merged},
-    )
-    bundle_path = Path(bundle["bundle_path"])
-    verification = verify_bundle(bundle_path)
-    assert verification.integrity == "pass"
-    assert verification.reproducibility == "pass"
+    recipe_path = outputs_root / "recipe.yaml"
+    recipe_path.write_text(yaml.safe_dump(recipe_data, sort_keys=False), encoding="utf-8")
+    assert not merged.duplicated(["msa_id", "year"]).any()
+    monkeypatch.chdir(outputs_root)
+    monkeypatch.setenv("HHPLAB_OUTPUT_ROOT", str(outputs_root))
+    _cli("check", "--recipe", str(recipe_path))
+    _cli("lock", "--recipe", str(recipe_path))
+    bundle = _cli("run", "--private", "--recipe", str(recipe_path))
+    bundle_path = Path(str(bundle["bundle_path"]))
+    verification = _cli("verify", str(bundle_path))
+    assert verification["integrity"] == "pass"
+    assert verification["reproducibility"] == "pass"
+    assert bundle["lock_status"]["status"] == "matched"
     assert bundle["statuses"]["execution_status"] == "complete"
     tables = json.loads((bundle_path / "results/results.json").read_text(encoding="utf-8"))
     fit_rows = tables["regression_fit"]
@@ -150,7 +214,7 @@ def test_historical_r2_models_match_recipev2_bundle() -> None:
         model_sample = pd.read_parquet(bundle_path / f"samples/{model}@base.parquet")
         included = model_sample.loc[model_sample.included]
         actual_members = set(
-            zip(included["msa_id"].astype(str), included["year"].astype(int), strict=True)
+            zip(included["geo_id"].astype(str), included["year"].astype(int), strict=True)
         )
         expected_members = set(
             zip(sample["msa_id"].astype(str), sample["year"].astype(int), strict=True)
@@ -190,20 +254,33 @@ def test_historical_r2_models_match_recipev2_bundle() -> None:
         assert adjusted_r2 == pytest.approx(
             float(ref["adjusted_r_squared"]), abs=5e-8, rel=5e-8
         )
-        if "adjusted_r_squared" in fit:
-            assert fit["adjusted_r_squared"] == pytest.approx(
-                float(ref["adjusted_r_squared"]), abs=TOLERANCE, rel=TOLERANCE
-            )
-        sample_evidence.append({"model": model, "order": order, "n": fit["n"], "r2": fit["r2"]})
+        assert fit["design_rank"] == design_rank
+        assert fit["df_resid"] == len(sample) - design_rank
+        assert fit["adjusted_r_squared_status"] == "evaluated"
+        assert fit["adjusted_r_squared_reason"] is None
+        assert fit["adjusted_r_squared"] == pytest.approx(
+            float(ref["adjusted_r_squared"]), abs=TOLERANCE, rel=TOLERANCE
+        )
+        sample_evidence.append(
+            {
+                "model": model,
+                "order": order,
+                "n": fit["n"],
+                "r2": fit["r2"],
+                "adjusted_r_squared": fit["adjusted_r_squared"],
+                "design_rank": fit["design_rank"],
+                "df_resid": fit["df_resid"],
+            }
+        )
 
     (outputs_root / "historical-r2-recipev2-evidence.json").write_text(
         json.dumps(
             {
                 "source_models": str(data_root / MODELS_NAME),
                 "bundle": str(bundle_path),
-                "integrity": verification.integrity,
-                "reproducibility": verification.reproducibility,
-                "adjusted_r2_supported_by_recipe_fit": "adjusted_r_squared" in fit_rows[0],
+                "integrity": verification["integrity"],
+                "reproducibility": verification["reproducibility"],
+                "adjusted_r2_supported_by_recipe_fit": True,
                 "models": sample_evidence,
             },
             indent=2,

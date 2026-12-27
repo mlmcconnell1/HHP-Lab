@@ -188,6 +188,9 @@ def regress_resolved_frame(
         "r2_within_status": fit.r2_within_status,
         "r2_within_reason": fit.r2_within_reason,
         "absorbed": list(fixed_effects),
+        "adjusted_r_squared": fit.adjusted_r_squared,
+        "adjusted_r_squared_status": fit.adjusted_r_squared_status,
+        "adjusted_r_squared_reason": fit.adjusted_r_squared_reason,
     }
     design_evidence = _regression_design_evidence(
         sample,
@@ -462,6 +465,9 @@ def iv_regress_resolved_frame(
         "r2_within_status": "not_evaluated",
         "r2_within_reason": "2sls_r_squared_not_reported",
         "absorbed": list(fixed_effects),
+        "adjusted_r_squared": None,
+        "adjusted_r_squared_status": "not_evaluated",
+        "adjusted_r_squared_reason": "2sls_r_squared_not_reported",
     }
     result = ResolvedRegressionResult(
         tuple(rows),

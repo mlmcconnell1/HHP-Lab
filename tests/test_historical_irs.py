@@ -11,20 +11,24 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 from scipy import stats
 
-from hhplab.recipe.loader import load_recipe
-from hhplab.results.runner import run_results
-from hhplab.results.verify import verify_bundle
+from hhplab.results.workflows import build_irs_migration_pooled_panel as builder
+from hhplab.results.workflows._paths import write_result_parquet
+from tests.test_historical_prepared_cli import _cli
 
 PANEL_DIR_ENV = "HHPLAB_HISTORICAL_IRS_DIR"
 OUTPUTS_ENV = "HHPLAB_HISTORICAL_IRS_OUTPUTS"
 PANEL_NAME = "irs_migration_pooled_fd.parquet"
 REFERENCE_NAME = "irs_migration_pooled_regressions.parquet"
+OUTFLOW_REFERENCE_NAME = "irs_migration_pooled_outflow_robustness.parquet"
+DEFINITIONS = Path("data/curated/msa/msa_definitions__census_msa_2023.parquet")
 EFFECTS = {
     "year": ("year", "year_fe"),
     "region_year": ("region_year", "region_year_fe"),
@@ -63,13 +67,14 @@ def _recipe_data() -> dict[str, object]:
         "title": "Historical pooled IRS migration comparison",
         "authors": ["HHP-Lab"],
         "universe": {"range": "2016-2025"},
-        "targets": [{"id": "target", "geometry": {"type": "msa", "source": "census_msa_2023"}}],
+        "targets": [{"id": "msa", "geometry": {"type": "msa", "source": "census_msa_2023"},
+                     "outputs": ["panel"]}],
         "datasets": {},
-        "pipelines": [{"id": "build", "target": "target", "steps": []}],
+        "pipelines": [{"id": "build", "target": "msa", "steps": []}],
         "panels": {
             "panel": {
                 "ref": {"pipeline": "build", "output": "panel"},
-                "geo_key": "msa_id",
+                "geo_key": "geo_id",
                 "time_key": "year",
             }
         },
@@ -91,22 +96,26 @@ def _analysis(analysis_id: str, predictors: list[str], effects: list[str]) -> di
         "method": "regression",
         "input": "panels.panel",
         "sample": {
-            "require": ["d_log_zori", *predictors, "msa_id", "year", *effects],
+            "require": ["d_log_zori", *predictors, "geo_id", "year", *effects],
             "drop_singletons": False,
         },
         "outcome": "d_log_zori",
         "predictors": predictors,
         "fixed_effects": effects,
-        "inference": {"method": "clustered", "cluster_by": "msa_id"},
+        "inference": {"method": "clustered", "cluster_by": "geo_id"},
     }
 
 
 def _private_paths() -> tuple[Path, Path]:
-    configured, output_value = os.environ.get(PANEL_DIR_ENV), os.environ.get(OUTPUTS_ENV)
+    vintage = os.environ.get("HHPLAB_HISTORICAL_VINTAGE_DIR")
+    configured = os.environ.get(PANEL_DIR_ENV) or (
+        str(Path(vintage) / "irs_migration_pooled") if vintage else None
+    )
+    output_value = os.environ.get(OUTPUTS_ENV)
     if not configured or not output_value:
         pytest.skip(f"set {PANEL_DIR_ENV} and {OUTPUTS_ENV} for private historical comparison")
     panel_root, outputs = Path(configured), Path(output_value)
-    for name in (PANEL_NAME, REFERENCE_NAME):
+    for name in (PANEL_NAME, REFERENCE_NAME, OUTFLOW_REFERENCE_NAME):
         if not (panel_root / name).is_file():
             pytest.fail(f"historical IRS input is missing: {panel_root / name}")
     if outputs.exists() and any(outputs.iterdir()):
@@ -124,20 +133,86 @@ def test_prepared_irs_models_match_reference_and_replay() -> None:
     assert len(reference) == 33 and not reference.duplicated(["model", "term"]).any()
     assert not frame.duplicated(["msa_id", "year"]).any()
     assert len(frame) == 1050
+    levels = builder.build_levels_panel()
+    pd.testing.assert_frame_equal(
+        levels, pd.read_parquet(panel_root / "irs_migration_pooled_levels.parquet"),
+        check_exact=True,
+    )
+    pd.testing.assert_frame_equal(
+        levels.loc[levels.year_gap == 1].reset_index(drop=True),
+        frame.reset_index(drop=True), check_exact=True,
+    )
 
     recipe_data = _recipe_data()
-    bundle = run_results(
-        load_recipe(recipe_data),
-        original_recipe_bytes=json.dumps(recipe_data, sort_keys=True).encode(),
-        outputs_root=outputs_root,
-        project_root=Path(__file__).resolve().parents[1],
-        private=True,
-        panel_frames={"panel": frame},
-    )
-    bundle_path = Path(bundle["bundle_path"])
-    verification = verify_bundle(bundle_path)
-    assert verification.integrity == "pass"
-    assert verification.reproducibility == "pass"
+    recipe_years = sorted(map(int, frame["year"].unique()))
+    recipe_data["universe"] = {"years": recipe_years}
+    project = outputs_root / "project"
+    project.mkdir(mode=0o700)
+    (project / "inputs").mkdir()
+    (project / DEFINITIONS).parent.mkdir(parents=True)
+    shutil.copyfile(Path(__file__).resolve().parents[1] / DEFINITIONS, project / DEFINITIONS)
+    original = project / "inputs/parent.parquet"
+    shutil.copyfile(panel_path, original)
+    parent_source = "hhplab/irs_migration_pooled"
+    measure_columns = ["d_log_zori", "d_log_pop", *SINGLES, *JOINT,
+                       "region_year", "primary_state_year"]
+    main_analyses = list(recipe_data["analyses"])
+    spec = builder.OUTFLOW_ROBUSTNESS_MODEL
+    base = builder._complete_model_sample(frame, spec)
+    filtered = {}
+    for rule in builder.OUTFLOW_ROBUSTNESS_FILTERS:
+        eligible = builder.apply_outflow_robustness_filter(base, rule)
+        filtered[rule.name] = eligible
+        indicator = f"eligible_{rule.name}"
+        frame[indicator] = 1.0
+        frame.loc[~frame.index.isin(eligible.index), indicator] = float("nan")
+        measure_columns.append(indicator)
+        analysis = _analysis(rule.name, list(spec.predictors), list(spec.fixed_effects))
+        analysis["sample"]["require"].append(indicator)
+        recipe_data["analyses"].append(analysis)
+    metadata = {
+        "preparation": "historical-irs-pooled-differences/v1",
+        "parents": [{"path": "inputs/parent.parquet",
+                     "sha256": hashlib.sha256(original.read_bytes()).hexdigest(),
+                     "source_id": parent_source}],
+        "source_lineage": {column: [parent_source] for column in measure_columns},
+    }
+    prepared = project / "inputs/prepared.parquet"
+    write_result_parquet(frame, prepared, extra={"prepared_panel": metadata})
+    metadata["sha256"] = hashlib.sha256(prepared.read_bytes()).hexdigest()
+    recipe_data["datasets"] = {"base": {
+        "provider": "hhplab", "product": "prepared_panel", "version": 1,
+        "native_geometry": {"type": "msa", "source": "census_msa_2023"},
+        "geo_column": "msa_id", "year_column": "year", "path": "inputs/prepared.parquet",
+        "years": {"years": recipe_years}, "params": metadata,
+    }}
+    recipe_data["pipelines"][0]["steps"] = [
+        {"resample": {"dataset": "base", "to_geometry":
+         {"type": "msa", "source": "census_msa_2023"}, "method": "identity",
+         "measures": measure_columns}},
+        {"join": {"datasets": ["base"], "join_on": ["geo_id", "year"]}},
+    ]
+    recipe_path = project / "recipe.yaml"
+    recipe_path.write_text(yaml.safe_dump(recipe_data, sort_keys=False), encoding="utf-8")
+    previous = Path.cwd()
+    previous_output_root = os.environ.get("HHPLAB_OUTPUT_ROOT")
+    try:
+        os.chdir(project)
+        os.environ["HHPLAB_OUTPUT_ROOT"] = str(project)
+        _cli("check", "--recipe", str(recipe_path))
+        _cli("lock", "--recipe", str(recipe_path))
+        bundle = _cli("run", "--private", "--recipe", str(recipe_path))
+        bundle_path = Path(bundle["bundle_path"])
+        assert bundle["statuses"]["execution_status"] == "complete"
+        assert bundle["lock_status"]["status"] == "matched"
+        verification = _cli("verify", str(bundle_path))
+    finally:
+        os.chdir(previous)
+        if previous_output_root is None:
+            os.environ.pop("HHPLAB_OUTPUT_ROOT", None)
+        else:
+            os.environ["HHPLAB_OUTPUT_ROOT"] = previous_output_root
+    assert verification["integrity"] == verification["reproducibility"] == "pass"
     assert bundle["statuses"]["execution_status"] == "complete"
     tables = json.loads((bundle_path / "results/results.json").read_text(encoding="utf-8"))
 
@@ -148,13 +223,13 @@ def test_prepared_irs_models_match_reference_and_replay() -> None:
             "rows": len(frame),
             "bundle": str(bundle_path),
             "verification": {
-                "integrity": verification.integrity,
-                "reproducibility": verification.reproducibility,
+                "integrity": verification["integrity"],
+                "reproducibility": verification["reproducibility"],
             },
         },
         "models": [],
     }
-    for analysis in recipe_data["analyses"]:
+    for analysis in main_analyses:
         analysis_id = str(analysis["id"])
         predictors = analysis["predictors"]
         effects = analysis["fixed_effects"]
@@ -169,7 +244,7 @@ def test_prepared_irs_models_match_reference_and_replay() -> None:
         sample = pd.read_parquet(bundle_path / f"samples/{analysis_id}@base.parquet")
         actual_keys = set(
             zip(
-                sample.loc[sample.included, "msa_id"].astype(str),
+                sample.loc[sample.included, "geo_id"].astype(str),
                 sample.loc[sample.included, "year"].astype(int),
                 strict=True,
             )
@@ -234,8 +309,49 @@ def test_prepared_irs_models_match_reference_and_replay() -> None:
                 }
             )
 
-    assert len(tables["regression_fit"]) == 15
+    assert len(tables["regression_fit"]) == 15 + len(filtered)
     assert len(evidence["models"]) == len(reference)
+    permissions = json.loads((bundle_path / "permissions.json").read_text(encoding="utf-8"))
+    assert parent_source in permissions["sources"]
+    assert "hhplab/prepared_panel" not in permissions["sources"]
+    robustness_path = panel_root / OUTFLOW_REFERENCE_NAME
+    robustness = pd.read_parquet(robustness_path)
+    assert len(robustness) == 12
+    assert robustness["sample_filter"].nunique() == 6
+    assert set(robustness["term"]) == {"d_log_pop", "outflow_agi_per_return_k"}
+    outflow_rows = robustness.loc[robustness.term.eq("outflow_agi_per_return_k")]
+    assert len(outflow_rows) == 6
+    robustness_evidence = []
+    for row in robustness.itertuples(index=False):
+        expected = filtered[row.sample_filter]
+        sample = pd.read_parquet(bundle_path / f"samples/{row.sample_filter}@base.parquet")
+        included = sample.loc[sample.included]
+        assert set(zip(included.geo_id, included.year, strict=True)) == set(
+            zip(expected.msa_id.astype(str), expected.year, strict=True)
+        )
+        assert len(included) == row.nobs and included.geo_id.nunique() == row.clusters
+        current = next(
+            item for item in tables["regression_estimates"]
+            if item["analysis"] == row.sample_filter and item["term"] == row.term
+        )
+        assert current["estimate"] == pytest.approx(row.estimate, abs=1e-10, rel=0)
+        assert current["se"] == pytest.approx(row.std_error, abs=1e-10, rel=0)
+        statistic = abs(row.estimate / row.std_error)
+        assert 2 * stats.norm.sf(statistic) == pytest.approx(row.p_value, abs=1e-10)
+        assert current["df"] == row.clusters - 1
+        assert current["p"] == pytest.approx(2 * stats.t.sf(statistic, current["df"]))
+        robustness_evidence.append({
+            "term": row.term, "results_cluster_t_p": current["p"],
+            "sample_filter": row.sample_filter,
+            "n": int(row.nobs),
+            "clusters": int(row.clusters),
+            "estimate": float(row.estimate),
+            "se": float(row.std_error),
+            "legacy_normal_p": float(row.p_value),
+            "significant_at_5pct": bool(row.p_value < 0.05),
+            "source_sha256": hashlib.sha256(robustness_path.read_bytes()).hexdigest(),
+        })
+    evidence["outflow_robustness_reference"] = robustness_evidence
     (outputs_root / "historical-irs-comparison.json").write_text(
         json.dumps(evidence, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
     )

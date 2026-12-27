@@ -99,14 +99,14 @@ controls and sensitivity). Run from the repo with `PYTHONPATH=.` and
 The overdose run used 500 rank-51–150 plus 250 top-50 rows. Only 2020
 and 2022–2025 feed the study. Current category results match the retained screen.
 
-Recipe parity is not established: the rank recipe builds an input panel, not
-the poverty model, overdose lag specifications, or category correlations;
-PIT/rent also lacks a demonstrated exact recipe replacement. Next: (1) compare
-poverty's candidate exact sample keys and model outputs with the retained
-report; (2) verify the reconstructed 100-MSA sample by key; (3) define recipe
-contracts for cohort, years, vintages, allocation, filters, row counts and
-tolerances, then preflight and compare outputs. Keep unavailable retained files
-explicit as comparison limits. Evidence: `$RUN_ROOT/trials.log`,
+The [subsequent CLI comparisons](../docs/historical-comparison.md#expanded-private-replay)
+check poverty sample membership and seven estimates, the overdose lag
+models, category correlations and the top-50 contract-rent endpoints.
+The 2010 and 2020 panel rebuild matches all 100 retained rows before
+the recipe adds metadata. Preserve the distinction between these
+endpoints and the annual CoC study through 2019.
+
+Original baseline evidence includes `$RUN_ROOT/trials.log`,
 `build_overdose_lag_panel.json`, `overdose_hic_category_correlations.json`,
 `top50_msa_nonpr_coc_pit_contract_rent_2010_2020/`, and
 `build_poverty_longitudinal_panel.error`. Rank-source panel and manifest:

@@ -467,6 +467,27 @@ class CorrelationAnalysis(AnalysisBase):
     method: Literal["correlation"]
     columns: list[StrictStr] = Field(min_length=2)
     kind: Literal["pearson", "spearman"] = "pearson"
+    partial_controls: list[StrictStr] = Field(default_factory=list)
+
+    @field_validator("columns", "partial_controls")
+    @classmethod
+    def validate_correlation_columns(cls, values: list[str]) -> list[str]:
+        if any(not value.strip() for value in values):
+            raise ValueError("correlation columns must be non-empty names")
+        if len(set(values)) != len(values):
+            raise ValueError("correlation columns must be unique")
+        return values
+
+    @model_validator(mode="after")
+    def validate_partial_controls(self) -> CorrelationAnalysis:
+        overlap = sorted(set(self.columns).intersection(self.partial_controls))
+        if overlap:
+            raise ValueError(
+                f"partial controls must be distinct from correlation columns: {overlap}"
+            )
+        if self.kind == "spearman" and self.partial_controls:
+            raise ValueError("partial controls are supported only for Pearson correlation")
+        return self
 
     @model_validator(mode="after")
     def reject_weighted_correlation(self) -> CorrelationAnalysis:

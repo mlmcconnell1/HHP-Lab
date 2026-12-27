@@ -135,29 +135,40 @@ reference parquet are below 1e-10. The shift from normal to cluster-t tails
 changes no 5% decisions. For example, in the joint state-by-year model the
 inflow term moves from p=.04051 to .04243. The separate outflow model
 moves from .000073 to .000118, so a claim at .0001 would change.
-The historical outflow robustness family still requires separate comparison.
+The six outflow sensitivity samples also passed locked CLI replay. All
+12 terms match on keys, estimates and standard errors, with no changes
+at .05. The pooled levels and differences reproduce exactly.
 
 Each of the five rent-growth regressions uses the same 281 observations
 from 106 metros in 2016–2018. The first model represents year effects with
 explicit 2017 and 2018 indicators and an intercept. The others absorb year
 effects. Their ordered R² values round to .067, .242, .492, .526 and .589.
-Results omits adjusted R². Computing it independently with the rank of
-the complete design reproduces the retained values, including .554281
-for the last model. See coclab-e5g8g.47.
+Results now records adjusted R² using complete design ranks 3, 4, 11,
+18 and 23. The five values round to .060688, .233319, .473272, .495783
+and .554281. The retained coverage table also matches.
 
 Both checks compare exact included keys and verify the bundles offline.
-They use prepared frames. Assembly of the source panels, coverage reports
-and upstream provenance still need end-to-end recipe verification.
+The [private CLI checks](../docs/historical-comparison.md#expanded-private-replay)
+bind the prepared frames to their immediate sources. See the original
+baseline manifests for earlier preparation and exclusions.
+
+## Supply instrument check
+
+On the same 50 long differences for 2015–2025, omitting population
+growth gives a first-stage loading of .022062 and F of 2.4489. Restoring
+the documented control yields .091326 and 17.4740. Independent OLS
+confirms the loading and F. The ratio of reduced-form to first-stage
+coefficients confirms the recipe slope of .947568. This rounds to .948,
+while the report gives .949. The Anderson–Rubin grid includes zero
+(p about .61). The slope difference remains unresolved. This check
+does not validate the larger cohort or the first-difference models.
 
 ## Exact next steps
 
 1. Rerun historical IV specifications with the [approved replacement panels](../docs/historical-baselines.md#approved-replacement-baselines). Compare exact samples, estimates, standard errors, first-stage diagnostics and AR sets with the retained report. Preserve the earlier missing-file attempt separately.
 2. Retain the separate population-control and count-precision sensitivity checks for the core rent study.
-3. Verify the remaining IRS outflow checks, rent-growth coverage and adjusted R² report, and source lineage from the CLI.
+3. Reconcile the original top-150 sample of 136 with the reconstructed 146 before interpreting its IV estimate.
 4. Keep raw inputs, numerical tables, manifests, and hashes under the private output root. Publish only reviewed qualitative status here; follow the manifest and regeneration conventions in `docs/historical-baselines.md`.
 
-No workflow in this note is certified byte-for-byte equivalent. IRS and R²
-match the documented rounded claims; core rent shock has measured
-discrepancies; supply-IV candidate panels now build, while estimation parity
-remains unverified. Exact recipe parity also remains unverified for all four
-studies.
+IRS and R² reproduce the documented rounded claims. The core rent
+comparison and supply estimates retain the qualifications above.

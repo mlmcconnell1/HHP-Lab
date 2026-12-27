@@ -91,6 +91,17 @@ def test_resolved_regression_returns_valid_rows_and_exact_design_evidence(
     assert result.regression_fit["sample_source"] == "main_group"
     assert result.regression_fit["n"] == len(sample.row_keys)
     assert result.regression_fit["absorbed"] == list(fixed_effects)
+    fit = result.regression_fit
+    if fit["r2"] is None:
+        assert fit["adjusted_r_squared"] is None
+        assert fit["adjusted_r_squared_status"] == "not_evaluated"
+        assert fit["adjusted_r_squared_reason"] == fit["r2_reason"]
+    else:
+        assert fit["adjusted_r_squared_status"] == "evaluated"
+        assert fit["adjusted_r_squared_reason"] is None
+        assert fit["adjusted_r_squared"] == pytest.approx(
+            1 - (1 - fit["r2"]) * (fit["n"] - 1) / fit["df_resid"]
+        )
 
     evidence = result.design_evidence["main@base"]
     assert evidence["sample_group"] == "main_group"
@@ -125,6 +136,32 @@ def test_resolved_regression_rejects_changed_sample_identity(resolved_sample, mo
             fixed_effects=("geo_id", "year"),
             weights="weight",
         )
+
+
+def test_resolved_regression_rejects_redundant_predictor(resolved_sample):
+    resolved_sample.frame["x_copy"] = resolved_sample.frame["x"]
+    with pytest.raises(AnalysisError, match="rank_deficient"):
+        regression.regress_resolved_frame(
+            resolved_sample,
+            analysis="main",
+            outcome="y",
+            predictors=("x", "x_copy"),
+        )
+
+
+def test_adjusted_r_squared_is_explicitly_unavailable_for_constant_outcome(resolved_sample):
+    resolved_sample.frame["y"] = 1.0
+    result = regression.regress_resolved_frame(
+        resolved_sample,
+        analysis="constant",
+        outcome="y",
+        predictors=("x",),
+    )
+
+    assert result.regression_fit["r2"] is None
+    assert result.regression_fit["adjusted_r_squared"] is None
+    assert result.regression_fit["adjusted_r_squared_status"] == "not_evaluated"
+    assert result.regression_fit["adjusted_r_squared_reason"] == "zero_total_sum_squares"
 
 
 def test_resolved_regression_rejects_estimator_row_count_change(resolved_sample, monkeypatch):

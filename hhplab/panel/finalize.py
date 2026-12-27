@@ -98,6 +98,8 @@ _PANEL_DTYPE_SPEC: dict[str, str | type] = {
     "laus_vintage_used": "string",
 }
 
+_PIT_INTEGER_COLUMNS = {"pit_total", "pit_sheltered", "pit_unsheltered"}
+
 
 # ---------------------------------------------------------------------------
 # Boundary-change detection
@@ -189,6 +191,19 @@ def _apply_dtype_spec(df: pd.DataFrame) -> pd.DataFrame:
     for col, dtype in _PANEL_DTYPE_SPEC.items():
         if col not in df.columns:
             continue
+        if col in _PIT_INTEGER_COLUMNS:
+            numeric_values = pd.to_numeric(df[col], errors="coerce")
+            fractional = numeric_values.notna() & numeric_values.mod(1).ne(0)
+            if fractional.any():
+                # Allocated PIT counts can be fractional. Preserve their full
+                # values and nulls instead of silently truncating them.
+                try:
+                    df[col] = df[col].astype("Float64")
+                except (ValueError, TypeError):
+                    # Match the existing failed-cast behavior: retain the
+                    # original values rather than coercing invalid text to NA.
+                    logger.debug("Could not cast %s to Float64", col)
+                continue
         try:
             df[col] = df[col].astype(dtype)
         except (ValueError, TypeError):

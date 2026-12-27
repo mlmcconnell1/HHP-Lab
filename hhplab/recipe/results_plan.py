@@ -1117,7 +1117,7 @@ def _apply_substitutions(
     # names, statistic names, and report labels remain literal.
     fields = {
         "outcome", "predictors", "controls", "endogenous", "instruments",
-        "weights", "fixed_effects", "columns", "by",
+        "weights", "fixed_effects", "columns", "by", "partial_controls",
     }
     for field in fields:
         if field in data:
@@ -1150,7 +1150,9 @@ def _apply_substitutions(
 def _term_columns(analysis: AnalysisSpec) -> list[str]:
     if isinstance(analysis, RegressionAnalysis):
         return [analysis.outcome, *analysis.predictors, *analysis.controls]
-    if isinstance(analysis, (DescriptiveAnalysis, CorrelationAnalysis)):
+    if isinstance(analysis, CorrelationAnalysis):
+        return [*analysis.columns, *analysis.partial_controls]
+    if isinstance(analysis, DescriptiveAnalysis):
         return list(analysis.columns)
     if isinstance(analysis, LaggedAssociationAnalysis):
         return [analysis.outcome, *analysis.predictors]
@@ -1348,6 +1350,7 @@ def _same_row_membership(
         "outcome",
         "predictors",
         "controls",
+        "partial_controls",
         "endogenous",
         "instruments",
         "fixed_effects",
@@ -1474,8 +1477,8 @@ def _required_columns(
             columns.append(analysis.weights)
             weights.append(analysis.weights)
     elif isinstance(analysis, CorrelationAnalysis):
-        numeric = list(analysis.columns)
-        columns.extend(analysis.columns)
+        numeric = _term_columns(analysis)
+        columns.extend(numeric)
     elif isinstance(analysis, LaggedAssociationAnalysis):
         numeric = [analysis.outcome, *analysis.predictors]
         columns.extend(numeric)
@@ -1676,6 +1679,7 @@ def _variant_changes_group_membership(
             "outcome",
             "predictors",
             "controls",
+            "partial_controls",
             "fixed_effects",
         )
         for path in membership_paths:
@@ -1835,6 +1839,7 @@ def _same_membership_fields(base: AnalysisSpec, planned: AnalysisVariantPlan) ->
         "input",
         "sample",
         "weights",
+        "partial_controls",
         "outcome",
         "predictors",
         "controls",

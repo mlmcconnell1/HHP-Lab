@@ -114,6 +114,9 @@ RESULT_ROWS = {
             "r2_within_status": "evaluated",
             "r2_within_reason": None,
             "absorbed": ["year"],
+            "adjusted_r_squared": 0.2666666666666667,
+            "adjusted_r_squared_status": "evaluated",
+            "adjusted_r_squared_reason": None,
         }
     ],
     "descriptive_stats": [
@@ -136,6 +139,12 @@ RESULT_ROWS = {
             "col_b": "y",
             "kind": "pearson",
             "r": 0.2,
+            "partial_controls": [],
+            "control_rank": 0,
+            "df": 10,
+            "p": 0.53313536,
+            "p_status": "evaluated",
+            "p_reason": None,
             "n": 12,
             "status": "evaluated",
             "reason": None,

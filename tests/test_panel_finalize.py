@@ -186,6 +186,61 @@ class TestFinalizePanel:
         assert panel["pit_unsheltered"].dtype == "Int64"
         assert panel["weighting_method"].dtype == object  # str
 
+    @pytest.mark.parametrize(
+        "column,values,expected_dtype",
+        [
+            ("pit_total", [1.0, 2.0], int),
+            ("pit_sheltered", [1.0, None], "Int64"),
+            ("pit_unsheltered", [None, 2.0], "Int64"),
+        ],
+        ids=["total-integral-floats", "sheltered-null", "unsheltered-null"],
+    )
+    def test_pit_integer_cast_preserves_whole_values_and_nulls(
+        self, column, values, expected_dtype
+    ):
+        """Approved whole-count baselines retain values and nullable semantics."""
+        panel = pd.DataFrame({"coc_id": ["C-500", "C-500"], "year": [2020, 2021], column: values})
+        result = finalize_panel(
+            panel,
+            geo_type="coc",
+            canonical_columns=["coc_id", "year", column],
+            ensure_canonical_columns=False,
+        )
+
+        assert result[column].dtype == expected_dtype
+        for actual, expected in zip(result[column], values, strict=True):
+            if expected is None:
+                assert pd.isna(actual)
+            else:
+                assert actual == int(expected)
+
+    @pytest.mark.parametrize(
+        "column,values",
+        [
+            ("pit_total", [1.9, 2.1]),
+            ("pit_sheltered", [1.9, None]),
+            ("pit_unsheltered", [None, 2.1]),
+        ],
+        ids=["total", "sheltered", "unsheltered"],
+    )
+    def test_fractional_pit_counts_keep_full_values(self, column, values):
+        """Allocated fractions remain exact; whole-count baseline dtypes stay unchanged."""
+        panel = pd.DataFrame({"coc_id": ["C-500", "C-500"], "year": [2020, 2021], column: values})
+
+        result = finalize_panel(
+            panel,
+            geo_type="coc",
+            canonical_columns=["coc_id", "year", column],
+            ensure_canonical_columns=False,
+        )
+
+        assert result[column].dtype == "Float64"
+        for actual, expected in zip(result[column], values, strict=True):
+            if expected is None:
+                assert pd.isna(actual)
+            else:
+                assert actual == expected
+
     def test_fills_missing_canonical_columns(self):
         df = pd.DataFrame({
             "coc_id": ["C-500"],

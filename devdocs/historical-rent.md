@@ -52,12 +52,12 @@ It independently reproduced the same three lead estimates, p-values and
 
 ## Recipe parity and next steps
 
-Module execution does not establish recipe parity. Encode each workflow's
-windows, transforms, joins, FE ladder, clustering, sample rules, summaries,
-and outputs in version 2 Results recipes. Declare the rebuilt panel and HIC
-rollups as inputs; retain QCEW county aggregation and post-rollup wage
-derivation. Verify BPS lead sample keys, then compare recipe schemas, rows,
-estimates, and provenance. Preserve BPS PPI input and coverage diagnostics.
+The [prepared Results replay](../docs/historical-comparison.md#expanded-private-replay)
+verified exact BPS lead keys, estimates and standard errors across the
+extended window. Cluster-t inference with 130 degrees of freedom leaves
+all three associations above .05. Preserve the BPS PPI input and coverage
+diagnostics. QCEW retains county aggregation and post-rollup wage
+derivation before the 18-model recipe comparison.
 
 For shared regeneration procedure see `docs/historical-baselines.md`. Use a
 fresh private `$RUN_ROOT`; record revision, input hashes, vintages, command,

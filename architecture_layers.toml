@@ -167,7 +167,7 @@ plan = "results-recipe-v2"
 baseline_commit = "900a29f9891f949bef5aaae354f4055b01033497"
 intent_file = ".elements/elements.working-intent.jsonl"
 reconcile_request = ".elements/plans/results-recipe-v2.reconcile.json"
-final_pin = ".elements/plans/prepared-panel.pin-receipt.json"
+final_pin = ".elements/plans/historical-inference.pin-receipt.json"
 bead_map = ".elements/plans/results-recipe-v2.bead-map.jsonl"
 bead_export = ".beads/issues.jsonl"
 
@@ -398,7 +398,7 @@ bead_export = ".beads/issues.jsonl"
 [results_publication]
 plan = "results-publication"
 reconcile_request = ".elements/plans/results-publication.reconcile.json"
-final_pin = ".elements/plans/prepared-panel.pin-receipt.json"
+final_pin = ".elements/plans/historical-inference.pin-receipt.json"
 
 [results_publication.elements]
 "intent:results-publication:publication_schema" = { path = "hhplab/schema/publication.py", kind = "semantic/module", parent = "intent:results-v2:schema", layer = "contracts", change = "new", bead = "coclab-results-publication-qwqse.3" }

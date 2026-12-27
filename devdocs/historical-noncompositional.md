@@ -45,10 +45,10 @@ The private evidence JSON includes exact input and bundle digests, the plan
 digest, and term-level p-value comparisons. It stays under the private output
 root and is not included in this repository.
 
-## Limits
+## Scope of verification
 
-The comparison uses the regenerated historical robustness regression parquet
-for each of the four fixed-effect specifications. The bundle
-verifies with integrity and reproducibility both passing. The broader
-panel-preparation pipeline and the other exploratory model families are not
-covered by this roundtrip.
+The expanded comparison checks the rebuilt levels and first differences
+against the retained tables. The primary and robustness files together
+cover 12 models and 30 terms. The same keys, slopes and standard errors
+survive replay. Switching from normal to cluster-t inference changes no
+5% decisions among those terms. See the [private replay instructions](../docs/historical-comparison.md#expanded-private-replay).

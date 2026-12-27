@@ -858,6 +858,9 @@ REGRESSION_FIT_COLUMNS = (
     "r2_within_status",
     "r2_within_reason",
     "absorbed",
+    "adjusted_r_squared",
+    "adjusted_r_squared_status",
+    "adjusted_r_squared_reason",
 )
 DESCRIPTIVE_STATS_COLUMNS = (
     "analysis",
@@ -879,6 +882,12 @@ CORRELATION_COLUMNS = (
     "n",
     "status",
     "reason",
+    "partial_controls",
+    "control_rank",
+    "df",
+    "p",
+    "p_status",
+    "p_reason",
 )
 LAGGED_ASSOCIATIONS_COLUMNS = (
     "analysis",
@@ -899,7 +908,7 @@ def _columns(names: Sequence[str], *, nullable: Iterable[str] = ()) -> tuple[Col
 
 
 def _column_type(name: str) -> str:
-    if name in {"n", "lag", "n_clusters", "design_rank", "k_dof", "df_resid"}:
+    if name in {"n", "lag", "n_clusters", "design_rank", "k_dof", "df_resid", "control_rank"}:
         return "integer"
     if name in {
         "estimate",
@@ -911,12 +920,13 @@ def _column_type(name: str) -> str:
         "p",
         "r2",
         "r2_within",
+        "adjusted_r_squared",
         "value",
         "r",
         "correlation",
     }:
         return "number"
-    if name == "absorbed":
+    if name in {"absorbed", "partial_controls"}:
         return "string_array"
     return "string"
 
@@ -930,7 +940,10 @@ RESULT_TABLE_SCHEMAS: Mapping[str, ResultTableSchema] = {
         "regression_fit",
         _columns(
             REGRESSION_FIT_COLUMNS,
-            nullable={"n_clusters", "r2", "r2_reason", "r2_within", "r2_within_reason"},
+            nullable={
+                "n_clusters", "r2", "r2_reason", "r2_within", "r2_within_reason",
+                "adjusted_r_squared", "adjusted_r_squared_reason",
+            },
         ),
     ),
     "descriptive_stats": ResultTableSchema(
@@ -939,7 +952,7 @@ RESULT_TABLE_SCHEMAS: Mapping[str, ResultTableSchema] = {
     ),
     "correlations": ResultTableSchema(
         "correlations",
-        _columns(CORRELATION_COLUMNS, nullable={"r", "reason"}),
+        _columns(CORRELATION_COLUMNS, nullable={"r", "reason", "df", "p", "p_reason"}),
     ),
     "lagged_associations": ResultTableSchema(
         "lagged_associations",
@@ -1060,9 +1073,10 @@ def _validate_row_status(table_name: str, row: Mapping[str, Any], *, row_number:
         "regression_fit": (
             ("r2", "r2_status", "r2_reason"),
             ("r2_within", "r2_within_status", "r2_within_reason"),
+            ("adjusted_r_squared", "adjusted_r_squared_status", "adjusted_r_squared_reason"),
         ),
         "descriptive_stats": (("value", "status", "reason"),),
-        "correlations": (("r", "status", "reason"),),
+        "correlations": (("r", "status", "reason"), ("p", "p_status", "p_reason")),
         "lagged_associations": (("correlation", "status", "reason"),),
     }.get(table_name, ())
     for value_name, status_name, reason_name in status_columns:
@@ -1085,6 +1099,16 @@ def _validate_row_status(table_name: str, row: Mapping[str, Any], *, row_number:
             raise ResultContractError(
                 f"{table_name} row {row_number}: invalid {status_name} {status!r}"
             )
+    if table_name == "correlations":
+        controls = row["partial_controls"]
+        if len(set(controls)) != len(controls) or row["control_rank"] > len(controls):
+            raise ResultContractError("invalid correlation controls or control rank")
+        if row["p"] is not None and (
+            row["kind"] != "pearson" or row["r"] is None
+            or row["control_rank"] != len(controls)
+            or row["df"] != row["n"] - 2 - row["control_rank"]
+        ):
+            raise ResultContractError("correlation p needs an evaluated Pearson r and valid df")
     if table_name == "regression_estimates":
         if row["ci_lo"] is None or row["ci_hi"] is None:
             if row["inference_method"] != "wild_cluster_bootstrap":

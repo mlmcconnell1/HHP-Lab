@@ -1,0 +1,491 @@
+{
+  "schema_version": "elements.working-intent.import.request/1.0",
+  "elements": [
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:analysis_dispatch",
+      "revision_id": "revision:results-v2:analysis_dispatch:7",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:executor",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "analysis_dispatch",
+      "repo_relative_path": "hhplab/recipe/executor/analyses.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema",
+          "hhplab.recipe.results_plan"
+        ],
+        "extension_specs": [
+          "docs/recipe-site-universe-contract.md"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Dispatch WCR, weighted summaries and lagged associations with frame identity checks.",
+        "phase_3_responsibility": "Dispatch IV estimation on one resolved frame and return structured inference evidence without filtering.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Dispatch resolved plans without changing rows. Preserve analysis evidence including bootstrap components and ordered roster identity for replay.",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Propagate correlation controls to the resolved-sample estimator without dropping additional keys.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:correlation",
+      "revision_id": "revision:results-v2:correlation:2",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "correlation",
+      "repo_relative_path": "hhplab/analysis/correlation.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "plan": "results-recipe-v2",
+        "responsibility": "Resolved-frame listwise Pearson/Spearman, no silent sample changes; preserve path API.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Fit listwise partial Pearson correlations with explicit control rank and two-sided inference. Preserve existing path API and report unsupported states.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:estimation",
+      "revision_id": "revision:results-v2:estimation:4",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "estimation",
+      "repo_relative_path": "hhplab/analysis/estimation.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.analysis"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_3_responsibility": "Check identification and calculate IV fits, first-stage statistics and degrees of freedom.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Fit OLS and WLS and compute covariance and term-specific inference including CR2 and CV3. Preserve the independent 2SLS interface.",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Supply full design rank evidence for adjusted R-squared on the exact estimation sample.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:regression",
+      "revision_id": "revision:results-v2:regression:5",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "regression",
+      "repo_relative_path": "hhplab/analysis/regression.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "extend",
+        "dependency_allowlist": [
+          "hhplab.analysis",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Expose seeded WCR inversion and interval statuses on resolved regression frames.",
+        "phase_3_responsibility": "Fit structural and first-stage models on the resolved row keys with shared fixed effects and explicit covariance.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Preserve resolved sample identities through regression and expose term-specific inference and complete confidence set evidence without bridging rejected ranges.",
+        "revision_reason": "coclab-sdn9q and coclab-c4goc, HF-Analysis inference and replay",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Emit adjusted R-squared from full fitted design rank with explicit availability status. Preserve analysis identity and model order.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:result_contracts",
+      "revision_id": "revision:results-v2:result_contracts:5",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:schema",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "results",
+      "repo_relative_path": "hhplab/schema/results.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.schema"
+        ],
+        "layer": "contracts",
+        "phase": 1,
+        "phase_2_responsibility": "Define typed lag rows, WCR metadata, figure and weighted summary capabilities.",
+        "phase_3_responsibility": "Validate stable addresses for IV evidence, stacked models, grid coordinates and dependency records.",
+        "plan": "results-recipe-v2",
+        "publication": {
+          "change": "extend",
+          "dependency_allowlist": [],
+          "implementation_bead": "coclab-results-publication-qwqse.2",
+          "phase": "A",
+          "plan": "results-publication",
+          "plan_bead": "coclab-results-publication-qwqse.1",
+          "responsibility": "Keep the results manifest and findings contracts compatible with Phase 1 while accepting bundle format 1.1 and integrity-inventoried permissions.json."
+        },
+        "responsibility": "Versioned bundle, result, status, sample and findings wire contracts; dependency-free of application modules.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Validate extended correlation and adjusted R-squared statistics, including explicit undefined states.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:result_planner",
+      "revision_id": "revision:results-v2:result_planner:9",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:recipe",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "result_planner",
+      "repo_relative_path": "hhplab/recipe/results_plan.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.recipe",
+          "hhplab.schema",
+          "hhplab.results.bands",
+          "hhplab.geographies.coc.coc_validate"
+        ],
+        "extension_specs": [
+          "docs/recipe-site-universe-contract.md"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Resolve weights, lag inputs, cluster and figure references without estimation.",
+        "phase_3_responsibility": "Resolve IV inputs, stack and grid identities, stable topological order, exact panel dependencies and transitive hashes.",
+        "plan": "results-recipe-v2",
+        "prepared_panel": {
+          "bead": "coclab-e5g8g.43",
+          "evidence": "docs/historical-comparison.md",
+          "responsibility": "Bind input, parent and preparation fingerprints into the build specification and lock identity. Retain contributing source IDs for permissions. Distinguish contract checks from availability of private inputs."
+        },
+        "responsibility": "Resolve panel references, overrides, substitutions, groups, dependency graph, component identities and static preflight, including explicit site-year auxiliary panel dependencies and key contracts; delegate numerical readiness.",
+        "revision_reason": "coclab-gl6pz approved provisional population baseline and exact frozen-site reference joins",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Keep controls as analysis dependencies, lock fit inputs and retain model declaration order.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:results_runner",
+      "revision_id": "revision:results-v2:results_runner:8",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "runner",
+      "repo_relative_path": "hhplab/results/runner.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.recipe",
+          "hhplab.analysis",
+          "hhplab.results",
+          "hhplab.storage",
+          "hhplab.schema"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Carry exact samples, figure dependencies and WCR execution evidence into bundles.",
+        "phase_3_responsibility": "Execute the dependency graph and persist sample, model and IV evidence with transitive lineage.",
+        "plan": "results-recipe-v2",
+        "prepared_panel": {
+          "bead": "coclab-e5g8g.43",
+          "evidence": "docs/historical-comparison.md",
+          "responsibility": "Carry validated per-column sources and preparation evidence through persisted panels, permissions, citations and bundle creation. Reject stale or missing bindings at execution. Keep study preparation outside the CLI."
+        },
+        "publication": {
+          "change": "extend",
+          "dependency_allowlist": [],
+          "implementation_bead": "coclab-results-publication-qwqse.2",
+          "phase": "A",
+          "plan": "results-publication",
+          "plan_bead": "coclab-results-publication-qwqse.1",
+          "responsibility": "Pass the run-time source terms, their registry/catalog origin and redistribution evidence, artifact lineage, annotations and override flags to BundleWriter so permissions.json records the exact policy inputs used for the immutable bundle."
+        },
+        "responsibility": "Own end-to-end build, masks/derive, samples, readiness, dispatch, findings, bundle and ledger lifecycle; materialize frozen whole-CoC site outcomes then attach explicitly declared MSA/year auxiliary panels with source fingerprints, strict keys, match policy and exact annotation propagation. Restore missing native measure metadata only from registered canonical contracts while preserving explicit caller declarations; apply the same registry resolver to newly assembled site panels.",
+        "revision_reason": "coclab-vzash: native source panels must support approved RTS composite and endpoint derives",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Retain correlation controls in model input lineage and replay the extended results.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:samples",
+      "revision_id": "revision:results-v2:samples:4",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:analysis",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "samples",
+      "repo_relative_path": "hhplab/analysis/sample.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.schema",
+          "hhplab.analysis.contracts"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Preserve ordered exclusions for descriptive weights and lag inputs.",
+        "phase_3_responsibility": "Intersect named upstream membership by exact keys while retaining exclusions and annotation dependencies.",
+        "plan": "results-recipe-v2",
+        "responsibility": "Resolve exact membership and ordered exclusions, group unions, iterative removals and inference-only base reuse; readiness owns numerical validation.",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Include declared controls in the sample requirements and retain the reasons for excluded rows.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:v2_schema",
+      "revision_id": "revision:results-v2:v2_schema:8",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:recipe",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "schema_results",
+      "repo_relative_path": "hhplab/recipe/schema_results.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.recipe.recipe_schema",
+          "hhplab.schema"
+        ],
+        "extension_specs": [
+          "docs/recipe-site-universe-contract.md"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Validate closed weighted descriptive, lag, WCR and result figure specifications.",
+        "phase_3_responsibility": "Validate list-valued IV roles, named stacks and bounded grids, and typed upstream sample references without estimation.",
+        "plan": "results-recipe-v2",
+        "publication": {
+          "change": "extend",
+          "dependency_allowlist": [
+            "hhplab.schema.publication"
+          ],
+          "implementation_bead": "coclab-results-publication-qwqse.3",
+          "phase": "A",
+          "plan": "results-publication",
+          "plan_bead": "coclab-results-publication-qwqse.1",
+          "responsibility": "Add the optional closed-vocabulary FindingBand.public_verdict and validate its allowed values; for published findings require every band verdict and require no_meaningful_effect to use an explicit equivalent_to-zero condition with a positive resolved margin. Unset verdicts remain absent from the canonical findings hash payload so existing lock identities remain stable."
+        },
+        "responsibility": "Validate RecipeV2 closed sections and build composition, including explicit MSA/year auxiliary panel bindings with selected columns and required-match policy for frozen whole-CoC site-year outcomes; no statistical algorithms.",
+        "revision_reason": "coclab-gl6pz approved provisional population baseline and exact frozen-site reference joins",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Validate opt-in partial correlations and their declared controls.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    },
+    {
+      "schema_version": "elements.intent-element/8.0",
+      "record_type": "intent_element",
+      "intent_element_id": "intent:results-v2:verify",
+      "revision_id": "revision:results-v2:verify:10",
+      "lifecycle": "working",
+      "project_id": "project:HHP-Lab",
+      "parent_id": "intent:results-v2:results",
+      "explicit_root": false,
+      "kind": "semantic/module",
+      "observed_kind": "file",
+      "name": "verify",
+      "repo_relative_path": "hhplab/results/verify.py",
+      "language": "python",
+      "scope": {},
+      "tombstone": false,
+      "content": {
+        "acceptance_policy": "results-v2-architecture-conformance-v1",
+        "change": "new",
+        "dependency_allowlist": [
+          "hhplab.schema",
+          "hhplab.recipe",
+          "hhplab.analysis",
+          "hhplab.results",
+          "hhplab.storage"
+        ],
+        "extension_specs": [
+          "docs/recipe-site-universe-contract.md"
+        ],
+        "layer": "application",
+        "phase": 1,
+        "phase_2_responsibility": "Check environment, seeded inversion, lagged rows and figure integrity on replay.",
+        "phase_3_responsibility": "Verify graph bindings, effective identities and IV evidence through offline replay, including partial and tampered inputs.",
+        "plan": "results-recipe-v2",
+        "prepared_panel": {
+          "bead": "coclab-e5g8g.43",
+          "evidence": "docs/historical-comparison.md",
+          "responsibility": "Verify portable prepared-input identities, source mappings and preparation evidence during offline replay. Distinguish declared parent identities from parent bytes independently verified at build time. Never report unavailable evidence as a verified upstream source."
+        },
+        "publication": {
+          "change": "extend",
+          "dependency_allowlist": [],
+          "implementation_bead": "coclab-results-publication-qwqse.2",
+          "phase": "A",
+          "plan": "results-publication",
+          "plan_bead": "coclab-results-publication-qwqse.1",
+          "responsibility": "Validate permissions.json as part of bundle integrity and expose its verified record through BundleContents. Preserve Phase 1 replay identity, sample comparison and status precedence."
+        },
+        "responsibility": "Integrity-first bundled-input replay using shared execution services without upstream build or ledger side effects; include explicit auxiliary MSA/year site-panel dependencies and fingerprints when detecting withheld inputs; preserve exact sample comparison and tolerance/status precedence.",
+        "revision_reason": "coclab-gl6pz: account for auxiliary MSA RTS and covariate sources in bundled replay dependencies",
+        "source_spec": "docs/results-recipe-spec_2.md",
+        "historical_inference": {
+          "beads": [
+            "coclab-e5g8g.46",
+            "coclab-e5g8g.47"
+          ],
+          "responsibility": "Verify portable correlation and fit metadata and numeric results, preserving sample and model identity.",
+          "evidence": "docs/historical-comparison.md"
+        }
+      },
+      "recorded_at": "2026-12-27T01:02:57Z"
+    }
+  ]
+}

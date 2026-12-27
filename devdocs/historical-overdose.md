@@ -43,13 +43,14 @@ and requires two consecutive one-year intervals for the difference models.
 | Previous observed levels | .08442 | .63372 |
 | Adjacent first differences | .07031 | .51964 |
 
-None reaches 5% with Results cluster t inference. The remaining upstream
-assembly check is tracked in `coclab-e5g8g.16`.
+None reaches 5% with Results cluster t inference. The upstream assembly and
+prepared-panel replay are covered together by `tests/test_historical_overdose_panel.py`.
 
 ## Lag eligibility and sensitivity
 
 The [original screen](overdose_homelessness_lag_screen.md) distinguishes
-previous observations from adjacent years. In the B2020 candidate root,
+previous observations from adjacent years. In the approved reconstructed
+B2020 input root,
 the levels artifact has 750 unique MSA-years for 2020 and 2022–25. A key
 intersection with the same MSA at year minus one reproduces the 450 FD
 keys exactly (2023–25). Requiring a second adjacent predecessor leaves
@@ -96,3 +97,53 @@ HHPLAB_HISTORICAL_OVERDOSE_OUTPUTS="$(mktemp -d)/overdose" \
 
 The regular test skips unless both private paths are explicitly set. Its output
 root must be empty so the ledger and bundle remain isolated from prior runs.
+
+## Panel rebuild and prepared-panel CLI
+
+`tests/test_historical_overdose_panel.py` replays the historical builder with
+the approved source panel and retained HIC rollups and compares rebuilt levels
+and FD tables to the retained artifacts by sorted keys, retained columns,
+values, and dtypes. The current builder adds the derived `primary_state`
+column, the sole schema addition relative to the retained panel. It requires a
+fresh mode-0700 output directory; source and retained inputs are read-only.
+The same test then binds its rebuilt levels directly through the existing
+`prepared_panel` regression helper and CLI, checking all four exact model
+samples and focal estimates against retained model outputs. No staged panel
+overlay is part of the regression test.
+
+```sh
+umask 077
+trial=$(mktemp -d "$HOME/HHP-Output/overdose-XXXXXXXX")
+env OPENBLAS_NUM_THREADS=1 \
+  HHPLAB_OUTPUT_ROOT="$trial" \
+  HHPLAB_HISTORICAL_VINTAGE_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2" \
+  HHPLAB_HISTORICAL_LAG_OUTPUTS="$trial/test" \
+  .venv/bin/pytest -q tests/test_historical_overdose_panel.py
+```
+
+The test writes `rebuild-evidence.json` with retained and rebuilt output
+digests, and the Results helper writes its private lock, bundle, permission
+lineage, and verification artifacts beneath the same fresh root. The regression
+helper checks the declared source permissions and `bundle-metadata` lineage.
+Parquet container
+bytes may vary with provenance timestamps, so comparison is on the complete
+retained logical tables and dtypes. The test checks mode 0700 on the output
+root and mode 0600 on the rebuilt Parquet files; the Results helper checks its
+permission declarations and offline verification. Record elapsed time from pytest.
+Private output directories contain historical study data; keep them private.
+
+The separate pooled HIC category correlation is about **0.46**. It describes a
+downstream association between HIC bed rates and overdose rates, not a PSH lag
+coefficient or one of the four lag regression results. Keep its sample and
+claim separate from the lag panel estimates.
+
+The [private replay](../docs/historical-comparison.md#expanded-private-replay)
+first reconciled the rebuilt levels and differences with the retained
+tables. The retained levels digest in `LAG/rebuild-evidence.json` matches
+`CORRfinal/overdose/inputs/parent.parquet` exactly
+(`685d009c091bc3d1d7f89b60d6868709d1631e64d603046b80dee6b4948a2245`).
+The correlation step uses the levels once, applies the 80% coverage
+threshold, then selects complete positive pairs for each category.
+The 49 distinct samples cover 35 annual, seven pooled and seven
+population-controlled comparisons. Each matches its retained keys and
+coefficient. The fitted-control correction changes no 5% decisions.

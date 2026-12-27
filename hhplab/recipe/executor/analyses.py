@@ -150,7 +150,10 @@ def execute_analysis(plan: Mapping[str, Any], sample: ResolvedSampleFrame) -> di
                 table_name = "descriptive_stats"
             elif method == "correlation":
                 table = correlate_resolved_sample(
-                    sample, **common, kind=spec.get("kind", "pearson")
+                    sample,
+                    **common,
+                    kind=spec.get("kind", "pearson"),
+                    partial_controls=spec.get("partial_controls", ()),
                 )
                 table_name = "correlations"
             if "row_keys" not in table.attrs:

@@ -89,11 +89,19 @@ def test_undefined_cells_remain_explicit_in_both_table_formats():
         "n": 2,
         "status": "not_evaluated",
         "reason": "constant_input",
+        "partial_controls": [],
+        "control_rank": 0,
+        "df": None,
+        "p": None,
+        "p_status": "not_evaluated",
+        "p_reason": "constant_input",
     }
     files = render_tables({"correlations": [row]})
     assert files["correlations.csv"].decode() == (
-        "analysis,variant,col_a,col_b,kind,r,n,status,reason\n"
-        "a,base,x,y,pearson,Not evaluated,2,not_evaluated,constant_input\n"
+        "analysis,variant,col_a,col_b,kind,r,n,status,reason,"
+        "partial_controls,control_rank,df,p,p_status,p_reason\n"
+        "a,base,x,y,pearson,Not evaluated,2,not_evaluated,constant_input,"
+        "[],0,Not evaluated,Not evaluated,not_evaluated,constant_input\n"
     )
     assert b"Not evaluated" in files["correlations.html"]
     assert b"constant_input" in files["correlations.html"]

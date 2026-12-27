@@ -151,6 +151,65 @@ def _members(frame: pd.DataFrame, required: list[str]) -> set[tuple[str, int]]:
     return set(zip(sample.msa_id.astype(str), sample.year.astype(int), strict=True))
 
 
+def check_fd_screen(
+    project: Path, name: str, parent: Path, models: list[tuple[str, str, tuple, str]],
+    reference: pd.DataFrame, effect_series, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Check annual differences with one fixed effect and MSA-clustered errors."""
+    frame = pd.read_parquet(parent)
+    assert frame["year_gap"].eq(1).all()
+    analyses = []
+    expected = {}
+    measures = set()
+    for model, outcome, predictors, effect in models:
+        if effect != "year":
+            frame[effect] = effect_series(frame, effect)
+        required = [outcome, *predictors, effect]
+        expected[model] = _members(frame, required)
+        measures.update(required)
+        analyses.append({
+            "id": model, "method": "regression", "input": "panels.panel",
+            "sample": {"require": required, "drop_singletons": False},
+            "outcome": outcome, "predictors": list(predictors), "fixed_effects": [effect],
+            "inference": {"method": "clustered", "cluster_by": "geo_id"},
+        })
+    assert set(expected) == set(reference.model)
+    (project / DEFINITIONS).parent.mkdir(parents=True)
+    shutil.copyfile(DEFINITIONS, project / DEFINITIONS)
+    prepared = project / "inputs/base.parquet"
+    prepared.parent.mkdir()
+    source = f"hhplab/{parent.stem}"
+    metadata = _source_metadata(prepared, [(parent, source)], sorted(measures - {"year"}))
+    write_result_parquet(frame, prepared, index=False, extra={"prepared_panel": dict(metadata)})
+    metadata["sha256"] = hashlib.sha256(prepared.read_bytes()).hexdigest()
+    data = _recipe(name, sorted(map(int, frame.year.unique())), analyses, metadata)
+    path = project / "recipe.yaml"
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    monkeypatch.chdir(project)
+    monkeypatch.setenv("HHPLAB_OUTPUT_ROOT", str(project))
+    _cli("check", "--recipe", str(path))
+    _cli("lock", "--recipe", str(path))
+    run = _cli("run", "--private", "--recipe", str(path))
+    assert run["statuses"]["execution_status"] == "complete", run
+    assert run["lock_status"]["status"] == "matched"
+    bundle = Path(run["bundle_path"])
+    report = _cli("verify", str(bundle))
+    assert report["integrity"] == report["reproducibility"] == "pass"
+    assert source in json.loads((bundle / "permissions.json").read_text())["sources"]
+    results = json.loads((bundle / "results/results.json").read_text())
+    estimates = {(r["analysis"], r["term"]): r for r in results["regression_estimates"]}
+    for model, keys in expected.items():
+        sample = pd.read_parquet(bundle / f"samples/{model}@base.parquet")
+        included = sample.loc[sample.included]
+        assert set(zip(included.geo_id.astype(str), included.year, strict=True)) == keys
+    for row in reference.itertuples():
+        observed = estimates[row.model, row.term]
+        assert len(expected[row.model]) == row.nobs
+        assert observed["estimate"] == pytest.approx(row.estimate, rel=1e-8, abs=1e-10)
+        assert observed["se"] == pytest.approx(row.std_error, rel=1e-8, abs=1e-10)
+        assert observed["df"] == row.clusters - 1
+
+
 def test_private_core_rent_fd_prepared_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     vintage = os.environ.get(VINTAGE_ENV)
     outputs = os.environ.get(OUTPUTS_ENV)

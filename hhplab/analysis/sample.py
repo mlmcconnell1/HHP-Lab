@@ -303,6 +303,18 @@ def _normalize_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
     sample_required = _string_list(sample.get("require", []), "sample.require")
     required = list(dict.fromkeys([*required, *sample_required]))
     numeric = _string_list(plan.get("numeric_columns", []), "numeric_columns")
+    effective_spec = plan.get("effective_spec", {})
+    if not isinstance(effective_spec, Mapping):
+        raise SampleResolutionError("effective_spec must be a mapping")
+    if effective_spec.get("method") == "correlation":
+        correlation_columns = _string_list(
+            effective_spec.get("columns", []), "correlation columns"
+        )
+        partial_controls = _string_list(
+            effective_spec.get("partial_controls", []), "partial_controls"
+        )
+        required = list(dict.fromkeys([*required, *correlation_columns, *partial_controls]))
+        numeric = list(dict.fromkeys([*numeric, *correlation_columns, *partial_controls]))
     weights = _string_list(plan.get("weight_columns", []), "weight_columns")
     fixed_effects = _string_list(plan.get("fixed_effects", []), "fixed_effects")
     predicate_columns = _string_list(plan.get("predicate_columns", []), "predicate_columns")
