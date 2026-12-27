@@ -54,7 +54,7 @@ from hhplab.schema.results import (
 # reviewed and added to the measure dictionaries or this narrow structural set.
 NON_MEASURE_COLUMNS = frozenset(
     {
-        "absorbed", "analysis", "analysis_flags", "area_id", "area_name",
+        "analysis", "analysis_flags", "area_id", "area_name",
         "area_type", "areas", "anchor_cbsa", "base_term", "bed_count_sensitivity",
         "bed_count_sensitivity_evidence", "boundary_endpoints_to_review",
         "boundary_residual", "boundary_vintage", "cbsa_code", "ci_hi", "ci_level",
@@ -239,7 +239,10 @@ _RESULT_AGGREGATE_FILES = frozenset(
 _CANONICAL_RESULT_FIELDS = {
     "correlations": frozenset({"partial_controls", "control_rank"}),
     "regression_fit": frozenset(
-        {"adjusted_r_squared", "adjusted_r_squared_status", "adjusted_r_squared_reason"}
+        {
+            "absorbed", "adjusted_r_squared", "adjusted_r_squared_status",
+            "adjusted_r_squared_reason",
+        }
     ),
 }
 _CANONICAL_RESULT_TABLES = {
@@ -248,6 +251,26 @@ _CANONICAL_RESULT_TABLES = {
     "regression_fit.parquet": "regression_fit",
     "fit.csv": "regression_fit",
 }
+_HISTORICAL_REGRESSION_FIT_COLUMNS = (
+    "analysis",
+    "variant",
+    "sample_source",
+    "n",
+    "n_clusters",
+    "design_rank",
+    "k_dof",
+    "df_resid",
+    "r2",
+    "r2_status",
+    "r2_reason",
+    "r2_within",
+    "r2_within_status",
+    "r2_within_reason",
+    "absorbed",
+)
+_REVIEWED_REGRESSION_FE_NAMES = frozenset(
+    {"geography", "year", "geo_id", "area_id"}
+)
 _ADJUSTED_R_SQUARED_REASONS = frozenset(
     {
         "2sls_r_squared_not_reported",
@@ -573,20 +596,25 @@ def _table_schema(path: Path) -> tuple[list[str], bool]:
             is_empty = table.metadata.num_rows == 0
             if not columns:
                 raise ValueError("Parquet has no columns")
+            allowed_list = None
+            if path.name == "regression_fit.parquet" and tuple(columns) in (
+                _HISTORICAL_REGRESSION_FIT_COLUMNS,
+                RESULT_TABLE_SCHEMAS["regression_fit"].column_names,
+            ):
+                allowed_list = "absorbed"
+            elif (
+                path.name == "correlations.parquet"
+                and tuple(columns) == RESULT_TABLE_SCHEMAS["correlations"].column_names
+            ):
+                allowed_list = "partial_controls"
+            problems = []
             for field in schema:
-                # Results V2 stores absorbed fixed-effect names and correlation
-                # partial controls as string lists in their canonical exports.
-                if field.name == "absorbed" and field.type == pa.list_(pa.string()):
-                    continue
-                if (
-                    path.name == "correlations.parquet"
-                    and tuple(columns) == RESULT_TABLE_SCHEMAS["correlations"].column_names
-                    and field.name == "partial_controls"
-                    and field.type == pa.list_(pa.string())
-                ):
+                if field.name == allowed_list and field.type == pa.list_(pa.string()):
                     continue
                 if pa.types.is_nested(field.type):
-                    raise ValueError(f"unreviewed nested Parquet column: {field.name}")
+                    problems.append(f"unreviewed nested Parquet column: {field.name}")
+            if problems:
+                raise ValueError(", ".join(problems))
     else:
         with path.open("r", encoding="utf-8-sig", newline="") as stream:
             reader = csv.reader(stream, strict=True)
@@ -621,16 +649,17 @@ def _is_canonical_empty_lagged_table(
 
 
 def _validated_result_fields(path: Path, columns: list[str]) -> frozenset[str]:
-    """Grant structural status only after checking the complete current export.
-
-    Historical exports lacking these fields follow the ordinary column audit.
-    """
+    """Grant structural status only for complete, validated Results exports."""
     table_name = _CANONICAL_RESULT_TABLES.get(path.name)
     if table_name is None or _CANONICAL_RESULT_FIELDS[table_name].isdisjoint(columns):
         return frozenset()
+    historical = (
+        table_name == "regression_fit" and tuple(columns) == _HISTORICAL_REGRESSION_FIT_COLUMNS
+    )
     schema = RESULT_TABLE_SCHEMAS[table_name]
-    if tuple(columns) != schema.column_names:
+    if not historical and tuple(columns) != schema.column_names:
         raise ValueError(f"{path.name} does not match the canonical ordered Results schema")
+    contracts = tuple(contract for contract in schema.columns if contract.name in columns)
     if path.suffix.lower() == ".parquet":
         with pq.ParquetFile(path) as parquet:
             fields = {field.name: field for field in parquet.schema_arrow}
@@ -640,7 +669,7 @@ def _validated_result_fields(path: Path, columns: list[str]) -> frozenset[str]:
                 "number": pa.float64(),
                 "string_array": pa.list_(pa.string()),
             }
-            for contract in schema.columns:
+            for contract in contracts:
                 if fields[contract.name].type != expected_types[contract.value_type]:
                     raise ValueError(
                         f"{path.name}.{contract.name} has invalid type "
@@ -648,16 +677,18 @@ def _validated_result_fields(path: Path, columns: list[str]) -> frozenset[str]:
                         f"{expected_types[contract.value_type]}"
                     )
             for batch in parquet.iter_batches(batch_size=4096):
-                _validate_canonical_result_rows(table_name, batch.to_pylist())
+                _validate_canonical_result_rows(table_name, batch.to_pylist(), historical)
     else:
         with path.open("r", encoding="utf-8-sig", newline="") as stream:
             for raw in csv.DictReader(stream, strict=True):
                 converted = {}
-                for contract in schema.columns:
+                for contract in contracts:
                     value = raw[contract.name]
                     # Mirror report._display_cell, including the two null encodings.
                     null_label = "" if contract.name.endswith("reason") else "Not evaluated"
-                    if contract.nullable and value == null_label:
+                    if contract.nullable and (
+                        value == null_label or (historical and value == "Not evaluated")
+                    ):
                         converted[contract.name] = None
                     elif contract.value_type == "integer":
                         converted[contract.name] = int(value)
@@ -670,11 +701,22 @@ def _validated_result_fields(path: Path, columns: list[str]) -> frozenset[str]:
                             raise ValueError("excessive nesting in Results array") from exc
                     else:
                         converted[contract.name] = value
-                _validate_canonical_result_rows(table_name, [converted])
-    return _CANONICAL_RESULT_FIELDS[table_name]
+                _validate_canonical_result_rows(table_name, [converted], historical)
+    return _CANONICAL_RESULT_FIELDS[table_name].intersection(columns)
 
 
-def _validate_canonical_result_rows(table_name: str, rows: list[dict[str, Any]]) -> None:
+def _validate_canonical_result_rows(
+    table_name: str, rows: list[dict[str, Any]], historical: bool,
+) -> None:
+    if historical:
+        # The older fit omitted adjusted R². Supply a null state only to the
+        # in-memory validator. No extra fields are credited or written.
+        for row in rows:
+            row.update(
+                adjusted_r_squared=None,
+                adjusted_r_squared_status="not_evaluated",
+                adjusted_r_squared_reason="r_squared_unavailable",
+            )
     try:
         validate_result_rows(table_name, rows)
         for row in rows:
@@ -687,6 +729,10 @@ def _validate_canonical_result_rows(table_name: str, rows: list[dict[str, Any]])
                 if controls and row["kind"] != "pearson":
                     raise ValueError("partial controls require Pearson correlations")
             elif table_name == "regression_fit":
+                absorbed = row["absorbed"]
+                names = set(absorbed)
+                if len(names) != len(absorbed) or not names <= _REVIEWED_REGRESSION_FE_NAMES:
+                    raise ValueError("absorbed must contain distinct reviewed fixed-effect names")
                 adjusted = row["adjusted_r_squared"]
                 reason = row["adjusted_r_squared_reason"]
                 if adjusted is not None and adjusted > 1:

@@ -802,18 +802,6 @@ def test_digest_covers_tables_and_excludes_json_verification_receipt(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("column", "values", "status"),
-    [
-        pytest.param("absorbed", [["year"]], "pass", id="regression-fixed-effects"),
-        pytest.param("absorbed", [{"zori": 1234}], "fail", id="nested-source-measure"),
-    ],
-)
-def test_nested_parquet_requires_reviewed_schema(tmp_path, column, values, status):
-    pd.DataFrame({column: values}).to_parquet(tmp_path / "regression_fit.parquet")
-    assert audit_package(tmp_path).status == status
-
-
-@pytest.mark.parametrize(
     ("columns", "schema_name"),
     [
         pytest.param(CORRELATION_COLUMNS[:9], "historical", id="historical-9-columns"),
@@ -898,11 +886,195 @@ def _valid_fit_row():
         "analysis": "fit", "variant": "base", "sample_source": "resolved_sample",
         "n": 10, "n_clusters": None, "design_rank": 2, "k_dof": 2, "df_resid": 8,
         "r2": 0.5, "r2_status": "evaluated", "r2_reason": None,
-        "r2_within": None, "r2_within_status": "not_evaluated",
-        "r2_within_reason": "not_applicable", "absorbed": [],
+        "r2_within": 0.4, "r2_within_status": "evaluated",
+        "r2_within_reason": None, "absorbed": ["year", "geo_id"],
         "adjusted_r_squared": 0.42, "adjusted_r_squared_status": "evaluated",
         "adjusted_r_squared_reason": None,
     }
+
+
+_HISTORICAL_FIT_OMITTED_COLUMNS = (
+    "adjusted_r_squared", "adjusted_r_squared_status", "adjusted_r_squared_reason",
+)
+
+
+def _write_fit_export(
+    path, table_format, *, historical=False, null_reason_label="", absorbed=None,
+):
+    """Write exporter-produced fit bytes, optionally in the historical schema form."""
+    row = _valid_fit_row()
+    if absorbed is not None:
+        row["absorbed"] = absorbed
+    if table_format == "parquet":
+        table = pq.read_table(
+            pa.BufferReader(_result_table_parquet("regression_fit", [row]))
+        )
+        if historical:
+            table = table.drop(list(_HISTORICAL_FIT_OMITTED_COLUMNS))
+        pq.write_table(table, path)
+        return
+
+    exported = render_tables({"regression_fit": [row]})["fit.csv"]
+    reader = csv.DictReader(exported.decode("utf-8").splitlines())
+    columns = list(reader.fieldnames or [])
+    record = next(reader)
+    if historical:
+        columns = [
+            column for column in columns if column not in _HISTORICAL_FIT_OMITTED_COLUMNS
+        ]
+    if null_reason_label:
+        for column in ("r2_reason", "r2_within_reason"):
+            if record[column] == "":
+                record[column] = null_reason_label
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+        writer.writerow({column: record[column] for column in columns})
+
+
+@pytest.mark.parametrize(
+    ("table_format", "historical", "null_reason_label", "absorbed"),
+    [
+        pytest.param("csv", True, "Not evaluated", ["year", "geo_id"],
+                     id="after-rise-historical-csv"),
+        pytest.param("csv", True, "", [], id="same-year-historical-csv-empty-list"),
+        pytest.param("csv", False, "", ["geography"], id="current-fit-csv-geography"),
+        pytest.param("parquet", True, "", ["year", "geo_id"], id="historical-fit-parquet"),
+        pytest.param("parquet", False, "", [], id="current-fit-parquet-empty-list"),
+    ],
+)
+def test_regression_fit_absorbed_string_list_is_valid_only_in_exact_exports(
+    tmp_path, table_format, historical, null_reason_label, absorbed,
+):
+    path = tmp_path / (
+        "fit.csv" if table_format == "csv" else "regression_fit.parquet"
+    )
+    _write_fit_export(
+        path, table_format, historical=historical, null_reason_label=null_reason_label,
+        absorbed=absorbed,
+    )
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "pass", report.errors
+
+
+@pytest.mark.parametrize(
+    ("filename", "table_format"),
+    [
+        pytest.param("other.csv", "csv", id="csv-name-not-authorized"),
+        pytest.param("other.parquet", "parquet", id="parquet-name-not-authorized"),
+    ],
+)
+def test_absorbed_list_is_not_authorized_under_unrelated_filename(
+    tmp_path, filename, table_format,
+):
+    _write_fit_export(tmp_path / filename, table_format)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+
+
+@pytest.mark.parametrize(
+    ("table_format", "fault"),
+    [
+        pytest.param("csv", "arbitrary-text", id="csv-arbitrary-text"),
+        pytest.param("csv", "malformed-schema", id="csv-malformed-schema"),
+        pytest.param("csv", "malformed-list", id="csv-malformed-list"),
+        pytest.param("csv", "nonstring-list-value", id="csv-nonstring-list-value"),
+        pytest.param("parquet", "malformed-schema", id="parquet-malformed-schema"),
+        pytest.param("parquet", "integer-list", id="parquet-integer-list"),
+        pytest.param("parquet", "struct-list", id="parquet-struct-list"),
+        pytest.param("parquet", "null-item", id="parquet-null-item"),
+    ],
+)
+def test_regression_fit_rejects_noncanonical_absorbed_fields(tmp_path, table_format, fault):
+    path = tmp_path / ("fit.csv" if table_format == "csv" else "regression_fit.parquet")
+    if table_format == "csv" and fault == "arbitrary-text":
+        path.write_text("absorbed\nprivate payload\n")
+    elif table_format == "csv" and fault == "malformed-schema":
+        _write_fit_export(path, table_format)
+        with path.open(newline="") as stream:
+            rows = list(csv.reader(stream))
+        rows[0].append("unreviewed_field")
+        rows[1].append("extra")
+        with path.open("w", newline="") as stream:
+            csv.writer(stream, lineterminator="\n").writerows(rows)
+    elif table_format == "csv" and fault == "malformed-list":
+        _write_fit_export(path, table_format)
+        _mutate_result_csv(path, "absorbed", "year")
+    elif table_format == "csv" and fault == "nonstring-list-value":
+        _write_fit_export(path, table_format)
+        _mutate_result_csv(path, "absorbed", '["year", 5]')
+    elif table_format == "parquet":
+        table = pq.read_table(
+            pa.BufferReader(_result_table_parquet("regression_fit", [_valid_fit_row()]))
+        )
+        index = table.schema.get_field_index("absorbed")
+        if fault == "malformed-schema":
+            table = table.drop(["adjusted_r_squared_reason"])
+        elif fault == "integer-list":
+            table = table.set_column(index, "absorbed", pa.array([[1]], type=pa.list_(pa.int64())))
+        elif fault == "struct-list":
+            item_type = pa.struct([pa.field("name", pa.string())])
+            table = table.set_column(
+                index, "absorbed",
+                pa.array([[{"name": "year"}]], type=pa.list_(item_type)),
+            )
+        else:
+            table = table.set_column(
+                index, "absorbed", pa.array([[None]], type=pa.list_(pa.string()))
+            )
+        pq.write_table(table, path)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert report.errors or report.files[0]["status"] == "fail"
+
+
+@pytest.mark.parametrize(
+    ("table_format", "historical"),
+    [
+        pytest.param("csv", True, id="historical-csv"),
+        pytest.param("csv", False, id="current-csv"),
+        pytest.param("parquet", True, id="historical-parquet"),
+        pytest.param("parquet", False, id="current-parquet"),
+    ],
+)
+@pytest.mark.parametrize(
+    "absorbed",
+    [
+        pytest.param(["private_payload"], id="unknown-fixed-effect"),
+        pytest.param(["year", "year"], id="duplicate-fixed-effect"),
+        pytest.param(["year", "unreviewed text"], id="mixed-fixed-effects"),
+    ],
+)
+def test_regression_fit_rejects_invalid_absorbed_names_in_both_schemas(
+    tmp_path, table_format, historical, absorbed,
+):
+    path = tmp_path / ("fit.csv" if table_format == "csv" else "regression_fit.parquet")
+    _write_fit_export(path, table_format, historical=historical, absorbed=absorbed)
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert "absorbed" in report.errors[0]
+
+
+@pytest.mark.parametrize("filename", ["regression_fit.parquet", "unrelated.parquet"])
+@pytest.mark.parametrize("absorbed", [["year"], ["unreviewed text"]], ids=["key", "text"])
+def test_absorbed_parquet_requires_exact_filename_and_schema(tmp_path, filename, absorbed):
+    pq.write_table(
+        pa.table({"absorbed": pa.array([absorbed], type=pa.list_(pa.string()))}),
+        tmp_path / filename,
+    )
+
+    report = audit_package(tmp_path)
+
+    assert report.status == "fail"
+    assert report.errors
 
 
 def _write_correlations_csv(path, row):
