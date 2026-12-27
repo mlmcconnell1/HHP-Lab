@@ -80,6 +80,40 @@ under Results. The tests check the reconstructed candidate panels and cannot est
 that their original source keys or PIT count precision match the retained
 historical inputs.
 
+## Locked rent-shock and asymmetry comparisons
+
+The [five controlled and sensitivity models](../docs/historical-comparison.md#private-cli-evidence)
+use the approved replacement series. Keep population growth explicit in
+the main comparison. The state-year slope is 1.795573 with cluster t
+p = .01054. Omitting population growth reproduces the historical helper’s
+1.787410 with Results p = .01124. Neither supports a 1% significance claim.
+
+The separate private project at
+`$HOME/HHP-Output/rent-asymmetry-Bf4IsZE1/trial/rent-asymmetry`
+checks both historical baselines and 12 asymmetry models. Its bundle
+manifest SHA-256 is
+`368769534f2500eae7911527673a55f8884ddccfca94455ce7a5e5d554f3e800`.
+The recipe pins the common top-150 source and uses annual differences.
+All included keys, focal slopes and clustered standard errors match the
+reconstructed reference. Using cluster t instead of normal tails for
+coefficients and slope differences leaves the 5% decisions unchanged.
+
+Only 27 of 1,090 pooled observations have rent decreases. Tests of equal
+slopes give p = .821 with year effects and .309 with state-year effects.
+For the top 50, just ten observations have decreases. The year-effects
+test gives p = .0060, rising to .0936 with state-year effects. Restricting
+to at least 80% rent coverage gives .0165 and .1403 respectively.
+The top-50 pattern is sensitive to the fixed effects. Avoid a general
+claim that rent increases and decreases have different associations.
+
+```bash
+umask 077
+trial=$(mktemp -d "$HOME/HHP-Output/rent-asymmetry-XXXXXXXX")
+HHPLAB_HISTORICAL_VINTAGE_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2" \
+HHPLAB_HISTORICAL_RENT_ASYMMETRY_OUTPUTS="$trial/trial" \
+  .venv/bin/pytest -q tests/test_historical_rent_asymmetry.py
+```
+
 ## Prepared IRS and rent-growth comparisons
 
 For a fresh comparison from the repository root, set `V` to the private
@@ -118,7 +152,7 @@ and upstream provenance still need end-to-end recipe verification.
 ## Exact next steps
 
 1. Rerun historical IV specifications with the [approved replacement panels](../docs/historical-baselines.md#approved-replacement-baselines). Compare exact samples, estimates, standard errors, first-stage diagnostics and AR sets with the retained report. Preserve the earlier missing-file attempt separately.
-2. Verify historical population controls and count precision before adopting a replacement for the core rent shock study. Preserve the separate sensitivity check.
+2. Retain the separate population-control and count-precision sensitivity checks for the core rent study.
 3. Verify the remaining IRS outflow checks, rent-growth coverage and adjusted R² report, and source lineage from the CLI.
 4. Keep raw inputs, numerical tables, manifests, and hashes under the private output root. Publish only reviewed qualitative status here; follow the manifest and regeneration conventions in `docs/historical-baselines.md`.
 

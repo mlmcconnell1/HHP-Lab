@@ -24,8 +24,28 @@ from 0.000076 to 0.000473.
 For sheltered growth with state clustering the change was 0.000021 to
 0.000211. Do not carry the old p < 0.0001 wording into a new analysis.
 The [original table](state_level_robustness_rechecks.md) also differs from
-the regenerated Python results at reported precision. Reconcile input vintages
-separately before adoption.
+the regenerated Python results at reported precision.
+
+## Replacement decision
+
+Use the approved 2015–25 top-50 panel and the documented 2015 B2020
+and 2025 B2024 HIC rollups for the reconstructed comparison. This choice
+keeps the same HIC series as the pooled Vera comparison. The earlier
+boundary sensitivity remains above. The original HIC bytes are unconfirmed.
+
+The [private CLI trial](../docs/historical-comparison.md#private-cli-evidence)
+under `cli43-tvFARAr6/sanctuary-longdiff` retained the recipe, parent
+digests and prepared input. The manifest SHA-256 is
+`c7b5587f28164045941f9e33d457a3956b5ea2d6936fdc2a589a3f54bee61a9b`.
+The preparation uses the retained Python helpers for the two endpoint
+joins and primary state. The recipe runs independently of the reference
+command. All nine slopes and robust standard errors agree with the
+reconstructed reference, with 50 metros overall and 43 excluding California.
+
+Report the Results t-based tests. None of the three unsheltered estimates
+is significant at 5%. All six sheltered and bed estimates are significant
+at 5%. Report exact p-values for the smaller tails, including .000307 for
+sheltered growth excluding California. This also exceeds .0001.
 
 ## Private rerun
 

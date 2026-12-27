@@ -71,9 +71,13 @@ within the same tolerance (annual 0.520868, cross-section 0.154582 rounded).
 Run from the repository root with a fresh private output directory.
 
 ```bash
+umask 077
+trial=$(mktemp -d "$HOME/HHP-Output/prepared-XXXXXXXX")
 HHPLAB_HISTORICAL_VINTAGE_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2" \
-HHPLAB_HISTORICAL_CLI_OUTPUTS="$FRESH_PRIVATE_OUTPUT_ROOT" \
-.venv/bin/pytest -q tests/test_historical_prepared_cli.py
+HHPLAB_HISTORICAL_CLI_OUTPUTS="$trial" \
+HHPLAB_HISTORICAL_PREPARED_REGRESSION_OUTPUTS="$trial" \
+.venv/bin/pytest -q tests/test_historical_prepared_cli.py \
+  tests/test_historical_prepared_regressions.py
 ```
 
 The test stages a separate project for each input. Each contains its own
@@ -87,22 +91,43 @@ CLI. They require a matching lock, exact included keys and successful
 offline replay. The BPS correlation matches at 316 metros and the rent
 slope with population and poverty controls is 0.873345 on 1,364 rows.
 
-This probe exposes a lineage gap. The private run accepts an unregistered
-`hhplab/prepared_panel` product. The permissions record contains this
-generic source with default unknown terms. The observed lock match alone
-does not establish upstream parent identity. Before relying on this route,
-validate the preparation and parent digests, key uniqueness, expected
-columns and period, and propagate source-specific permissions and citations
-through the bundle. Keep these trials private. See coclab-e5g8g.43.
+The regression trials cover first differences in rent with state-year
+effects, lagged overdose and PSH models, and sanctuary long differences.
+Keep the generated projects private. Each recipe is relative to its own
+project directory. Retain the inputs, recipe, lock and bundle together.
+
+### Binding a prepared input
+
+Use `hhplab/prepared_panel` version 1 for one local Parquet file with
+unique, nonblank geography and year keys. Declare its native geometry,
+key columns and exact years. Use an identity resample followed by a
+single-dataset join and bind the resulting `geo_id` and `year` keys.
+For a period statistic, set `reference_period` to the two integer endpoints
+and use only the end year as the key. This labels a single observation
+for the whole period.
+
+Write a `prepared_panel` block in the Parquet provenance extras with
+a versioned `preparation` name, `parents`, `source_lineage` and any
+`reference_period`. Each parent requires a project-relative path, SHA-256
+and lowercase `provider/product` source ID. Map each resampled measure to
+its contributing parent IDs. Copy this block into dataset `params` and add
+the finished file's `sha256`. See `tests/test_prepared_results.py` for a
+two-source example using catalog evidence.
+
+The historical trials pin immediate inputs. An intermediate with unknown
+upstream terms retains its own source ID and unknown status. A digest
+establishes file identity. It cannot establish who produced the original
+data, whether a preparation was scientifically appropriate, or which
+original license applied.
 
 The [prepared-panel working intent](../.elements/plans/prepared-panel.intent.json)
 assigns these responsibilities to existing modules. The adapter declares
 the contract. The input resolver checks actual bytes, parents, schema,
 keys and time semantics at preflight and execution. The planner binds
 declared digests and preparation details into the specification. The runner
-preserves column sources for permissions and citations. The verifier must
-distinguish verified parent bytes from a declaration that cannot be checked
-offline. This is a pinned design for the remaining work.
+preserves column sources for permissions and citations. Offline verification
+compares the consumed digest, bundled measure lineage and permission evidence
+with the resolved recipe. Only a fresh check or run reopens the local parents.
 
 ## Inference decisions for regenerated references
 
@@ -132,16 +157,21 @@ drift. For each applicable sensitivity, compare derived measures, diagnostics
 and direction against the study's actual criteria. A change in any displayed
 threshold needs a claim review even when the 5% decision is stable.
 
-## CLI limits
+## Private CLI evidence
 
-The comparison tests give the Python runner prepared frames directly.
-A private CLI probe at `$HOME/HHP-Output/bps-recipe-binding-probe-20261226`
-passed static checking but failed during the join because the pipeline
-had no yearly resample intermediate. The original cross-section contains
-observed-year counts and lacks a time key. The comparison fixture labels
-the 2010–2014 period by its end year. A production recipe needs explicit
-period semantics and a link to the parent inputs and their permissions.
-Track that work in `coclab-e5g8g.43`.
+All five trials passed on 2026-12-26. The expanded run added four rent
+models and both adjacent-year PSH models. Under
+`$HOME/HHP-Output/cli43-dGmiqawi`, run `sha256sum -c trial.sha256`
+to check the staged recipes, input files and bundle manifests. Results
+verification additionally checks the files listed inside each manifest.
+
+| Project | Verified comparison | Scope for adoption |
+|---|---|---|
+| `bps_valuation_distinctness` | 316 metros, period-end Pearson correlation | Distinctness only |
+| `poverty_longitudinal_levels` | 1,364 observations, rent coefficient 0.873345 | Levels with population and poverty controls |
+| `core-rent-fd` | Five first-difference models. With state-year effects and population growth, rent coefficient 1.795573, p = .01054 | Evidence at 5%, insufficient for a 1% claim |
+| `overdose-psh-levels-lag` | Four models with year and state-year effects | Levels use the previous observation across the 2021 gap. First differences require two adjacent intervals. |
+| `sanctuary-longdiff` | Three outcomes under three specifications, including California exclusion | Use the revised t-based thresholds above |
 
 ## Scope
 

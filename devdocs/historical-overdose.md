@@ -29,6 +29,23 @@ The private `roundtrip-evidence.json` records panel and manifest digests, bundle
 membership hashes, estimates, standard errors, p-values, significance claims,
 and verification status. It is intentionally outside the repository.
 
+## File-backed CLI comparison
+
+The [private recipe replay](../docs/historical-comparison.md#private-cli-evidence)
+in `cli43-dGmiqawi/overdose-psh-levels-lag` verified the lock, exact
+included keys, PSH slopes and offline bundle replay for all four models.
+The recipe binds the retained levels panel, which contains the lagged
+measures and gap columns. Its preparation masks ineligible coverage
+and requires two consecutive one-year intervals for the difference models.
+
+| PSH lag | Year effects p | State-year effects p |
+|---|---:|---:|
+| Previous observed levels | .08442 | .63372 |
+| Adjacent first differences | .07031 | .51964 |
+
+None reaches 5% with Results cluster t inference. The remaining upstream
+assembly check is tracked in `coclab-e5g8g.16`.
+
 ## Lag eligibility and sensitivity
 
 The [original screen](overdose_homelessness_lag_screen.md) distinguishes

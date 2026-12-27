@@ -2,17 +2,160 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import PurePosixPath
+
 from hhplab.recipe.adapters import (
     DatasetAdapterRegistry,
     ValidationDiagnostic,
 )
-from hhplab.recipe.recipe_schema import DatasetSpec
+from hhplab.recipe.recipe_schema import DatasetSpec, expand_year_spec
 from hhplab.schema import (
     ACS1_IMPUTATION_REQUIRED_ACS1_SOURCE_COLUMNS,
     ACS1_IMPUTATION_REQUIRED_ACS5_SUPPORT_COLUMNS,
 )
 
 _RIGHT_TO_SHELTER_MSA_DEFINITIONS = {"census_msa_2010", "census_msa_2023"}
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_SOURCE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*$")
+_PREPARATION_VERSION_RE = re.compile(r"^.+(?:/|@)v[1-9][0-9]*$")
+
+
+def _is_project_relative_path(value: object, *, parquet_only: bool = False) -> bool:
+    if not isinstance(value, str) or not value or value != value.strip():
+        return False
+    if "\\" in value or value.startswith("/") or re.match(r"^[A-Za-z]:", value):
+        return False
+    path = PurePosixPath(value)
+    return (
+        (not parquet_only or path.suffix.lower() == ".parquet")
+        and not path.is_absolute()
+        and all(part not in {"", ".", ".."} for part in value.split("/"))
+    )
+
+
+def validate_prepared_panel_spec(spec: DatasetSpec) -> None:
+    """Validate the pinned provenance contract for a prepared panel input."""
+    prefix = "hhplab/prepared_panel"
+    if spec.provider != "hhplab" or spec.product != "prepared_panel":
+        raise ValueError(f"{prefix}: validator requires provider/product hhplab/prepared_panel.")
+    if spec.version != 1:
+        raise ValueError(f"{prefix}: unsupported version {spec.version}; expected 1.")
+    if not _is_project_relative_path(spec.path, parquet_only=True):
+        raise ValueError(f"{prefix}: path must be one safe project-relative .parquet file.")
+    if spec.file_set is not None:
+        raise ValueError(f"{prefix}: file_set is not allowed; provide one pinned path.")
+    if spec.optional:
+        raise ValueError(f"{prefix}: optional must be false for a pinned prepared panel.")
+    if not isinstance(spec.geo_column, str) or not spec.geo_column.strip():
+        raise ValueError(f"{prefix}: geo_column must name the geographic key column.")
+    if not isinstance(spec.year_column, str) or not spec.year_column.strip():
+        raise ValueError(f"{prefix}: year_column must name the year column.")
+    if spec.geo_column == spec.year_column:
+        raise ValueError(f"{prefix}: geo_column and year_column must be distinct columns.")
+    if not isinstance(spec.native_geometry.type, str) or not spec.native_geometry.type.strip():
+        raise ValueError(f"{prefix}: native_geometry.type must be explicitly declared.")
+    if spec.years is None:
+        raise ValueError(f"{prefix}: years must declare the panel coverage.")
+    declared_years = expand_year_spec(spec.years)
+    if not declared_years or any(type(year) is not int for year in declared_years):
+        raise ValueError(f"{prefix}: years must contain finite integer years.")
+
+    params = spec.params
+    required = {"sha256", "preparation", "parents", "source_lineage"}
+    allowed = required | {"reference_period"}
+    missing = required - set(params)
+    extra = set(params) - allowed
+    if missing:
+        raise ValueError(f"{prefix}: params is missing required keys {sorted(missing)}.")
+    if extra:
+        raise ValueError(f"{prefix}: params has unsupported keys {sorted(extra)}.")
+    if not isinstance(params["sha256"], str) or not _SHA256_RE.fullmatch(params["sha256"]):
+        raise ValueError(f"{prefix}: params.sha256 must be 64 lowercase hexadecimal characters.")
+    preparation = params["preparation"]
+    if (
+        not isinstance(preparation, str)
+        or preparation != preparation.strip()
+        or not _PREPARATION_VERSION_RE.fullmatch(preparation)
+    ):
+        raise ValueError(
+            f"{prefix}: params.preparation must be a nonblank versioned string "
+            "ending in /vN or @vN."
+        )
+
+    parents = params["parents"]
+    if not isinstance(parents, list) or not parents:
+        raise ValueError(f"{prefix}: params.parents must be a nonempty list.")
+    parent_ids: set[str] = set()
+    for index, parent in enumerate(parents):
+        if not isinstance(parent, dict) or set(parent) != {"path", "sha256", "source_id"}:
+            raise ValueError(
+                f"{prefix}: params.parents[{index}] must contain exactly path, sha256, "
+                "and source_id."
+            )
+        if not _is_project_relative_path(parent["path"]):
+            raise ValueError(
+                f"{prefix}: params.parents[{index}].path must be a safe project-relative path."
+            )
+        if parent["path"] == spec.path:
+            raise ValueError(
+                f"{prefix}: params.parents[{index}].path must differ from the prepared panel path."
+            )
+        if not isinstance(parent["sha256"], str) or not _SHA256_RE.fullmatch(parent["sha256"]):
+            raise ValueError(
+                f"{prefix}: params.parents[{index}].sha256 must be 64 lowercase "
+                "hexadecimal characters."
+            )
+        source_id = parent["source_id"]
+        if not isinstance(source_id, str) or not _SOURCE_ID_RE.fullmatch(source_id):
+            raise ValueError(
+                f"{prefix}: params.parents[{index}].source_id must be a canonical "
+                "provider/product id."
+            )
+        parent_ids.add(source_id)
+
+    lineage = params["source_lineage"]
+    if not isinstance(lineage, dict) or not lineage:
+        raise ValueError(
+            f"{prefix}: params.source_lineage must map consumed measures to parent source ids."
+        )
+    for measure, source_ids in lineage.items():
+        if not isinstance(measure, str) or not measure.strip():
+            raise ValueError(f"{prefix}: source_lineage measure names must be nonblank strings.")
+        if not isinstance(source_ids, list) or not source_ids:
+            raise ValueError(
+                f"{prefix}: source_lineage[{measure!r}] must be a nonempty list of source ids."
+            )
+        if any(
+            not isinstance(source_id, str) or source_id not in parent_ids
+            for source_id in source_ids
+        ):
+            raise ValueError(
+                f"{prefix}: source_lineage[{measure!r}] must reference only declared "
+                "parent source ids."
+            )
+
+    if "reference_period" in params:
+        period = params["reference_period"]
+        if (
+            not isinstance(period, list)
+            or len(period) != 2
+            or any(type(year) is not int for year in period)
+            or period[0] > period[1]
+        ):
+            raise ValueError(f"{prefix}: params.reference_period must be [start_year, end_year].")
+        if declared_years != [period[1]]:
+            raise ValueError(
+                f"{prefix}: reference_period requires years to declare exactly its end year."
+            )
+
+
+def _validate_prepared_panel(spec: DatasetSpec) -> list[ValidationDiagnostic]:
+    try:
+        validate_prepared_panel_spec(spec)
+    except ValueError as exc:
+        return [ValidationDiagnostic("error", str(exc))]
+    return []
 
 
 def _uses_materialized_artifact(spec: DatasetSpec) -> bool:
@@ -1070,6 +1213,7 @@ def _validate_bls_cpi_u(spec: DatasetSpec) -> list[ValidationDiagnostic]:
 
 def register_dataset_defaults(registry: DatasetAdapterRegistry) -> None:
     """Register built-in dataset adapters."""
+    registry.register("hhplab", "prepared_panel", _validate_prepared_panel)
     registry.register("hhplab", "msa_pit_rollup", _validate_hhplab_msa_pit_rollup)
     registry.register("hhplab", "right_to_shelter", _validate_hhplab_right_to_shelter)
     registry.register("hhplab", "augmented_msa_panel", _validate_augmented_msa_panel)

@@ -45,6 +45,7 @@ from hhplab.recipe.executor.inputs import (
     _resolve_year_column,
     _validate_columns,
     _validate_input_dataset_provenance,
+    validate_prepared_panel_input,
 )
 from hhplab.recipe.executor.inputs import (
     record_dataset_year_metadata as _record_dataset_year_metadata,
@@ -355,7 +356,15 @@ def _execute_resample(
             effective_geometry=task.effective_geometry,
             input_path=task.input_path,
         )
-        df = ctx.cache.read_parquet(input_file)
+        dataset_spec = ctx.recipe.datasets.get(task.dataset_id)
+        if (
+            dataset_spec is not None
+            and dataset_spec.provider == "hhplab"
+            and dataset_spec.product == "prepared_panel"
+        ):
+            df = validate_prepared_panel_input(dataset_spec, ctx.project_root)
+        else:
+            df = ctx.cache.read_parquet(input_file)
         if (
             ctx.recipe.datasets.get(task.dataset_id) is not None
             and ctx.recipe.datasets[task.dataset_id].provider == "hhplab"

@@ -27,7 +27,7 @@ BPS_COLUMNS = ["supply_constraint_bps", "log_mean_mix_adjusted_value_per_unit_10
 LEVELS_COLUMNS = ["log_zori", "log_unshelt_rate", "log_pop", "poverty_rate"]
 
 
-def _recipe(cross_section: bool) -> dict:
+def _recipe(cross_section: bool, prepared: Path, metadata: dict) -> dict:
     name = "bps-period" if cross_section else "poverty-levels"
     years = {"years": [PERIOD[1]] if cross_section else YEARS}
     measures = BPS_COLUMNS if cross_section else LEVELS_COLUMNS
@@ -43,6 +43,8 @@ def _recipe(cross_section: bool) -> dict:
         )
         analysis["sample"]["drop_singletons"] = False
     title = "BPS 2010–2014 period ending 2014" if cross_section else "Poverty levels"
+    prepared_metadata = dict(metadata)
+    prepared_metadata["sha256"] = hashlib.sha256(prepared.read_bytes()).hexdigest()
     return {
         "version": 2, "id": name, "title": title, "authors": ["HHP-Lab"],
         "universe": years,
@@ -50,7 +52,7 @@ def _recipe(cross_section: bool) -> dict:
         "datasets": {"base": {
             "provider": "hhplab", "product": "prepared_panel", "version": 1,
             "native_geometry": GEOMETRY, "geo_column": "msa_id", "year_column": "year",
-            "path": "inputs/base.parquet", "years": years,
+            "path": "inputs/base.parquet", "years": years, "params": prepared_metadata,
         }},
         "pipelines": [{"id": "build", "target": "msa", "steps": [
             {"resample": {"dataset": "base", "to_geometry": GEOMETRY,
@@ -84,18 +86,27 @@ def test_private_prepared_cli(source, monkeypatch):
     original = Path(base).resolve() / source
     frame = pd.read_parquet(original)
     cross_section = source == BPS
-    spec = _recipe(cross_section)
     prepared = root / "inputs/base.parquet"
+    parent = root / "inputs/parent.parquet"
     prepared.parent.mkdir()
+    shutil.copyfile(original, parent)
+    source_id = f"hhplab/{Path(source).stem}"
+    columns = BPS_COLUMNS if cross_section else LEVELS_COLUMNS
+    metadata = {
+        "preparation": "bps-period-end/v1" if cross_section else "poverty-rent-years/v1",
+        "parents": [{"path": "inputs/parent.parquet",
+                     "sha256": hashlib.sha256(parent.read_bytes()).hexdigest(),
+                     "source_id": source_id}],
+        "source_lineage": {measure: [source_id] for measure in columns},
+    }
     if cross_section:
         assert frame.msa_id.is_unique and "year" not in frame
         frame["year"] = PERIOD[1]
-        write_result_parquet(frame, prepared, extra={
-            "reference_period": list(PERIOD), "year_semantics": "period_end",
-            "parent_sha256": hashlib.sha256(original.read_bytes()).hexdigest(),
-        })
+        metadata["reference_period"] = list(PERIOD)
     else:
-        shutil.copyfile(original, prepared)
+        frame = frame.loc[frame.year.isin(YEARS)].copy()
+    write_result_parquet(frame, prepared, extra={"prepared_panel": metadata})
+    spec = _recipe(cross_section, prepared, metadata)
     assert not frame.duplicated(["msa_id", "year"]).any()
     recipe = root / "recipe.yaml"
     recipe.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
@@ -109,6 +120,8 @@ def test_private_prepared_cli(source, monkeypatch):
     assert run["lock_status"]["status"] == "matched"
     verification = _cli("verify", str(bundle))
     assert verification["integrity"] == verification["reproducibility"] == "pass"
+    sources = json.loads((bundle / "permissions.json").read_text())["sources"]
+    assert source_id in sources and "hhplab/prepared_panel" not in sources
     sample = pd.read_parquet(bundle / "samples/historical@base.parquet")
     included = sample.loc[sample.included]
     expected = frame[frame.year.isin(spec["universe"]["years"])].dropna(

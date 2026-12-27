@@ -193,6 +193,7 @@ def verify_bundle(
         if execution.get("spec_hash") != manifest.spec_hash:
             raise ValueError("execution spec_hash does not match manifest spec_hash")
         panels = _load_panels(root, execution, inventory, manifest)
+        _verify_prepared_lineage(root, resolved, panels, permissions)
         exclusions = _dependency_exclusions(resolved, unavailable)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         return VerificationReport(
@@ -475,6 +476,64 @@ def _load_panels(
         frame.attrs["results_content_sha256"] = hashlib.sha256(content).hexdigest()
         frames[name] = frame
     return frames
+
+
+def _verify_prepared_lineage(root, resolved, panels, permissions) -> None:
+    """Check the portable evidence only. Never reopen paths from a bundled recipe."""
+    from hhplab.recipe.results_plan import prepared_input
+    from hhplab.recipe.schema_results import RecipeV2
+    from hhplab.results.runner import _validated_panel_source_lineage, prepared_panel_lineage
+
+    recipe_data = resolved.get("recipe", {})
+    if not isinstance(recipe_data, Mapping):
+        return
+    datasets = recipe_data.get("datasets", {})
+    if not isinstance(datasets, Mapping) or not any(
+        isinstance(spec, Mapping)
+        and (spec.get("provider"), spec.get("product")) == ("hhplab", "prepared_panel")
+        for spec in datasets.values()
+    ):
+        return
+    recipe = RecipeV2.model_validate(recipe_data)
+    measures = json.loads(_read_regular_file(root, "measures.json"))
+    section = measures.get("panels") if isinstance(measures, Mapping) else None
+    entries = section.get("measures") if isinstance(section, Mapping) else None
+    if not isinstance(entries, list) or permissions is None:
+        raise ValueError("prepared panels require measures and permissions evidence")
+    for name, panel in recipe.panels.items():
+        binding = prepared_input(recipe, getattr(panel.ref, "pipeline", None))
+        if binding is None or name not in panels:
+            continue
+        dataset_id, spec = binding
+        frame = panels[name].copy(deep=False)
+        frame.attrs["results_source_lineage_by_column"] = prepared_panel_lineage(
+            spec, dataset_id, frame
+        )
+        expected, _ = _validated_panel_source_lineage(name, frame, (), ())
+        recorded = {}
+        for entry in entries:
+            if not isinstance(entry, Mapping):
+                raise ValueError("invalid prepared panel measure record")
+            if entry.get("panel") != name:
+                continue
+            column = entry.get("column")
+            sources = entry.get("source_lineage")
+            if (
+                not isinstance(column, str) or column in recorded
+                or not isinstance(sources, list)
+                or not all(isinstance(source, str) for source in sources)
+            ):
+                raise ValueError(f"invalid prepared panel {name!r} measure lineage")
+            recorded[column] = tuple(sorted(sources))
+        if recorded != expected:
+            raise ValueError(f"prepared panel {name!r} source lineage differs from recipe")
+        artifact = next(
+            (item for item in permissions.artifacts if item.path == f"panels/{name}.parquet"),
+            None,
+        )
+        parents = {item["source_id"] for item in spec.params["parents"]}
+        if artifact is None or not parents.issubset(artifact.sources):
+            raise ValueError(f"prepared panel {name!r} lacks parent permission evidence")
 
 
 def _execution_with_measures(root: Path) -> dict[str, Any]:

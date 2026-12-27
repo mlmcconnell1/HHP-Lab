@@ -38,7 +38,7 @@ from hhplab.recipe.executor.msa_coc_panel import (
     SiteYearSourceBinding,
     assemble_site_year_panel,
 )
-from hhplab.recipe.results_plan import ResultsPlanningError, plan_results
+from hhplab.recipe.results_plan import ResultsPlanningError, plan_results, prepared_input
 from hhplab.recipe.schema_results import RecipeV2, _validate_annotation_supersedes_graph
 from hhplab.results.bundle import BundleArtifact, BundlePayload, write_bundle
 from hhplab.results.diagnostics import column_identity, linear_identity
@@ -139,6 +139,20 @@ def check_results(
     warnings = [
         item.to_dict() for item in plan.preflight_findings if not item.is_blocking
     ]
+    # A specification lock binds expected input digests, not a local filename.
+    # Offline replay deliberately skips this live-source check.
+    for panel in plan.panels:
+        binding = prepared_input(recipe, panel.pipeline_id)
+        if binding is None:
+            continue
+        from hhplab.recipe.executor.inputs import validate_prepared_panel_input
+
+        try:
+            if panel_frames is not None:
+                raise ValueError("prepared panels require verified files; omit panel_frames")
+            validate_prepared_panel_input(binding[1], project_root or Path.cwd())
+        except (ValueError, OSError) as exc:
+            issues.append({"severity": "error", "message": f"panel {panel.name!r}: {exc}"})
     if readiness and not issues:
         if panel_frames is None:
             panel_frames, cache_errors = _load_cached_panels(
@@ -1013,7 +1027,10 @@ def run_results(
     license_policy = (
         load_license_rules(configured_license_rules) if configured_license_rules else None
     )
-    checked = check_results(recipe, original_recipe_bytes=original_recipe_bytes)
+    checked = check_results(
+        recipe, original_recipe_bytes=original_recipe_bytes, project_root=project_root,
+        panel_frames=panel_frames,
+    )
     if checked["status"] != "ready":
         raise ResultsRunError(
             "results run refused before ledger start: "
@@ -1952,6 +1969,13 @@ def _load_run_panels(
                 frame.attrs["results_panel_provenance"] = provenance.to_dict()
             frame.attrs["results_content_sha256"] = hashlib.sha256(source_bytes).hexdigest()
             frame.attrs["results_source_parquet_bytes"] = source_bytes
+            binding = prepared_input(recipe, item.pipeline_id)
+            if binding is not None:
+                from hhplab.recipe.executor.inputs import validate_prepared_panel_input
+
+                _, spec = binding
+                prepared = validate_prepared_panel_input(spec, project_root)
+                _check_prepared_values(spec, prepared, frame)
             frames[item.name] = frame
             _write_identity_receipt(path, item.build_spec_hash)
         except Exception as exc:
@@ -2128,6 +2152,56 @@ def _status_fields(replay, *, run_failed, private):
     )
 
 
+def _check_prepared_values(spec, prepared, frame):
+    """Allow cohort selection and lossless dtype normalization during identity joins."""
+    columns = list(spec.params["source_lineage"])
+
+    def indexed(data, geo, year):
+        keys = pd.MultiIndex.from_arrays(
+            [data[geo].astype("string"), data[year].astype("int64")], names=["geo_id", "year"]
+        )
+        if not keys.is_unique:
+            raise ValueError("prepared panel has duplicate normalized geography/year keys")
+        return data[columns].set_axis(keys)
+
+    original = indexed(prepared, spec.geo_column, spec.year_column)
+    result = indexed(frame, "geo_id", "year")
+    if not result.index.isin(original.index).all():
+        raise ValueError("prepared panel identity join introduced geography/year keys")
+    expected = original.reindex(result.index)
+    for column in columns:
+        left, right = expected[column], result[column]
+        if not left.isna().equals(right.isna()) or not left.dropna().eq(right.dropna()).all():
+            raise ValueError(
+                f"prepared panel identity join changed {column!r}. "
+                "Check panel dtype conversions or use an explicit preparation."
+            )
+
+
+def prepared_panel_lineage(spec, dataset_id, frame):
+    """Bind the consumed asset to its pinned recipe before assigning column sources."""
+    raw = frame.attrs.get("results_source_parquet_bytes")
+    if not isinstance(raw, bytes):
+        raise ValueError(f"prepared dataset {dataset_id!r} has no persisted panel bytes")
+    assets = _parquet_provenance(raw).get("consumed_assets", [])
+    if not isinstance(assets, list) or any(not isinstance(item, Mapping) for item in assets):
+        raise ValueError(f"prepared dataset {dataset_id!r} has invalid consumed asset records")
+    digests = {
+        asset.get("sha256") for asset in assets
+        if asset.get("role") == "dataset" and asset.get("dataset_id") == dataset_id
+        and isinstance(asset.get("sha256"), str)
+    }
+    if digests != {spec.params["sha256"]}:
+        raise ValueError(f"prepared dataset {dataset_id!r} consumed digest differs from recipe")
+    declared = spec.params["source_lineage"]
+    missing = sorted(set(declared) - set(frame.columns))
+    if missing:
+        raise ValueError(f"prepared panel dropped or renamed declared measures: {missing}")
+    # Keys, generated columns and membership conservatively inherit all parents.
+    parents = tuple(sorted({item["source_id"] for item in spec.params["parents"]}))
+    return {column: tuple(declared.get(column, parents)) for column in frame.columns}
+
+
 def _validated_panel_source_lineage(panel_name, frame, fallback_sources, model_value_columns):
     """Validate per-column source IDs and return the map plus its real-source union."""
     declared_lineage = frame.attrs.get("results_source_lineage_by_column")
@@ -2202,6 +2276,12 @@ def _bundle_payload(
         frame = frames.get(panel_plan.name)
         if frame is None:
             continue
+        binding = prepared_input(recipe, panel_plan.pipeline_id)
+        if binding is not None:
+            dataset_id, spec = binding
+            frame.attrs["results_source_lineage_by_column"] = prepared_panel_lineage(
+                spec, dataset_id, frame
+            )
         model_value_columns = {
             column
             for analysis in plan.analyses

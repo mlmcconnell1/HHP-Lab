@@ -50,6 +50,7 @@ from hhplab.recipe.probes import (
     probe_year_column,
 )
 from hhplab.recipe.recipe_schema import (
+    DatasetSpec,
     TemporalFilter,
 )
 from hhplab.recipe.schema_common import expand_year_spec
@@ -57,6 +58,107 @@ from hhplab.schema.contracts import annotation_identity_key, parse_annotation_co
 from hhplab.storage.provenance import read_provenance
 
 _ACS_PATH_VINTAGE_RE = re.compile(r"__A(\d{4})")
+
+
+def validate_prepared_panel_input(spec: DatasetSpec, project_root: Path) -> pd.DataFrame:
+    """Return the frame decoded from the same bytes whose digest was checked."""
+    from hhplab.recipe.default_dataset_adapters import validate_prepared_panel_spec
+    from hhplab.schema.contracts import frame_annotation_contract
+    from hhplab.storage.provenance import PROVENANCE_KEY, ProvenanceBlock
+
+    validate_prepared_panel_spec(spec)
+    root = project_root.resolve()
+    seen: set[Path] = set()
+
+    def confined_file(relative_path: str, label: str) -> Path:
+        resolved = (root / relative_path).resolve()
+        if not resolved.is_relative_to(root):
+            raise ValueError(
+                f"prepared_panel {label} path escapes the project root: {relative_path!r}."
+            )
+        if not resolved.is_file():
+            raise ValueError(
+                f"prepared_panel {label} file not found: {relative_path}. "
+                "Build or restore the pinned artifact."
+            )
+        if resolved in seen:
+            raise ValueError(f"prepared_panel duplicate artifact or parent path: {relative_path}")
+        seen.add(resolved)
+        return resolved
+
+    params = spec.params
+    prepared_path = confined_file(spec.path, "artifact")
+    payload = prepared_path.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != params["sha256"]:
+        raise ValueError(
+            f"prepared_panel artifact digest mismatch at {spec.path}. Rebuild or repin."
+        )
+    for parent in params["parents"]:
+        label = f"parent {parent['source_id']!r}"
+        path = confined_file(parent["path"], label)
+        with path.open("rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != parent["sha256"]:
+            raise ValueError(
+                f"prepared_panel {label} digest mismatch at {path}. Rebuild or repin the artifact."
+            )
+
+    try:
+        metadata = pq.read_schema(pa.BufferReader(payload)).metadata or {}
+        provenance = ProvenanceBlock.from_json(metadata[PROVENANCE_KEY].decode("utf-8"))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise ValueError(f"Invalid or missing prepared_panel provenance in {spec.path}.") from exc
+    extra = provenance.extra
+    embedded = extra.get("prepared_panel") if isinstance(extra, dict) else None
+    if embedded != {key: value for key, value in params.items() if key != "sha256"}:
+        raise ValueError(
+            "prepared_panel provenance metadata does not match recipe params "
+            "(excluding sha256). Rebuild the artifact or update its pinned spec."
+        )
+    frame = pd.read_parquet(pa.BufferReader(payload))
+    frame.attrs["results_panel_provenance"] = provenance.to_dict()
+    if frame_annotation_contract(frame) is not None:
+        raise ValueError("Annotated prepared_panel inputs require a saved annotated panel binding.")
+    geo_column = spec.geo_column
+    year_column = spec.year_column
+    if not geo_column or geo_column not in frame.columns:
+        raise ValueError(f"prepared_panel geo_column {geo_column!r} is missing from {spec.path}.")
+    if not year_column or year_column not in frame.columns:
+        raise ValueError(f"prepared_panel year_column {year_column!r} is missing from {spec.path}.")
+    if (
+        frame[geo_column].isna().any()
+        or frame[year_column].isna().any()
+        or frame[geo_column].astype("string").str.strip().eq("").any()
+    ):
+        raise ValueError(
+            f"prepared_panel {geo_column!r} keys and {year_column!r} values must be non-null, "
+            "and geography keys must be nonblank."
+        )
+    if frame.duplicated([geo_column, year_column]).any():
+        raise ValueError(
+            f"prepared_panel has duplicate ({geo_column}, {year_column}) keys; rebuild it "
+            "with unique geography/year rows."
+        )
+    if not pd.api.types.is_numeric_dtype(frame[year_column].dtype):
+        raise ValueError(f"prepared_panel {year_column!r} must use a numeric year dtype.")
+    numeric_years = pd.to_numeric(frame[year_column], errors="coerce")
+    if numeric_years.isna().any() or not numeric_years.eq(numeric_years.round()).all():
+        raise ValueError(f"prepared_panel {year_column!r} must contain integral years only.")
+    actual_years = set(numeric_years.astype(int).tolist())
+    if spec.years is not None:
+        declared_years = set(expand_year_spec(spec.years))
+        if actual_years != declared_years:
+            raise ValueError(
+                f"prepared_panel year coverage {sorted(actual_years)} does not match "
+                f"spec.years {sorted(declared_years)}; rebuild or correct the pinned years."
+            )
+    for measure in params["source_lineage"]:
+        if not isinstance(measure, str) or measure not in frame.columns:
+            raise ValueError(
+                f"prepared_panel source_lineage measure {measure!r} is not a column "
+                f"in {spec.path}."
+            )
+    return frame
 
 
 @dataclass(frozen=True)
@@ -921,7 +1023,11 @@ def _load_support_dataset_for_year(
         effective_geometry=resolved.effective_geometry,
         input_path=resolved.path,
     )
-    df = ctx.cache.read_parquet(input_file, reject_annotations=True)
+    spec = ctx.recipe.datasets.get(dataset_id)
+    if spec is not None and spec.provider == "hhplab" and spec.product == "prepared_panel":
+        df = validate_prepared_panel_input(spec, ctx.project_root)
+    else:
+        df = ctx.cache.read_parquet(input_file, reject_annotations=True)
     identity = ctx.cache.file_identity(input_file)
     root, rel_path = _classify_path(input_file, ctx)
     ctx.consumed_assets.append(AssetRecord(

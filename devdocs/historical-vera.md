@@ -93,6 +93,115 @@ The Vera test compares exact pair membership by MSA and year for all 56
 annual and seven pooled rows. It independently checks the reference p-values
 with SciPy. RecipeV2 correlation output provides `n` and `r`.
 
+## Pooled panel replacement check (.30)
+
+The retained pooled input is
+`$HOME/HHP-Output/historical-vintage-0kEk7xG2/vera_hic_pit/vera_hic_pit_levels.parquet`
+(SHA-256 `e057ac90fa7ebdff818432f3b242313df58c926dfd119ab439c6c7c3d8caf612`).
+It has 1,200 rows covering 150 MSAs over 2015–2020 and 2022–2023. The RecipeV2
+correlation replay above successfully checks exact pair membership and all 63
+annual/pooled correlations against retained reference tables. The separate
+panel test below regenerates its input.
+
+Run the current single-year Vera recipe in a fresh private root.
+
+```bash
+umask 077
+RUN_ROOT=$(mktemp -d "$HOME/HHP-Output/vera-recipe-check-XXXXXXXX")
+export HHPLAB_OUTPUT_ROOT="$RUN_ROOT" HHPLAB_NON_INTERACTIVE=1
+uv run hhplab build recipe-preflight \
+  --recipe recipes/top50-msa-coc-pit-vera-incarceration-2020.yaml --json \
+  > "$RUN_ROOT/preflight.json"
+uv run hhplab build recipe-plan \
+  --recipe recipes/top50-msa-coc-pit-vera-incarceration-2020.yaml --json \
+  > "$RUN_ROOT/plan.json"
+uv run hhplab build recipe \
+  --recipe recipes/top50-msa-coc-pit-vera-incarceration-2020.yaml --json \
+  > "$RUN_ROOT/build.json"
+```
+
+At `$HOME/HHP-Output/vera-recipe-check-daCUQrH3`, preflight was ready with
+zero findings, the plan resolved five tasks, and the build succeeded with 50
+rows for 2020. Its manifest records the source digests, including the Vera
+county input `c2301696cdf6357d49bdbb6c0ec3f7ba7016e4ff61c6a90629ea547a1d090272`.
+The recipe artifact SHA-256 is
+`0cc3b22cbc745e1d17c416e7f41e373b438a159eff280f0ba4093d4af33528b0`.
+Comparing its 2020 rows to the pooled file's approved top-50 cohort produced
+the same 50 MSA-year keys and exact population values. Raw jail totals agree
+within `2e-12` for every row (maximum absolute difference `1.82e-12`, due to
+aggregation order). The three PIT measures differ in all 50 rows. Absolute
+row differences have medians/maxima of 111.26/1497.63 for total PIT,
+77.68/717.75 for sheltered PIT, and 19.97/777.66 for unsheltered PIT. These
+differences persist after rounding. Current recipe
+totals are integer-valued while approved totals are fractional, but current
+recipe shelter components are fractional while approved components are
+integer-valued. Rounding the approved values matches only 4/50 current total
+PIT rows and 0/50 sheltered or unsheltered rows.
+
+The 2020 Vera recipe transforms CoC to MSA with `weighting.scheme: area`.
+The pooled panel uses `allocation_method: block_population`. The latter
+rollup reads 2020 from the 2025 PIT vintage. Both vintages have the same
+392 CoC keys and matching total, sheltered and unsheltered counts for
+2020. The difference arises in the allocation to metros.
+Approved PIT values come from the
+MSA-native input `data/curated/pit/pit__msa__P2020@Mcensusmsa2023xB2020xC2023.parquet`
+(SHA-256 `6804180e01eebcbbfef02a986319f3277613ad15c09eaedb269e73d3ca378f4a`),
+which the approved source-panel manifest records as its 2020 PIT parent. The
+one-year recipe instead reads the CoC input
+`data/curated/pit/pit_vintage__P2020.parquet` (SHA-256
+`fbdb060a81d7a759500b3f8a88766a63f5eddd6e5e3a3e088c1ddfefd809e3d6`) and
+applies its area-weighted crosswalk. The approved top-50 values are exactly
+the corresponding 2020 rows of the approved 150-MSA source panel in
+`docs/historical-baselines.md`. Do not use the one-year recipe output as a
+replacement for the approved pooled-panel PIT values.
+
+The pooled builder joins the HIC category rollups and adds per-capita
+measures and Vera coverage fields. Regeneration produced the same 1,200
+unique MSA-year keys as the retained panel. All 37 columns matched exactly,
+including null positions. This verifies the reconstructed replacement.
+The original source-byte identities remain unconfirmed.
+
+The opt-in test pins both metro panels, the Vera county file, Census
+MSA membership and eight HIC rollups. Use B2020 for 2015–20 and B2024
+for 2022–23. The historical builder prepares the panel. The generated
+recipe binds each measure to its contributing parents and runs a private
+Results analysis. The output retains the prepared data, recipe, lock,
+parent copies, permission evidence and bundle.
+
+```bash
+umask 077
+trial=$(mktemp -d "$HOME/HHP-Output/vera-prepared-XXXXXXXX")
+HHPLAB_HISTORICAL_VINTAGE_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2" \
+HHPLAB_HISTORICAL_VERA_PANEL_OUTPUTS="$trial/trial" \
+  .venv/bin/pytest -q tests/test_historical_vera_panel.py
+```
+
+Panel finalization represents the two integral PIT component counts as
+nullable integers. Every value and null position must match the retained
+panel. Vera jail counts carry the row-level restriction. Keep this
+project private.
+
+Reproduce the downstream parity check against the retained candidate inputs
+with a fresh Results output path (the output root must not exist before the
+test creates its bundles):
+
+```bash
+umask 077
+EVIDENCE_RUN=$(mktemp -d "$HOME/HHP-Output/vera-e5g8g-evidence-XXXXXXXX")
+HHPLAB_HISTORICAL_VERA_DIR="$HOME/HHP-Output/historical-vintage-0kEk7xG2" \
+HHPLAB_HISTORICAL_VERA_OUTPUT_ROOT="$EVIDENCE_RUN/results" \
+  uv run pytest -q tests/test_historical_correlations.py
+```
+
+The correlation checks passed under
+`$HOME/HHP-Output/vera-e5g8g-evidence-XT42v0rH/results`. The locked
+panel recipe and verified bundle are under
+`$HOME/HHP-Output/vera-prepared-xr8wtv2M/trial`. The bundle manifest
+SHA-256 is `49964bfe11a5de2bf0a5634f0fa3802724e9a014fe3623f98b47a2eb21cbf5b5`.
+The pooled panel replacement uses the retained Python preparation and the
+generic recipe input. The longitudinal models and controlled correlations
+have separate acceptance checks.
+
 ## Population adjustment and overdose comparison
 
 Run `tests/test_historical_partial.py` with `HHPLAB_HISTORICAL_PARTIAL_DIR`

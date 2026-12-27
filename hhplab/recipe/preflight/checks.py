@@ -42,6 +42,7 @@ from hhplab.recipe.adapters import (
 )
 from hhplab.recipe.default_adapters import register_defaults
 from hhplab.recipe.executor.core import ExecutorError
+from hhplab.recipe.executor.inputs import validate_prepared_panel_input
 from hhplab.recipe.executor.msa_coc_panel import build_msa_coc_containment_spec
 from hhplab.recipe.executor.resample import derived_measure_required_columns
 from hhplab.recipe.planner import (
@@ -2400,6 +2401,20 @@ def _check_dataset_schemas(
         ds = recipe.datasets.get(task.dataset_id)
         if ds is None:
             continue
+
+        if ds.provider == "hhplab" and ds.product == "prepared_panel":
+            try:
+                validate_prepared_panel_input(ds, project_root)
+            except (OSError, ValueError) as exc:
+                findings.append(
+                    PreflightFinding(
+                        severity=Severity.ERROR,
+                        kind=FindingKind.DATASET_PROVENANCE,
+                        message=f"Dataset '{task.dataset_id}' ({task.input_path}): {exc}",
+                        dataset_id=task.dataset_id,
+                    )
+                )
+                continue
 
         # Year column
         year_result = probe_year_column(columns, ds.year_column)

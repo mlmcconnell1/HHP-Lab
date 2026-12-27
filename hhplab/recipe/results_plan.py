@@ -715,6 +715,21 @@ def _resolve_panels(
             for dataset_id in sorted(referenced_datasets)
             if dataset_id in recipe.datasets
         }
+        prepared = prepared_input(recipe, pipeline.id)
+        if prepared is not None:
+            if (binding.geo_key, binding.time_key) != ("geo_id", "year"):
+                _raise(
+                    f"prepared panel {name!r} requires geo_id and year after identity resampling",
+                    hint="Bind the normalized output keys, not the native input column names.",
+                )
+            _, spec = prepared
+            sources = {parent["source_id"] for parent in spec.params["parents"]}
+        else:
+            sources = {
+                _declared_source_id(recipe.datasets[dataset_id])
+                for dataset_id in referenced_datasets
+                if dataset_id in recipe.datasets
+            }
         build_spec = {
             "universe": _json_model(recipe.universe),
             "pipeline": pipeline_data,
@@ -755,15 +770,7 @@ def _resolve_panels(
                 panel_identity=identity,
                 build_spec_hash=build_hash,
                 declared_vintages=vintages,
-                source_ids=tuple(
-                    sorted(
-                        {
-                            _declared_source_id(recipe.datasets[dataset_id])
-                            for dataset_id in referenced_datasets
-                            if dataset_id in recipe.datasets
-                        }
-                    )
-                ),
+                source_ids=tuple(sorted(sources)),
             )
         )
     return result
@@ -961,6 +968,57 @@ def _referenced_transform_ids(pipeline: Mapping[str, Any]) -> set[str]:
 def _dataset_vintage(dataset: Any) -> str:
     value = _json_model(dataset)
     return canonical_bytes(value).decode("utf-8")
+
+
+def prepared_input(recipe: RecipeV2, pipeline_id: str | None):
+    """Resolve a single identity binding without consulting local source paths."""
+    if pipeline_id is None:
+        return None
+    pipeline = next((item for item in recipe.pipelines if item.id == pipeline_id), None)
+    if pipeline is None:
+        raise ValueError(f"Unknown panel pipeline {pipeline_id!r}. Check the recipe reference.")
+    data = _json_model(pipeline)
+    ids = _referenced_dataset_ids(data)
+    transform_ids = _referenced_transform_ids(data)
+    for transform in recipe.transforms:
+        if transform.id in transform_ids:
+            ids.update(_referenced_dataset_ids(_json_model(transform)))
+    prepared = [
+        (key, spec) for key, spec in recipe.datasets.items()
+        if key in ids and (spec.provider, spec.product) == ("hhplab", "prepared_panel")
+    ]
+    if not prepared:
+        return None
+    from hhplab.recipe.default_dataset_adapters import validate_prepared_panel_spec
+
+    key, spec = prepared[0]
+    hint = "Declare one prepared artifact with its parent hashes and use identity resample + join."
+    try:
+        validate_prepared_panel_spec(spec)
+    except ValueError as exc:
+        _raise(f"prepared dataset {key!r}: {exc}", hint=hint)
+    steps = data["steps"]
+    target = next((item for item in recipe.targets if item.id == pipeline.target), None)
+    if (
+        ids != {key}
+        or target is None
+        or target.geometry != spec.native_geometry
+        or not set(expand_year_spec(recipe.universe)).issubset(expand_year_spec(spec.years))
+        or [step["kind"] for step in steps] != ["resample", "join"]
+        or steps[0].get("dataset") != key
+        or steps[0].get("method") != "identity"
+        or steps[0].get("derived_measures")
+        or steps[1].get("datasets") != [key]
+        or set(steps[1].get("join_on") or []) != {"geo_id", "year"}
+        or steps[0].get("to_geometry") != _json_model(spec.native_geometry)
+        or set(steps[0].get("measures") or []) != set(spec.params["source_lineage"])
+    ):
+        _raise(
+            f"prepared dataset {key!r} requires unchanged geometry, covered years, "
+            "geo_id/year join keys and exact measure lineage",
+            hint=hint,
+        )
+    return key, spec
 
 
 def _declared_source_id(dataset: Any) -> str:
