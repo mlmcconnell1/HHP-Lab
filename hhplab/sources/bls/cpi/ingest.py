@@ -27,10 +27,17 @@ from hhplab.storage.provenance import ProvenanceBlock, write_parquet_with_proven
 logger = logging.getLogger(__name__)
 
 CPI_U_ALL_ITEMS_SERIES_ID = "CUUR0000SA0"
+CPI_U_ALL_ITEMS_SOURCE_ID = "bls/cpi_u_all_items"
+CPI_U_PRODUCER = "U.S. Bureau of Labor Statistics"
 CPI_U_OUTPUT_COLUMNS: tuple[str, ...] = (
     "year",
     "cpi_u",
+    "source_id",
+    "producer",
+    "product",
     "series_id",
+    "seasonal_adjustment",
+    "geography",
     "period",
     "period_name",
     "data_source",
@@ -90,7 +97,12 @@ def fetch_cpi_u_annual_index(
             {
                 "year": year,
                 "cpi_u": value,
+                "source_id": CPI_U_ALL_ITEMS_SOURCE_ID,
+                "producer": CPI_U_PRODUCER,
+                "product": "cpi_u_all_items",
                 "series_id": CPI_U_ALL_ITEMS_SERIES_ID,
+                "seasonal_adjustment": "not_seasonally_adjusted",
+                "geography": "U.S. city average",
                 "period": "M13",
                 "period_name": obs.get("periodName", "Annual"),
             }
@@ -135,8 +147,14 @@ def ingest_cpi_u(
         extra={
             "dataset_type": "cpi_u_annual",
             "provider": "bls",
-            "product": "cpi_u",
+            "source_id": CPI_U_ALL_ITEMS_SOURCE_ID,
+            "producer": CPI_U_PRODUCER,
+            "product": "cpi_u_all_items",
             "series_id": CPI_U_ALL_ITEMS_SERIES_ID,
+            "seasonal_adjustment": "not_seasonally_adjusted",
+            "geography": "U.S. city average",
+            "period": "M13",
+            "period_name": "Annual",
             "start_year": int(start_year),
             "end_year": int(end_year),
             "row_count": int(len(df)),

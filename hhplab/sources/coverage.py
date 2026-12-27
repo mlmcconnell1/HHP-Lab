@@ -49,6 +49,16 @@ BLS_DATA_EVIDENCE = RedistributionEvidence(
     "2026-12-10",
     "Published BLS statistical data with BLS attribution; excludes images and trademarks.",
 )
+BLS_CPI_EVIDENCE = RedistributionEvidence(
+    "https://www.bls.gov/opub/copyright-information.htm",
+    "2026-12-27",
+    "BLS states its published material is public domain, except previously copyrighted "
+    "photographs and illustrations, and requests citation of BLS. Applies to published "
+    "CPI statistical data only; excludes BLS trademarks and non-BLS material. Private "
+    "archive stores the rendered official page text imported on 2026-12-27; direct HTTP "
+    "retrieval returned 403, so the archived capture is rendered text, not raw HTML.",
+    "78025be2ed98b5757e919a9b15976b1ece652c4d5cb90e789dfb623676668773",
+)
 BLS_LAUS_EVIDENCE = RedistributionEvidence(
     "https://www.bls.gov/lau/lauavail.htm",
     "2026-12-10",
@@ -162,6 +172,39 @@ class SourceCoverageSpec:
 
 
 CORE_SOURCE_COVERAGE_SPECS: dict[str, SourceCoverageSpec] = {
+    "bls/cpi_u_all_items": SourceCoverageSpec(
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(BLS_CPI_EVIDENCE,),
+        source_id="bls/cpi_u_all_items",
+        provider="bls",
+        product="cpi_u_all_items",
+        native_geo="national",
+        first_year=1913,
+        last_year=None,
+        notes=(
+            "CPI-U all-items, U.S. city average, not seasonally adjusted; annual averages "
+            "are the M13 observations for CUUR0000SA0. Preserve series, adjustment, "
+            "geography, period, vintage, and acquisition hash in each artifact."
+        ),
+    ),
+    "bls/cpi_u_local_rent": SourceCoverageSpec(
+        redistribution=PUBLIC_DATA_TERMS,
+        redistribution_evidence=(BLS_CPI_EVIDENCE,),
+        source_id="bls/cpi_u_local_rent",
+        provider="bls",
+        product="cpi_u_local_rent",
+        native_geo="cpi_area",
+        first_year=1984,
+        last_year=None,
+        notes=(
+            "CPI-U Rent of Primary Residence item family (SEHA), unadjusted local area "
+            "indices. The earliest local series in the pinned BLS series inventory begins "
+            "in 1984; the current bulk data file starts in 1997. Availability is series- "
+            "and area-specific; do not infer coverage from this broad product window. "
+            "Preserve the exact series, area definition, "
+            "adjustment, period, vintage, and acquisition hash per observation."
+        ),
+    ),
     "pit": SourceCoverageSpec(
         redistribution=PUBLIC_DATA_TERMS,
         redistribution_evidence=(HUD_COUNT_EVIDENCE, HUD_COUNT_PRODUCT_EVIDENCE),
@@ -373,6 +416,28 @@ class CreditProduct(Protocol):
 
 
 _CORE_ALIASES = {f"{s.provider}/{s.product}": k for k, s in CORE_SOURCE_COVERAGE_SPECS.items()}
+# These aliases already appear in recipes and historical artifact metadata.
+_CORE_ALIASES.update({
+    "bls/cpi_u": "bls/cpi_u_all_items",
+    "bls_cpi_u": "bls/cpi_u_all_items",
+})
+
+
+def canonical_source_id(source_id: str) -> str:
+    """Return the stable source ID for an exact, supported product alias."""
+    return _CORE_ALIASES.get(source_id, source_id)
+
+
+def source_id_aliases(source_id: str) -> frozenset[str]:
+    """Return a product's stable ID and exact supported aliases."""
+    canonical = canonical_source_id(source_id)
+    return frozenset({
+        source_id,
+        canonical,
+        *(alias for alias, target in _CORE_ALIASES.items() if target == canonical),
+    })
+
+
 _PRODUCERS = {
     "bls": "U.S. Bureau of Labor Statistics",
     "census": "U.S. Census Bureau",
@@ -397,6 +462,14 @@ _LAUS = "Local Area Unemployment Statistics"
 # A product page and terms are separate references. A product-only link
 # (e.g. local PIT) must never become a license by position in an evidence list.
 _DATASETS = {
+    "bls/cpi_u_all_items": (
+        "Consumer Price Index for All Urban Consumers, U.S. city average, all items",
+        "https://www.bls.gov/cpi/",
+    ),
+    "bls/cpi_u_local_rent": (
+        "Consumer Price Index for All Urban Consumers, Rent of Primary Residence",
+        "https://www.bls.gov/cpi/",
+    ),
     "pit": ("Point-in-Time Counts", HUD_COUNT_PRODUCT_EVIDENCE.url),
     "hic": ("Housing Inventory Counts", HUD_COUNT_PRODUCT_EVIDENCE.url),
     "acs1": ("American Community Survey, 1-year estimates", _ACS),
@@ -434,7 +507,7 @@ _POLICIES = {
 
 def source_policy_basis(source_id: str) -> str:
     """Distinguish the owner's decisions from third-party declarations."""
-    key = _CORE_ALIASES.get(source_id, source_id)
+    key = canonical_source_id(source_id)
     if key in REVIEWED_RESEARCH_PRODUCTS:
         return "owner_restriction"
     if key == "zori":
@@ -449,7 +522,7 @@ def source_credit(
     source_id: str, *, catalog: Mapping[str, CreditProduct] | None = None,
 ) -> dict[str, str]:
     """Public credits only. Release and access dates belong to individual inputs."""
-    key = _CORE_ALIASES.get(source_id, source_id)
+    key = canonical_source_id(source_id)
     if key == "vera":
         return {
             "producer": "Vera Institute of Justice",

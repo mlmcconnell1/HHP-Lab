@@ -64,6 +64,7 @@ logger = logging.getLogger(__name__)
 
 # Supported source types
 SourceType = Literal[
+    "bls_cpi",  # BLS CPI bulk data and annual CPI-U acquisitions
     "zori",  # Zillow ZORI rent data
     "boundary",  # HUD CoC boundaries
     "census_tract",  # TIGER tract geometries

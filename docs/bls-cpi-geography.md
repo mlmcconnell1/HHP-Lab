@@ -1,0 +1,50 @@
+# BLS CPI metro geography and dated matching
+
+This catalog supports local BLS CPI rent-series matching to metro anchors. It separates a CPI series' observed data range from the years when its geographic definition applies.
+
+The Python functions live in `hhplab/sources/bls/cpi/geography.py`.
+
+- `area_versions(cbsa=None)` returns current area definitions, series coverage, BLS predecessor names, dates, and BLS county sets. A predecessor's unknown start date stays unknown.
+- `match_cbsa(cbsa, year, mode="historical", counties=None)` returns a series ID and diagnostic. Passing a caller-verified endpoint county set can establish an exact match to the BLS county set.
+- `area_candidates(cbsa, year)` exposes alternative historical and backcast series where BLS observations overlap.
+- `compare_endpoints(...)` checks a pair and reports exact, proxy, changed footprint, retired, unmatched, or gap status.
+- `legacy_prices_mapping()` and `mode="legacy_prices"` reproduce the frozen mapping in `HF-Analysis/studies/rent/prices.py` as a separately labelled proxy comparison.
+
+## Official basis and dates
+
+The BLS 2018 geographic revision page is at https://www.bls.gov/cpi/additional-resources/geographic-revision-2018.htm. It says the new design began in January 2018, switched the PSU basis from MSAs to OMB CBSAs, split Riverside from the former Los Angeles-Riverside-Orange County index, and discontinued the combined Washington-Baltimore index. BLS calls Riverside a new index starting at 100.000. It also says the new Washington and Baltimore indexes are continuous with prior independent areas that had not been published, and that indexes with changed precise boundaries are still continuous. Statistical continuity therefore does not prove an unchanged footprint.
+
+The BLS county definitions, names, and PSU codes are at https://www.bls.gov/cpi/additional-resources/geographic-sample.htm. BLS's series identifier guide is at https://www.bls.gov/cpi/factsheets/cpi-series-ids.htm. The local semiannual rent series in `prices.py` have IDs of the form `CUUS{area_code}SEHA`. Area S49A yields `CUUSS49ASEHA`.
+
+`area_versions` records predecessor names and dates. The current footprint applies from 2018 even where a series has older observations. Predecessor geography start dates remain unknown when the transition table establishes only the end date. The eight predecessor series codes that end in 2017 are A104, A210, A212, A213, A214, A311, A421, and A425.
+
+The county membership in `hhplab/sources/bls/cpi/counties.py` comes from the BLS appendix and is keyed by BLS PSU code. An exact match requires independent county membership for each endpoint. For an augmented MSA, pass the full membership of the augmented area at each endpoint.
+
+## Coverage and overlaps
+
+The December 26, 2026 download from https://downloadt.bls.gov/pub/time.series/cu/
+pins two files by SHA-256. The catalog `cu.series` has digest
+`6512b03ca6ff93a8b62ce77e904b97c1061d6eb79dfc5a8983ce46a52286c8a0`.
+The observations in `cu.data.0.Current` have digest
+`7706598ea74530fe0a4dafee669f8087d6da541fd305b2f9b22e59445df68064`.
+`series_available` requires an S03 year in that snapshot. Its earliest
+annual value is 1997 even when the catalog series began earlier.
+The matcher never certifies a pre-2018 county footprint from the modern list.
+
+Series coverage is based on the pinned semiannual BLS `cu.series` catalog and S03 observations in the local BLS bulk file, reviewed 2026-12-27. Across the 21 `prices.py` areas, the pinned `begin_year` values are 1984 except S35A and S35E (2015), S35D (1987), S48A (2002), and S49C (2018). The pinned S03 file ends in 2025, so requests after 2025 are reported unavailable even where a series catalog entry has a later end year.
+
+### Overlapping series in 2015–2017
+
+- For Washington (CBSA 47900) and Baltimore (12580), A311 is the combined predecessor series through 2017. S35A and S35E are also present from 2015 as independent backcast series. `area_candidates` exposes both and labels the S-series candidates as proxies.
+- For Los Angeles (31080), A421 is the predecessor series through 2017 and S49A has backcast observations. BLS's transition defines Riverside as newly separated, so the modern Riverside S49C series begins in 2018. The Riverside 2015–2017 `prices.py` mapping is therefore an unavailable-series gap, not a historical match.
+- Other current areas can have pre-2018 series values, but their modern footprint dates remain 2018 and matches to pre-2018 CBSA anchors remain proxies unless separately verified.
+
+`compare_endpoints` rejects unavailable observations, differing BLS area IDs, changed county sets, and unverified/proxy endpoints. It does not substitute a region or another metro. Retired historical local areas have no automatic local replacement.
+
+## HF-Analysis comparison
+
+`prices.py` maps 21 CBSAs directly to current S-area codes. The `legacy_prices` mode marks these matches as proxies. Checking S03 availability in both prior calendar years reproduced all 307 inclusion decisions in the retained study panel, with 37 matched rows across 12 metros. This checks membership only.
+
+## Limitations
+
+The BLS transition concordance lacks complete predecessor county lists. The matcher keeps pre-2018 comparisons unverified even if callers supply county sets. Refresh the pinned series and data evidence before extending availability beyond 2025.

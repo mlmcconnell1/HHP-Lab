@@ -438,12 +438,18 @@ def build_external_source_record(
                 }
             )
             continue
-        if binding == "file_acquisitions":
+        shared_cpi = (
+            binding == "source_sha256" and input_file.post is None and input_file.query is None
+            and len(candidates) > 1 and _shared_cpi_download(candidates)
+        )
+        if binding == "file_acquisitions" or shared_cpi:
+            if shared_cpi:
+                candidates = list({_source_id(e): e for e in candidates}.values())
             for candidate in candidates:
                 record = _record_for_entry(candidate, input_file, binding=binding)
                 key = (record["record_id"], record["sha256"], record["source_id"])
                 item = record["manifest_inputs"][0]
-                item["input_class"] = "derived_input"
+                item["input_class"] = "verified_download" if shared_cpi else "derived_input"
                 item.update(_reference_annotation(input_file, reviewed_references))
                 if key in records_by_key:
                     records_by_key[key]["manifest_inputs"].append(item)
@@ -1264,6 +1270,24 @@ def _download_entries(entry: SourceRegistryEntry) -> list[SourceRegistryEntry]:
                       "download_date": None, "downloaded_at": item.get("downloaded_at")},
         ))
     return downloads
+
+
+def _shared_cpi_download(entries: list[SourceRegistryEntry]) -> bool:
+    """Allow two product selections from one GET, retaining ambiguity checks per product."""
+    from hhplab.sources.bls.cpi.acquisition import CPI_BULK_ROOT, CPI_PRODUCTS
+
+    if any(e.source_type != "bls_cpi" or not e.source_url.startswith(CPI_BULK_ROOT)
+           for e in entries):
+        return False
+    if {_source_id(e) for e in entries} != CPI_PRODUCTS:
+        return False
+    acquisitions = {
+        (e.source_url, e.local_path, e.metadata.get("downloaded_at"), _release_label(e))
+        for e in entries
+    }
+    return len(acquisitions) == 1 and len({
+        _entry_evidence_signature(e) for e in entries
+    }) == len(CPI_PRODUCTS)
 
 
 def _matching_registry_entries(

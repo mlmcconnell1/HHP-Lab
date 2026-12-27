@@ -39,7 +39,9 @@ from hhplab.sources.coverage import (
     REVIEWED_RESEARCH_PRODUCTS,
     STUDY_SOURCE_COVERAGE_SPECS,
     VERA_EVIDENCE,
+    canonical_source_id,
     source_credit,
+    source_id_aliases,
 )
 
 # These three products have an owner-reviewed original-value restriction.
@@ -209,10 +211,11 @@ def _resolve_source_declaration(
         evidence = tuple(entry.redistribution_evidence) if include_evidence else ()
         return entry.redistribution, PermissionTermsOrigin.REGISTRY, evidence
 
+    canonical_id = canonical_source_id(source_id)
     spec = (
-        CORE_SOURCE_COVERAGE_SPECS.get(source_id)
-        or STUDY_SOURCE_COVERAGE_SPECS.get(source_id)
-        or COVARIATE_SOURCE_SPECS.get(source_id)
+        CORE_SOURCE_COVERAGE_SPECS.get(canonical_id)
+        or STUDY_SOURCE_COVERAGE_SPECS.get(canonical_id)
+        or COVARIATE_SOURCE_SPECS.get(canonical_id)
     )
     if spec is not None:
         evidence = tuple(spec.redistribution_evidence) if include_evidence else ()
@@ -225,7 +228,7 @@ def _resolve_source_declaration(
             *STUDY_SOURCE_COVERAGE_SPECS.values(),
             *COVARIATE_SOURCE_SPECS.values(),
         )
-        if source_id == f"{item.provider}/{item.product}"
+        if canonical_id == f"{item.provider}/{item.product}"
     ]
     if candidates:
         terms = combine_source_terms(
@@ -567,12 +570,13 @@ def policy_rules_for_sources(
 
 
 def _source_id_aliases(source_id: str) -> set[str]:
-    aliases = {source_id}
+    canonical = canonical_source_id(source_id)
+    aliases = set(source_id_aliases(source_id))
     catalogs = (*CORE_SOURCE_COVERAGE_SPECS.values(), *STUDY_SOURCE_COVERAGE_SPECS.values(),
                 *COVARIATE_SOURCE_SPECS.values())
     for spec in catalogs:
         product_id = f"{spec.provider}/{spec.product}"
-        if source_id == spec.source_id or source_id == product_id:
+        if canonical == spec.source_id or canonical == product_id:
             aliases.update((spec.source_id, product_id))
     return aliases
 

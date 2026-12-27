@@ -172,7 +172,8 @@ class TestListSourcesJson:
 
         by_id = {source["source_id"]: source for source in payload["sources"]}
         assert set(by_id) == {
-            "acs1", "acs5", "hic", "laus", "pep", "pit", "right_to_shelter", "zori"
+            "acs1", "acs5", "bls/cpi_u_all_items", "bls/cpi_u_local_rent", "hic",
+            "laus", "pep", "pit", "right_to_shelter", "zori"
         }
         assert by_id["pit"] == {
             "source_id": "pit",

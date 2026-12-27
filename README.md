@@ -82,7 +82,22 @@ make sources available and reproducible, not to pre-filter them.
 | Provider | Product | Native geometry | Coverage |
 | --- | --- | --- | --- |
 | BLS | LAUS annual-average labor force / unemployment | metro (CBSA) | annual averages via BLS API |
-| BLS | CPI-U annual-average index (inflation adjustment) | national | annual averages via BLS API |
+| BLS | CPI-U all items (`bls/cpi_u_all_items`) | U.S. city average | annual averages via BLS API |
+| BLS | CPI-U rent of primary residence (`bls/cpi_u_local_rent`) | local CPI area | registered source, coverage varies by area |
+
+Use `hhplab list sources --json` to inspect coverage. The national inflation
+recipe still uses `bls/cpi_u`. Its unadjusted series `CUUR0000SA0` reports
+annual averages as `M13`. Local unadjusted `CUUS…SEHA` series use `S03`.
+Local registration and [dated area matching](docs/bls-cpi-geography.md)
+are available separately from recipe ingestion. Check both endpoint years
+before treating a local index as comparable across a boundary change.
+
+For retained files from `https://downloadt.bls.gov/pub/time.series/cu/`,
+`hhplab.sources.bls.cpi.acquisition.register_cpi_download` records the
+original filename, SHA-256, download time, vintage and selected series.
+Pass only series verified against the download. A single file can support
+both products. Results keeps separate credits for them and flags conflicting
+acquisition records for review.
 
 ### Registered covariate sources
 
