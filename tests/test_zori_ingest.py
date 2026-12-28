@@ -10,12 +10,15 @@ Tests the county-level ZORI data pipeline including:
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+import hhplab.storage.config as storage_config
+from hhplab.registry.source_registry import get_latest_source
 from hhplab.sources.zori.ingest import (
     ZORI_URLS,
     _validate_monthly_continuity,
@@ -26,6 +29,24 @@ from hhplab.sources.zori.ingest import (
     parse_zori_zip,
 )
 from hhplab.storage.provenance import read_provenance
+
+
+@pytest.fixture(autouse=True)
+def private_asset_store(tmp_path, monkeypatch):
+    """Keep every test's implicit registry writes inside its temporary store."""
+    asset_store = tmp_path / "asset-store"
+    monkeypatch.setenv(storage_config.ENV_ASSET_STORE_ROOT, str(asset_store))
+    return asset_store
+
+
+def _assert_registered_sample(asset_store: Path, url: str) -> None:
+    """Read back the mocked download from this test's private registry."""
+    registry_path = asset_store / "curated" / "source_registry.parquet"
+    source = get_latest_source("zori", source_url=url, registry_path=registry_path)
+    assert source is not None
+    assert source.source_url == url
+    assert source.raw_sha256 == SAMPLE_COUNTY_SHA256
+
 
 # Sample Zillow CSV data in wide format (county)
 # fmt: off
@@ -39,6 +60,7 @@ SAMPLE_COUNTY_CSV = (
     "9012,3,Autauga County,county,Alabama,01,001,Montgomery,"
     "900.00,910.00,920.00\n"
 )
+SAMPLE_COUNTY_SHA256 = hashlib.sha256(SAMPLE_COUNTY_CSV.encode()).hexdigest()
 
 # Sample with gaps in date sequence
 SAMPLE_CSV_WITH_GAPS = (
@@ -241,6 +263,12 @@ class TestValidateMonthyContinuity:
 class TestGetOutputPath:
     """Tests for get_output_path function."""
 
+    @pytest.fixture(autouse=True)
+    def use_builtin_storage_defaults(self, private_asset_store, tmp_path, monkeypatch):
+        """Keep fallback-path tests independent of external storage config."""
+        monkeypatch.delenv(storage_config.ENV_ASSET_STORE_ROOT)
+        monkeypatch.setattr(storage_config, "USER_CONFIG_PATH", tmp_path / "user-config.yaml")
+
     def test_default_path_with_max_year(self, tmp_path, monkeypatch):
         """Test output path with temporal Z-year notation."""
         monkeypatch.chdir(tmp_path)
@@ -320,7 +348,7 @@ class TestDownloadZori:
         assert path == cached_path
         assert len(sha256) == 64  # SHA256 hex string
 
-    def test_downloads_when_forced(self, tmp_path, httpx_mock):
+    def test_downloads_when_forced(self, tmp_path, httpx_mock, private_asset_store):
         """Test that force=True re-downloads even with cache."""
         raw_dir = tmp_path / "raw"
         raw_dir.mkdir()
@@ -341,8 +369,10 @@ class TestDownloadZori:
 
         # Should have new content
         assert SAMPLE_COUNTY_CSV in path.read_text()
+        assert sha256 == SAMPLE_COUNTY_SHA256
+        _assert_registered_sample(private_asset_store, ZORI_URLS["county"])
 
-    def test_custom_url(self, tmp_path, httpx_mock):
+    def test_custom_url(self, tmp_path, httpx_mock, private_asset_store):
         """Test downloading from custom URL."""
         raw_dir = tmp_path / "raw"
         raw_dir.mkdir()
@@ -356,6 +386,8 @@ class TestDownloadZori:
         path, sha256 = download_zori("county", url=custom_url, raw_dir_override=raw_dir, force=True)
 
         assert path.exists()
+        assert sha256 == SAMPLE_COUNTY_SHA256
+        _assert_registered_sample(private_asset_store, custom_url)
 
     def test_invalid_geography_raises(self, tmp_path):
         """Test that invalid geography raises ValueError."""
@@ -366,7 +398,7 @@ class TestDownloadZori:
 class TestIngestZori:
     """Tests for ingest_zori function."""
 
-    def test_end_to_end_ingest(self, tmp_path, httpx_mock):
+    def test_end_to_end_ingest(self, tmp_path, httpx_mock, private_asset_store):
         """Test complete ingest pipeline."""
         raw_dir = tmp_path / "raw"
         output_dir = tmp_path / "curated"
@@ -415,6 +447,7 @@ class TestIngestZori:
 
         # Check metric
         assert (df["metric"] == "ZORI").all()
+        _assert_registered_sample(private_asset_store, ZORI_URLS["county"])
 
     def test_date_filtering(self, tmp_path, httpx_mock):
         """Test that date filters are applied correctly."""
