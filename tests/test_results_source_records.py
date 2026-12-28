@@ -501,7 +501,9 @@ def test_writer_surfaces_incomplete_reasons_in_json_result_and_markdown(tmp_path
     manifest_path.write_text(json.dumps({"inputs": {"source_manifests": {}}}))
     output_dir = tmp_path / "output"
 
-    result = write_external_source_record(manifest_path, output_dir)
+    result = write_external_source_record(
+        manifest_path, output_dir, registry_path=tmp_path / "source_registry.parquet"
+    )
 
     assert result["status"] == "incomplete"
     assert result["incomplete_reasons"]
@@ -912,6 +914,7 @@ def test_record_cli_returns_nonzero_and_writes_explicit_incomplete_report(tmp_pa
         sources_app,
         [
             "record", "--manifest", str(manifest_path), "--output-dir", str(output_dir),
+            "--registry", str(tmp_path / "source_registry.parquet"),
             "--json",
         ],
     )
