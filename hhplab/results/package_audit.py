@@ -268,8 +268,10 @@ _HISTORICAL_REGRESSION_FIT_COLUMNS = (
     "r2_within_reason",
     "absorbed",
 )
+# QCEW and historical metro studies also absorb metro IDs and state/region
+# by year. Keep this narrower than the recipe's arbitrary categorical columns.
 _REVIEWED_REGRESSION_FE_NAMES = frozenset(
-    {"geography", "year", "geo_id", "area_id"}
+    {"geography", "year", "geo_id", "area_id", "msa_id", "primary_state_year", "region_year"}
 )
 _ADJUSTED_R_SQUARED_REASONS = frozenset(
     {
