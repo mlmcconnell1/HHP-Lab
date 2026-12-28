@@ -1095,6 +1095,17 @@ unreadable tables before releasing. Exclude restricted values, including
 original and reconstructable ZORI observations. Review free text, charts
 and other formats separately.
 
+For a strict finding's `data/research-coefficients.csv` and
+`data/research-fit.csv`, the audit binds the validated statistics to
+`results/regression_estimates.parquet` and `results/regression_fit.parquet`,
+respectively. Each aggregate file row carries an `artifact_use` object with
+`use` set to `model_outputs`, the exact `source_table` path, the public CSV's
+`sha256` and the sorted `assumed_sources` from the included strict parent.
+An empty list records a grant without assumptions. Statistical fields remain
+in `non_measure_columns`. The row has empty `columns_by_source` and
+`permission_assumptions` and null `terms` because those fields describe
+source observations. The model grant cannot authorize their redistribution.
+
 The December 27, 2026 owner decision for `zori` and `zillow/zori` allows
 independent summaries, regression results and intervals, narrative findings
 and figures, including downloadable summary and estimate tables. Required

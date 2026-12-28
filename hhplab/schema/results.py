@@ -26,6 +26,26 @@ RESULTS_SCHEMA_VERSION = "1.0"
 IV_EVIDENCE_VERSION = "1.0"
 LEDGER_SCHEMA_VERSION = "1.0"
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+RESEARCH_CSV_SCHEMAS = {
+    "data/research-coefficients.csv": (
+        "analysis", "variant", "result_key", "term", "base_term", "estimate",
+        "se", "ci_level", "ci_lo", "ci_hi", "units", "row_address",
+    ),
+    "data/research-fit.csv": (
+        "analysis", "variant", "result_key", "n", "n_clusters", "r2",
+        "r2_within", "row_address",
+    ),
+}
+_CSV_NUMBER_PATTERN = re.compile(r"^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+
+
+def csv_label(text: str) -> str:
+    """Escape spreadsheet formulas in public labels while preserving numbers."""
+    if _CSV_NUMBER_PATTERN.fullmatch(text):
+        return text
+    if text.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + text
+    return text
 
 
 class ResultContractError(ValueError):

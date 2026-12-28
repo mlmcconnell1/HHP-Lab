@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import shutil
 import xml.etree.ElementTree as et
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -22,7 +23,7 @@ from hhplab.recipe.results_plan import plan_results
 from hhplab.results import publish as publisher
 from hhplab.results.bundle import BundleArtifact, read_bundle, write_bundle
 from hhplab.results.lineage import ArtifactLineage
-from hhplab.results.package_audit import _audit_source_credits
+from hhplab.results.package_audit import _audit_source_credits, audit_package
 from hhplab.results.runner import run_results
 from hhplab.results.verify import VerificationReport
 from hhplab.schema.publication import BackingNote
@@ -209,6 +210,69 @@ def _write_manifest(bundle, manifest):
     (bundle / "manifest.sha256").write_text(
         f"{hashlib.sha256(manifest_bytes).hexdigest()}  manifest.json\n"
     )
+
+
+RESTRICTED_PRODUCT = "mpi_unauthorized_immigrants"
+
+
+@pytest.fixture(scope="module")
+def research_package(tmp_path_factory):
+    root = tmp_path_factory.mktemp("research")
+    bundle = _run_bundle(root, "supports_claim", input_product=RESTRICTED_PRODUCT)
+    package = root / "package"
+    shutil.copytree(bundle, package / "expanded" / "bundle")
+    publisher.publish(
+        _source(root, bundle), package / "findings", bundle=bundle, skip_reproduce=True,
+    )
+    return package
+
+
+@pytest.mark.parametrize("name", ["research-coefficients.csv", "research-fit.csv"])
+def test_audit_binds_published_statistics_without_exposing_restricted_rows(research_package, name):
+    package = research_package
+    assert not (package / "expanded/bundle/panels/panel.parquet").exists()
+    report = audit_package(package)
+    assert report.status == "pass", report.errors
+    relative = f"findings/study/data/{name}"
+    row = next(item for item in report.files if item["path"] == relative)
+    assert row["artifact_use"]["assumed_sources"] == [RESTRICTED_PRODUCT]
+    expected_sha = hashlib.sha256((package / relative).read_bytes()).hexdigest()
+    assert row["artifact_use"]["sha256"] == expected_sha
+    assert row["columns_by_source"] == {}
+    assert row["permission_assumptions"] == []
+
+
+@pytest.mark.parametrize("fault", ["duplicate-row", "duplicate-decision", "missing-artifact",
+                                   "wrong-parent", "withheld", "missing-provenance"])
+def test_model_audit_rejects_changed_publication(tmp_path, research_package, fault):
+    package = shutil.copytree(research_package, tmp_path / "package")
+    finding = package / "findings/study"
+    path = finding / "provenance.json"
+    provenance = json.loads(path.read_bytes())
+    csv_name = "data/research-coefficients.csv"
+    artifact = next(item for item in provenance["artifacts"] if item["path"] == csv_name)
+    decisions = provenance["permission_decisions"]
+    parent = next(item for item in decisions if item["path"] == artifact["source_table"])
+    if fault == "duplicate-row":
+        csv_path = finding / csv_name
+        header, first, second = csv_path.read_bytes().splitlines(keepends=True)
+        assert first != second
+        csv_path.write_bytes(header + first + first)
+        provenance["asset_sha256"][csv_name] = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    elif fault == "duplicate-decision":
+        decisions.append(parent)
+    elif fault == "missing-artifact":
+        provenance["artifacts"].remove(artifact)
+    elif fault == "wrong-parent":
+        parent["parents"] = ["findings.json"]
+    elif fault == "withheld":
+        artifact["strict_disposition"] = "withheld"
+    elif fault == "missing-provenance":
+        provenance = {}
+    path.write_text(json.dumps(provenance))
+    report = audit_package(package)
+    assert report.status == "fail"
+    assert any("provenance.json" in error for error in report.errors)
 
 
 def test_membership_permission_only_applies_to_reviewed_sample_counts(tmp_path):

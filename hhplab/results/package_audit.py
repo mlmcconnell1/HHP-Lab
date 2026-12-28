@@ -12,6 +12,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -44,7 +45,9 @@ from hhplab.schema.redistribution import (
 )
 from hhplab.schema.results import (
     LAGGED_ASSOCIATIONS_COLUMNS,
+    RESEARCH_CSV_SCHEMAS,
     RESULT_TABLE_SCHEMAS,
+    csv_label,
     validate_result_rows,
 )
 
@@ -753,6 +756,198 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _validate_research_csv(path: Path, parent: Path, artifact: dict[str, Any]) -> None:
+    """Check generated research CSV rows against their exact Results parquet parent."""
+    schema = RESEARCH_CSV_SCHEMAS[artifact["path"]]
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        if tuple(reader.fieldnames or ()) != schema:
+            raise ValueError("research CSV does not match its exact statistical schema")
+        csv_rows = list(reader)
+    parent_rows = pq.read_table(parent).to_pylist()
+    row_filter = artifact.get("row_filter")
+    if not isinstance(row_filter, dict):
+        raise ValueError("research CSV has no valid parent row filter")
+    table_kind = "estimate" if path.name == "research-coefficients.csv" else "fit"
+    if row_filter.get("table") != table_kind:
+        raise ValueError("research CSV parent row filter names the wrong table")
+    result_keys = row_filter.get("result_keys")
+    if not isinstance(result_keys, list) or not result_keys or any(
+        not isinstance(value, str) for value in result_keys
+    ):
+        raise ValueError("research CSV parent row filter has invalid result keys")
+
+    def result_key(row: dict[str, Any]) -> str:
+        return f"{row['analysis']}@{row['variant']}"
+
+    selected = [row for row in parent_rows if result_key(row) in result_keys]
+    expected_filter = {
+        "table": table_kind,
+        "result_keys": list(dict.fromkeys(result_key(row) for row in selected)),
+    }
+    keys = ["analysis", "variant"]
+    if table_kind == "estimate":
+        keys.extend(["term", "base_term"])
+        for key in ("term", "base_term"):
+            expected_filter[key + "s"] = list(dict.fromkeys(row[key] for row in selected))
+    if not selected or len(selected) != len(csv_rows):
+        raise ValueError("research CSV rows do not match the selected parent rows")
+    if row_filter != expected_filter or artifact.get("strict_disposition") != "included":
+        raise ValueError("research artifact declaration does not match its selected parent rows")
+    if len({row["row_address"] for row in csv_rows}) != len(csv_rows):
+        raise ValueError("research CSV contains duplicate parent row addresses")
+    for actual, source in zip(csv_rows, selected, strict=True):
+        identity = {key: source[key] for key in keys}
+        expected = {key: csv_label(value) for key, value in identity.items()}
+        expected["result_key"] = csv_label(result_key(source))
+        expected["row_address"] = f"{artifact['source_table']}?{urlencode(identity)}"
+        # The publication asset hash pins unit labels supplied by the publisher.
+        if "units" in schema:
+            if not actual["units"].strip():
+                raise ValueError("research CSV has an empty unit label")
+            expected["units"] = actual["units"]
+        for field in set(schema) - expected.keys():
+            value = source[field]
+            expected[field] = (
+                "" if value is None or not math.isfinite(value) else format(float(value), ".17g")
+            )
+        if actual != expected:
+            raise ValueError("research CSV statistics or row identity differ from parent")
+
+
+def _research_artifact_bindings(root: Path, reports: list[dict[str, Any]]) -> list[str]:
+    """Attach artifact-level use metadata after verifying provenance and bundle permissions."""
+    errors = []
+    by_path = {root / row["path"]: row for row in reports}
+    records = set(root.rglob("provenance.json"))
+    for path in by_path:
+        parts = path.relative_to(root).parts
+        if (len(parts) == 4 and parts[0] == "findings"
+                and "/".join(parts[2:]) in RESEARCH_CSV_SCHEMAS):
+            records.add(path.parent.parent / "provenance.json")
+    for provenance_path in sorted(records):
+        finding = provenance_path.parent
+        try:
+            provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+            artifacts = provenance.get("artifacts", [])
+            research_artifacts = [
+                artifact for artifact in artifacts
+                if isinstance(artifact, dict)
+                and artifact.get("path") in RESEARCH_CSV_SCHEMAS
+            ]
+            canonical_files = {
+                name: finding / name for name in RESEARCH_CSV_SCHEMAS
+                if finding / name in by_path
+            }
+            declared_paths = [item.get("path") for item in research_artifacts]
+            if not canonical_files and not research_artifacts:
+                continue
+            if len(declared_paths) != len(set(declared_paths)):
+                raise ValueError("provenance has duplicate research artifact declarations")
+            if set(declared_paths) != set(canonical_files):
+                raise ValueError("provenance research artifacts do not match canonical CSV files")
+            bundle_record = provenance.get("bundle")
+            decisions = provenance.get("permission_decisions")
+            asset_sha256 = provenance.get("asset_sha256")
+            if not isinstance(bundle_record, dict) or not isinstance(decisions, list):
+                raise ValueError("provenance bundle or permission records are invalid")
+            if not isinstance(asset_sha256, dict):
+                raise ValueError("provenance has no asset digest map")
+            bundle_digest = bundle_record.get("manifest_sha256")
+            if not isinstance(bundle_digest, str) or not _SHA256.fullmatch(bundle_digest):
+                raise ValueError("provenance has an invalid bundle manifest digest")
+            matches = []
+            for manifest_path in root.rglob("manifest.sha256"):
+                try:
+                    digest_text = manifest_path.read_text(encoding="ascii").split()[0]
+                except (OSError, UnicodeError, IndexError):
+                    continue
+                if digest_text == bundle_digest:
+                    matches.append(manifest_path.parent)
+            if len(matches) != 1:
+                raise ValueError("provenance does not identify exactly one expanded bundle")
+            expanded = matches[0]
+            manifest_bytes = (expanded / "manifest.json").read_bytes()
+            if hashlib.sha256(manifest_bytes).hexdigest() != bundle_digest:
+                raise ValueError("expanded bundle manifest digest does not match provenance")
+            manifest = json.loads(manifest_bytes)
+            manifest_files = {item["path"]: item["sha256"] for item in manifest["files"]}
+            if len(manifest_files) != len(manifest["files"]):
+                raise ValueError("duplicate expanded bundle manifest entry")
+            permissions_path = expanded / "permissions.json"
+            permissions_bytes = permissions_path.read_bytes()
+            permissions_sha = hashlib.sha256(permissions_bytes).hexdigest()
+            if permissions_sha != manifest_files.get("permissions.json"):
+                raise ValueError("expanded bundle permissions digest does not match its manifest")
+            permission_record = PermissionRecord.from_dict(json.loads(permissions_bytes))
+            if permission_record.private or permission_record.allow_unknown_aggregates:
+                raise ValueError("research exports require public permissions without overrides")
+            for artifact in research_artifacts:
+                relative = artifact["path"]
+                csv_path = canonical_files[relative]
+                report = by_path[csv_path]
+                if (report["columns_by_source"] or report["permission_assumptions"]
+                        or report["terms"] is not None
+                        or report["non_measure_columns"] != sorted(RESEARCH_CSV_SCHEMAS[relative])):
+                    raise ValueError(f"{relative} must contain only reviewed statistical fields")
+                parent_path = artifact.get("source_table")
+                expected_parent = (
+                    "results/regression_estimates.parquet"
+                    if relative.endswith("research-coefficients.csv")
+                    else "results/regression_fit.parquet"
+                )
+                if parent_path != expected_parent:
+                    raise ValueError(f"{relative} names the wrong statistical parent")
+                parent = expanded / parent_path
+                if not parent.is_file():
+                    raise ValueError(f"expanded bundle is missing {parent_path}")
+                if (parent_path not in manifest_files
+                        or _file_sha256(parent) != manifest_files[parent_path]):
+                    raise ValueError(f"expanded bundle parent digest is invalid: {parent_path}")
+                csv_digest = _file_sha256(csv_path)
+                if csv_digest != asset_sha256.get(relative):
+                    raise ValueError(f"{relative} digest does not match provenance asset_sha256")
+                _validate_research_csv(csv_path, parent, artifact)
+                parents = permission_record.parents_for_path(parent_path)
+                if len(parents) != 1:
+                    raise ValueError(f"{parent_path} requires one permission parent")
+                permission_artifact = parents[0]
+                if (permission_artifact.path != parent_path
+                        or permission_artifact.scope.value != "aggregate"
+                        or permission_artifact.strict_disposition.value != "included"
+                        or permission_artifact.strict_use_decision is None
+                        or permission_artifact.strict_use_decision.use.value != "model_outputs"
+                        or permission_artifact.strict_use_decision.effective_action != "allow"):
+                    raise ValueError(
+                        f"{parent_path} lacks strict aggregate model_outputs permission"
+                    )
+                assumptions = sorted(permission_artifact.strict_use_decision.assumed_sources)
+                matching = [item for item in decisions if item.get("path") == parent_path]
+                if len(matching) != 1:
+                    raise ValueError(f"{parent_path} requires one provenance decision")
+                provenance_decision = matching[0]
+                if (provenance_decision.get("strict_disposition") != "included"
+                        or provenance_decision.get("parents") != [parent_path]
+                        or provenance_decision.get("assumed_sources") != assumptions
+                        or provenance_decision.get("sources") != {
+                            source_id: permission_record.sources[source_id].to_dict()
+                            for source_id in permission_artifact.sources
+                        }):
+                    raise ValueError(
+                        f"{parent_path} provenance permission does not match expanded bundle"
+                    )
+                report.update(
+                    scope="aggregate",
+                    artifact_use={
+                        "use": "model_outputs", "source_table": parent_path,
+                        "sha256": csv_digest, "assumed_sources": assumptions,
+                    },
+                )
+        except (OSError, KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
+            errors.append(f"{provenance_path.relative_to(root).as_posix()}: {exc}")
+    return errors
+
+
 def _package_digest(root: Path, paths: list[Path]) -> str:
     digest = hashlib.sha256()
     for path in paths:
@@ -1089,6 +1284,7 @@ def audit_package(
             nested_records.append((prefix, nested))
         errors.extend(prefix + problem for problem in problems)
         nested_warnings.extend(prefix + notice for notice in notices)
+    errors.extend(_research_artifact_bindings(root, file_reports))
     if not credit_source_count and not credit_errors:
         try:
             source_credits = _inferred_source_credits(

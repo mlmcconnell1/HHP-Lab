@@ -15,10 +15,21 @@ from typer.testing import CliRunner
 from hhplab.cli.main import app as cli_app
 from hhplab.cli.results import results_app
 from hhplab.results.bundle import _result_table_parquet
-from hhplab.results.package_audit import _measure_mapping, _measure_sources, audit_package
+from hhplab.results.figures import _coefficient_csv_row, _dict_csv, _fit_csv_row
+from hhplab.results.lineage import ArtifactLineage, permission_record, resolve_permission_sources
+from hhplab.results.package_audit import (
+    _measure_mapping,
+    _measure_sources,
+    _research_artifact_bindings,
+    audit_package,
+)
 from hhplab.results.report import render_tables
-from hhplab.schema.redistribution import RedistributionStatus
-from hhplab.schema.results import CORRELATION_COLUMNS, LAGGED_ASSOCIATIONS_COLUMNS
+from hhplab.schema.redistribution import ArtifactScope, RedistributionStatus, UseCategory
+from hhplab.schema.results import (
+    CORRELATION_COLUMNS,
+    LAGGED_ASSOCIATIONS_COLUMNS,
+    RESEARCH_CSV_SCHEMAS,
+)
 
 RUNNER = CliRunner()
 PRE_FIX_SIDEFILE_COLUMNS = (
@@ -36,6 +47,89 @@ CITATION_COLUMNS = (
     "investigation", "method_reference", "method_sha256", "source_sha256",
     "row_selector", "fields", "values_sha256",
 )
+
+
+def _research_binding_fixture(root, *, fault=None):
+    expanded = root / "expanded" / "bundle-id-not-slug"
+    finding = root / "findings" / "finding"
+    expanded.mkdir(parents=True)
+    data = finding / "data"
+    data.mkdir(parents=True)
+    estimate = {
+        "analysis": "fit", "variant": "base", "term": "x", "base_term": "x",
+        "estimate": 1.25, "se": 0.1, "ci_level": 0.95, "ci_lo": 1.05, "ci_hi": 1.45,
+    }
+    fit = {
+        "analysis": "fit", "variant": "base", "n": 12, "n_clusters": None,
+        "r2": 0.8, "r2_within": 0.75,
+    }
+    estimate_path = expanded / "results" / "regression_estimates.parquet"
+    fit_path = expanded / "results" / "regression_fit.parquet"
+    estimate_path.parent.mkdir()
+    pd.DataFrame([estimate]).to_parquet(estimate_path, index=False)
+    pd.DataFrame([fit]).to_parquet(fit_path, index=False)
+    estimate_csv = data / "research-coefficients.csv"
+    estimate_csv.write_bytes(_dict_csv(
+        [estimate], RESEARCH_CSV_SCHEMAS["data/research-coefficients.csv"],
+        lambda row: _coefficient_csv_row(row, lambda *_: "units"),
+    ))
+    fit_csv = data / "research-fit.csv"
+    fit_csv.write_bytes(_dict_csv(
+        [fit], RESEARCH_CSV_SCHEMAS["data/research-fit.csv"], _fit_csv_row,
+    ))
+    source_paths = [estimate_path, fit_path]
+    files = [{"path": path.relative_to(expanded).as_posix(),
+              "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for path in source_paths]
+    source_ids = ("census/acs1_acs5_sae", "hud/pit")
+    permissions = resolve_permission_sources(source_ids)
+    use = UseCategory.AGGREGATES if fault == "wrong-use" else UseCategory.MODEL_OUTPUTS
+    permission = permission_record(
+        [ArtifactLineage(item["path"], source_ids, ArtifactScope.AGGREGATE,
+                         use_category=use) for item in files],
+        permissions,
+    )
+    permissions_path = expanded / "permissions.json"
+    permissions_path.write_text(json.dumps(permission.to_dict()))
+    files.append({"path": "permissions.json",
+                  "sha256": hashlib.sha256(permissions_path.read_bytes()).hexdigest()})
+    manifest = {"files": files}
+    manifest_bytes = json.dumps(manifest, separators=(",", ":")).encode()
+    (expanded / "manifest.json").write_bytes(manifest_bytes)
+    digest = hashlib.sha256(manifest_bytes).hexdigest()
+    (expanded / "manifest.sha256").write_text(f"{digest}  manifest.json\n")
+    artifacts = [
+        {"path": "data/research-coefficients.csv", "source_table": files[0]["path"],
+         "row_filter": {"table": "estimate", "result_keys": ["fit@base"],
+                        "terms": ["x"], "base_terms": ["x"]},
+         "strict_disposition": "included"},
+        {"path": "data/research-fit.csv", "source_table": files[1]["path"],
+         "row_filter": {"table": "fit", "result_keys": ["fit@base"]},
+         "strict_disposition": "included"},
+    ]
+    decisions = [{
+        "path": item.path, "strict_disposition": item.strict_disposition.value,
+        "parents": [item.path], "assumed_sources": list(item.strict_use_decision.assumed_sources),
+        "sources": {source: permission.sources[source].to_dict() for source in item.sources},
+    } for item in permission.artifacts]
+    if fault == "assumption":
+        decisions[0]["assumed_sources"] = []
+    if fault == "permissions-digest":
+        permissions_path.write_bytes(permissions_path.read_bytes() + b"\n")
+    if fault == "value":
+        estimate_csv.write_text(estimate_csv.read_text().replace(",1.25,", ",9.25,"))
+    provenance = {
+        "bundle": {"manifest_sha256": digest}, "artifacts": artifacts,
+        "permission_decisions": decisions,
+        "asset_sha256": {"data/research-coefficients.csv": hashlib.sha256(
+            estimate_csv.read_bytes()).hexdigest(), "data/research-fit.csv": hashlib.sha256(
+                fit_csv.read_bytes()).hexdigest()},
+    }
+    (finding / "provenance.json").write_text(json.dumps(provenance))
+    reports = [{"path": (finding / artifact["path"]).relative_to(root).as_posix(),
+                "non_measure_columns": sorted(RESEARCH_CSV_SCHEMAS[artifact["path"]]),
+                "columns_by_source": {}, "terms": None,
+                "permission_assumptions": []} for artifact in artifacts]
+    return reports
 
 
 def _citation_package(root, *, columns=CITATION_COLUMNS, row_overrides=None, bind=True,
@@ -570,6 +664,35 @@ def test_reviewed_columns_are_bound_to_package_and_never_grant_terms(tmp_path, f
 def test_publication_metadata_scope(tmp_path, filename, columns, expected):
     pd.DataFrame(columns=columns).to_csv(tmp_path / filename, index=False)
     assert audit_package(tmp_path).to_dict()["status"] == expected
+
+
+def test_research_artifact_binding_reports_aggregate_model_outputs(tmp_path):
+    reports = _research_binding_fixture(tmp_path)
+    assert _research_artifact_bindings(tmp_path, reports) == []
+    for report in reports:
+        assert report["scope"] == "aggregate"
+        assert report["columns_by_source"] == {}
+        assert report["terms"] is None
+        assert report["permission_assumptions"] == []
+        assert report["non_measure_columns"]
+        assert report["artifact_use"] == {
+            "use": "model_outputs",
+            "source_table": "results/regression_estimates.parquet"
+            if report["path"].endswith("research-coefficients.csv")
+            else "results/regression_fit.parquet",
+            "sha256": hashlib.sha256(
+                (tmp_path / report["path"]).read_bytes()
+            ).hexdigest(),
+            "assumed_sources": ["census/acs1_acs5_sae"],
+        }
+
+
+@pytest.mark.parametrize("fault", ["value", "wrong-use", "permissions-digest", "assumption"])
+def test_research_artifact_binding_rejects_false_parent_or_permissions(tmp_path, fault):
+    reports = _research_binding_fixture(tmp_path, fault=fault)
+    errors = _research_artifact_bindings(tmp_path, reports)
+    assert errors
+    assert all("provenance.json" in error for error in errors)
 
 
 @pytest.mark.parametrize(

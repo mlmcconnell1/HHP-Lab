@@ -13,11 +13,12 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
 
+from hhplab.schema.results import RESEARCH_CSV_SCHEMAS, csv_label
+
 _ESTIMATE_TABLE = "results/regression_estimates.parquet"
 _FIT_TABLE = "results/regression_fit.parquet"
 _SVG_NS = "http://www.w3.org/2000/svg"
 _ID_PATTERN = re.compile(r"[^A-Za-z0-9_.-]+")
-_CSV_NUMBER_PATTERN = re.compile(r"^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 
 
 @dataclass(frozen=True)
@@ -1031,7 +1032,8 @@ def render_forest_svg(
         ET.SubElement(svg, "path", stroke=teal, fill="none", attrib={"stroke-width": "3"},
                       d=f"M{x(lo)} {y} H{x(hi)} M{x(lo)} {y-7} v14 M{x(hi)} {y-7} v14")
         ET.SubElement(svg, "circle", cx=x(point), cy=str(y), r="4.5" if directions else "6.5",
-                      fill=teal, stroke="white", attrib={"stroke-width": "1" if directions else "2"})
+                      fill=teal, stroke="white",
+                      attrib={"stroke-width": "1" if directions else "2"})
     return _accessible_static_svg(ET.tostring(svg), title, " ".join(description))
 
 
@@ -1377,10 +1379,7 @@ def _render_research_markdown(
         path = "data/research-coefficients.csv"
         csvs[path] = _dict_csv(
             selected_coefficients,
-            (
-                "analysis", "variant", "result_key", "term", "base_term", "estimate",
-                "se", "ci_level", "ci_lo", "ci_hi", "units", "row_address",
-            ),
+            RESEARCH_CSV_SCHEMAS[path],
             lambda row: _coefficient_csv_row(row, unit_for),
         )
         artifacts.append(
@@ -1390,10 +1389,7 @@ def _render_research_markdown(
         path = "data/research-fit.csv"
         csvs[path] = _dict_csv(
             selected_fit,
-            (
-                "analysis", "variant", "result_key", "n", "n_clusters", "r2",
-                "r2_within", "row_address",
-            ),
+            RESEARCH_CSV_SCHEMAS[path],
             _fit_csv_row,
         )
         artifacts.append(_research_table_artifact(path, _FIT_TABLE, selected_fit, "fit"))
@@ -1710,12 +1706,7 @@ def _csv_text(value: Any) -> str:
         return ""
     if isinstance(value, float):
         return _csv_number(value)
-    text = str(value)
-    if _CSV_NUMBER_PATTERN.fullmatch(text):
-        return text
-    if text.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
-        return "'" + text
-    return text
+    return csv_label(str(value))
 
 
 def _is_finite(value: Any) -> bool:
