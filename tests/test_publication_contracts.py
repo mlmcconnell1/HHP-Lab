@@ -29,6 +29,7 @@ from hhplab.results.verdicts import (
 from hhplab.schema.publication import (
     STANDARD_VERDICT_TEXT,
     BandVerdict,
+    PublicationFigure,
     PublicationHistoryEntry,
     PublicationIndexEntry,
     PublicationPage,
@@ -38,6 +39,7 @@ from hhplab.schema.publication import (
 from hhplab.schema.results import FindingRecord, RobustnessStatus
 
 SHA256 = "a" * 64
+FOREST_ROW_SHA256 = "b" * 64
 PUBLISHED_AT = "2026-11-24T20:00:00Z"
 BUNDLE_REFERENCE = {
     "recipe_id": "sample-recipe",
@@ -305,6 +307,170 @@ def test_aggregate_figure_rejects_invalid_requests(request_fields):
     figure = {"finding": "finding-a", **request_fields}
     with pytest.raises(ValidationError):
         PublicationSource.model_validate({**ACTIVE_SOURCE, "figures": [figure]})
+
+
+def _forest_declaration() -> dict[str, Any]:
+    return {
+        "id": "synthetic-comparisons",
+        "title": "Site productivity",
+        "units": "Units per hour",
+        "caption": "All three samples overlap zero.",
+        "alt_text": "Three interval estimates all cross zero.",
+        "ticks": [-20, -10, 0, 10, 20],
+        "directions": ["Lower", "Higher"],
+        "reference": 0,
+        "investigation": "productivity@1",
+        "comparisons_file": "comparisons.csv",
+        "comparisons_sha256": SHA256,
+        "sample_source": "site_fit@base",
+        "term": "hours",
+        "method": "WCR-C",
+        "level": 0.95,
+        "seed": 123,
+        "draws": 999,
+        "estimate_column": "estimate",
+        "lower_column": "lower_95",
+        "upper_column": "upper_95",
+        "observations_column": "comparisons",
+        "clusters_column": "sites",
+        "rows": [
+            {
+                "label": "Increases",
+                "sample": "gains",
+                "model": "growth",
+                "scope": "all",
+                "selection": "positive",
+                "observations": 48,
+                "clusters": 12,
+                "source_sha256": FOREST_ROW_SHA256,
+            },
+            {
+                "label": "All sites",
+                "sample": "all",
+                "model": "main",
+                "scope": "all",
+                "selection": "all",
+                "observations": 120,
+                "clusters": 24,
+                "source_sha256": FOREST_ROW_SHA256,
+            },
+            {
+                "label": "Drop largest two",
+                "sample": "trimmed",
+                "model": "main",
+                "scope": "trimmed",
+                "selection": "drop_largest",
+                "drop": 2,
+                "observations": 118,
+                "clusters": 24,
+                "source_sha256": FOREST_ROW_SHA256,
+            },
+        ],
+    }
+
+
+def test_publication_forest_figure_accepts_yaml_shape_and_keeps_order() -> None:
+    forest = _forest_declaration()
+    figure = PublicationFigure.model_validate(
+        {"kind": "forest_plot", "finding": "finding-a", "forest": forest}
+    )
+    assert figure.forest is not None
+    assert figure.forest.directions == ("Lower", "Higher")
+    assert figure.model_dump(mode="json")["forest"]["directions"] == forest["directions"]
+    assert [row.sample for row in figure.forest.rows] == ["gains", "all", "trimmed"]
+    assert figure.forest.rows[2].drop == 2
+    assert figure.forest.predictor_scale == 1
+    assert figure.forest.extra_clusters == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "match"),
+    [
+        ("id", "../forest", "safe slug"),
+        ("ticks", [-2, 0, 0, 2], "strictly increasing"),
+        ("ticks", [-2, -1, 1, 2], "zero in the interior"),
+        ("directions", ["Left\nside", "Right"], "printable"),
+        ("reference", 1, "reference"),
+        ("reference", False, "integer zero"),
+        ("comparisons_file", "../comparisons.csv", "safe relative"),
+        ("comparisons_file", "comparisons.tsv", "safe relative"),
+        ("comparisons_file", "comparison\u200b.csv", "printable"),
+        ("comparisons_sha256", "ABC", "lowercase hexadecimal"),
+        ("sample_source", "../../base", "analysis@base"),
+        ("method", "WCR", "WCR-C"),
+        ("level", 0.9, "0.95"),
+        ("seed", -1, "seed"),
+        ("draws", 0, "draws"),
+        ("draws", 100_001, "draws"),
+        ("predictor_scale", 0, "predictor_scale"),
+        ("estimate_column", "model", "reserved selector"),
+        ("lower_column", "bad-name", "safe CSV names"),
+        ("units", "  =SUM(A1:A2)", "spreadsheet formula marker"),
+        ("term", "@HYPERLINK", "spreadsheet formula marker"),
+    ],
+    ids=[
+        "unsafe-id", "duplicate-ticks", "zero-not-interior", "nonprintable-direction",
+        "reference-is-zero", "boolean-reference", "path-traversal", "wrong-extension",
+        "nonprintable-path", "bad-digest",
+        "invalid-sample-source", "wrong-method", "wrong-level", "negative-seed",
+        "zero-draws", "too-many-draws", "zero-scale", "reserved-column", "unsafe-column",
+        "formula-units", "formula-term",
+    ],
+)
+def test_publication_forest_rejects_invalid_declaration_fields(field, value, match) -> None:
+    forest = _forest_declaration()
+    forest[field] = value
+    with pytest.raises(ValidationError, match=match):
+        PublicationFigure.model_validate(
+            {"kind": "forest_plot", "finding": "finding-a", "forest": forest}
+        )
+
+
+@pytest.mark.parametrize(
+    ("edit", "match"),
+    [
+        (lambda rows: rows[0].update(selection="drop_largest"), "drop must be positive"),
+        (lambda rows: rows[0].update(selection="all", drop=2), "only allowed"),
+        (lambda rows: rows[1].update(sample=rows[0]["sample"]), "samples must be unique"),
+        (lambda rows: rows[1].update(label=rows[0]["label"]), "labels must be unique"),
+        (
+            lambda rows: rows[1].update(model=rows[0]["model"], scope=rows[0]["scope"]),
+            "selectors must be unique",
+        ),
+        (lambda rows: rows[0].update(source_sha256="bad"), "source_sha256"),
+        (lambda rows: rows[0].update(label=" +SUM(A1:A2)"), "spreadsheet formula marker"),
+        (lambda rows: rows[0].update(model="-cmd"), "spreadsheet formula marker"),
+        (lambda rows: rows[0].update(scope="@SUM(A1)"), "spreadsheet formula marker"),
+        (lambda rows: rows[0].update(observations=0), "observations"),
+        (lambda rows: rows[0].update(clusters=0), "clusters"),
+    ],
+    ids=[
+        "drop-required", "drop-not-applicable", "duplicate-sample", "duplicate-label",
+        "duplicate-selector", "bad-source-digest", "formula-label", "formula-model",
+        "formula-scope", "zero-observations", "zero-clusters",
+    ],
+)
+def test_publication_forest_rejects_invalid_rows(edit, match) -> None:
+    forest = _forest_declaration()
+    edit(forest["rows"])
+    with pytest.raises(ValidationError, match=match):
+        PublicationFigure.model_validate(
+            {"kind": "forest_plot", "finding": "finding-a", "forest": forest}
+        )
+
+
+def test_publication_figure_forest_kind_requires_forest_and_rejects_other_fields() -> None:
+    with pytest.raises(ValidationError, match="requires only finding and forest"):
+        PublicationFigure.model_validate({"kind": "forest_plot", "finding": "finding-a"})
+    with pytest.raises(ValidationError, match="requires only finding and forest"):
+        PublicationFigure.model_validate(
+            {
+                "kind": "forest_plot",
+                "finding": "finding-a",
+                "forest": _forest_declaration(),
+                "x": "term",
+            }
+        )
 
 
 @pytest.mark.parametrize(

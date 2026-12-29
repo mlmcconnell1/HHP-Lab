@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator, model_validator
 
-from hhplab.schema.results import SHA256_PATTERN, RobustnessStatus
+from hhplab.schema.results import SHA256_PATTERN, RobustnessStatus, csv_label
 
 type BandVerdict = Literal[
     "supports_claim",
@@ -23,7 +23,7 @@ type BandVerdict = Literal[
 """A verdict that a researcher may assign to a recipe finding band."""
 
 type PublicationStatus = Literal["active", "superseded", "retracted"]
-type FigureKind = Literal["estimate_plot", "binned_scatter", "group_trend"]
+type FigureKind = Literal["estimate_plot", "binned_scatter", "group_trend", "forest_plot"]
 type ReproducibilityStatus = Literal["pass", "partial", "fail", "not_run"]
 type ProvenanceTier = Literal["recipe_bundle"]
 type CompatibleWithState = Literal[
@@ -145,17 +145,213 @@ class PublicationBundleReference(PublicationModel):
         return value
 
 
+class PublicationForestRow(PublicationModel):
+    """One ordered, researcher-selected comparison in a publication forest plot."""
+
+    label: StrictStr = Field(min_length=1)
+    sample: StrictStr = Field(min_length=1)
+    model: StrictStr = Field(min_length=1)
+    scope: StrictStr = Field(min_length=1)
+    selection: Literal["all", "positive", "drop_largest"]
+    drop: int = Field(default=0, ge=0)
+    observations: int = Field(gt=0)
+    clusters: int = Field(gt=0)
+    source_sha256: StrictStr
+
+    @field_validator("label", "sample", "model", "scope")
+    @classmethod
+    def validate_row_text(cls, value: str, info) -> str:
+        if not value.strip() or not value.isprintable():
+            raise ValueError(f"{info.field_name} must be non-empty printable text")
+        if info.field_name in {"label", "model", "scope"} and csv_label(value) != value:
+            raise ValueError(f"{info.field_name} must not start with a spreadsheet formula marker")
+        return value
+
+    @field_validator("sample")
+    @classmethod
+    def validate_sample_identifier(cls, value: str) -> str:
+        if not SLUG_PATTERN.fullmatch(value):
+            raise ValueError("sample must be a safe identifier")
+        return value
+
+    @field_validator("source_sha256")
+    @classmethod
+    def validate_source_digest(cls, value: str) -> str:
+        if not SHA256_PATTERN.fullmatch(value):
+            raise ValueError("source_sha256 must be lowercase hexadecimal SHA-256")
+        return value
+
+    @model_validator(mode="after")
+    def validate_drop_selection(self) -> PublicationForestRow:
+        if self.selection == "drop_largest" and self.drop <= 0:
+            raise ValueError("drop must be positive when selection is drop_largest")
+        if self.selection != "drop_largest" and self.drop != 0:
+            raise ValueError("drop is only allowed when selection is drop_largest")
+        return self
+
+
+class PublicationForest(PublicationModel):
+    """Closed declaration for a replayable, researcher-selected interval figure."""
+
+    id: StrictStr = Field(min_length=1)
+    title: StrictStr = Field(min_length=1)
+    units: StrictStr = Field(min_length=1)
+    caption: StrictStr = Field(min_length=1)
+    alt_text: StrictStr = Field(min_length=1)
+    ticks: list[int] = Field(min_length=3)
+    directions: tuple[StrictStr, StrictStr]
+    reference: Literal[0]
+    investigation: StrictStr = Field(min_length=1)
+    comparisons_file: StrictStr = Field(min_length=1)
+    comparisons_sha256: StrictStr
+    sample_source: StrictStr = Field(min_length=1)
+    term: StrictStr = Field(min_length=1)
+    method: Literal["WCR-C"]
+    level: Literal[0.95]
+    seed: int = Field(ge=0)
+    draws: int = Field(ge=1, le=100_000)
+    extra_clusters: list[StrictStr] = Field(default_factory=list)
+    predictor_scale: int = Field(default=1, gt=0)
+    estimate_column: StrictStr = Field(min_length=1)
+    lower_column: StrictStr = Field(min_length=1)
+    upper_column: StrictStr = Field(min_length=1)
+    observations_column: StrictStr = Field(min_length=1)
+    clusters_column: StrictStr = Field(min_length=1)
+    rows: list[PublicationForestRow] = Field(min_length=1)
+
+    @field_validator("directions", mode="before")
+    @classmethod
+    def accept_yaml_directions(cls, value: Any) -> Any:
+        # YAML sequences decode as lists; retain the public tuple contract while
+        # accepting the natural YAML representation.
+        if isinstance(value, list):
+            return tuple(value)
+        return value
+
+    @field_validator("id")
+    @classmethod
+    def validate_forest_id(cls, value: str) -> str:
+        if not SLUG_PATTERN.fullmatch(value):
+            raise ValueError("forest id must be a safe slug")
+        return value
+
+    @field_validator("title", "units", "caption", "alt_text", "term")
+    @classmethod
+    def validate_forest_text(cls, value: str, info) -> str:
+        if not value.strip() or not value.isprintable():
+            raise ValueError(f"{info.field_name} must be non-empty printable text")
+        if info.field_name in {"units", "term"} and csv_label(value) != value:
+            raise ValueError(f"{info.field_name} must not start with a spreadsheet formula marker")
+        return value
+
+    @field_validator("reference", mode="before")
+    @classmethod
+    def validate_zero_reference(cls, value: Any) -> Any:
+        if type(value) is not int or value != 0:
+            raise ValueError("reference must be integer zero")
+        return value
+
+    @field_validator("investigation")
+    @classmethod
+    def validate_investigation_reference(cls, value: str) -> str:
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*@[a-z0-9]+(?:-[a-z0-9]+)*", value):
+            raise ValueError("investigation must use a safe id@revision identifier")
+        return value
+
+    @field_validator("comparisons_file")
+    @classmethod
+    def validate_comparisons_file(cls, value: str) -> str:
+        if (
+            not _is_relative_artifact_path(value)
+            or not value.endswith(".csv")
+            or not value.isprintable()
+        ):
+            raise ValueError("comparisons_file must be a printable safe relative .csv path")
+        return value
+
+    @field_validator("comparisons_sha256")
+    @classmethod
+    def validate_comparisons_digest(cls, value: str) -> str:
+        if not SHA256_PATTERN.fullmatch(value):
+            raise ValueError("comparisons_sha256 must be lowercase hexadecimal SHA-256")
+        return value
+
+    @field_validator("sample_source")
+    @classmethod
+    def validate_sample_source_reference(cls, value: str) -> str:
+        if not re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)*@base", value):
+            raise ValueError("sample_source must use a safe analysis@base identifier")
+        return value
+
+    @field_validator("directions")
+    @classmethod
+    def validate_directions(cls, value: tuple[str, str]) -> tuple[str, str]:
+        if any(not direction.strip() or not direction.isprintable() for direction in value):
+            raise ValueError("directions must be non-empty printable text")
+        return value
+
+    @field_validator("ticks")
+    @classmethod
+    def validate_ticks(cls, value: list[int]) -> list[int]:
+        if any(left >= right for left, right in zip(value, value[1:], strict=False)):
+            raise ValueError("ticks must be strictly increasing")
+        if 0 not in value[1:-1]:
+            raise ValueError("ticks must place zero in the interior")
+        return value
+
+    @field_validator("extra_clusters")
+    @classmethod
+    def validate_extra_clusters(cls, value: list[str]) -> list[str]:
+        if any(not cluster.strip() or not cluster.isprintable() for cluster in value):
+            raise ValueError("extra_clusters must contain printable identifiers")
+        if len(value) != len(set(value)):
+            raise ValueError("extra_clusters must be unique")
+        return value
+
+    @model_validator(mode="after")
+    def validate_columns_and_rows(self) -> PublicationForest:
+        columns = [
+            self.estimate_column,
+            self.lower_column,
+            self.upper_column,
+            self.observations_column,
+            self.clusters_column,
+        ]
+        reserved = {"model", "scope", "method", "source_sha256"}
+        if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", column) for column in columns):
+            raise ValueError("forest CSV columns must be safe CSV names")
+        if len(set(columns)) != len(columns) or set(columns) & reserved:
+            raise ValueError("forest CSV columns must be distinct and not reserved selector names")
+        samples = [row.sample for row in self.rows]
+        labels = [row.label for row in self.rows]
+        selectors = [(row.model, row.scope) for row in self.rows]
+        if len(samples) != len(set(samples)):
+            raise ValueError("forest row samples must be unique")
+        if len(labels) != len(set(labels)):
+            raise ValueError("forest row labels must be unique")
+        if len(selectors) != len(set(selectors)):
+            raise ValueError("forest row (model, scope) selectors must be unique")
+        return self
+
+
 class PublicationFigure(PublicationModel):
     """A cited finding and exactly the columns required by its figure kind."""
 
     kind: FigureKind
     finding: StrictStr = Field(min_length=1)
+    forest: PublicationForest | None = None
     x: StrictStr | None = None
     y: StrictStr | None = None
     group: StrictStr | None = None
 
     @model_validator(mode="after")
     def validate_columns(self) -> PublicationFigure:
+        if self.kind == "forest_plot":
+            if self.forest is None or self.model_fields_set - {"kind", "finding", "forest"}:
+                raise ValueError("forest_plot requires only finding and forest")
+            return self
+        if self.forest is not None:
+            raise ValueError("forest is only allowed for forest_plot")
         required = {
             "estimate_plot": set(),
             "binned_scatter": {"x", "y"},
@@ -1047,6 +1243,8 @@ __all__ = [
     "PublicationProvenanceBundle",
     "PublicationBundleReference",
     "PublicationFigure",
+    "PublicationForest",
+    "PublicationForestRow",
     "PublicationRendererCues",
     "PublicationSource",
     "PublicationStatus",

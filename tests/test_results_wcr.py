@@ -220,3 +220,137 @@ def test_affine_wcr_inversion_reports_unbounded_tail():
         alpha=0.5,
     )
     assert components == [(None, None)]
+
+
+def test_public_wcr_replay_uses_sorted_full_roster_and_returns_components():
+    from hhplab.analysis.resampling import replay_wcr_intervals
+
+    rng = np.random.default_rng(8201)
+    cluster_count = 12
+    rows_per_cluster = 8
+    labels = [f"cluster-{index:02}" for index in range(cluster_count)]
+    clusters = np.repeat(labels, rows_per_cluster)
+    predictor = rng.normal(size=len(clusters))
+    nuisance = np.column_stack((np.ones(len(clusters)), rng.normal(size=len(clusters))))
+    cluster_effect = np.repeat(rng.normal(scale=0.8, size=cluster_count), rows_per_cluster)
+    outcome = 0.4 + 1.25 * nuisance[:, 1] - 0.6 * predictor + cluster_effect
+    outcome += rng.normal(scale=0.6, size=len(clusters))
+    roster = sorted(set(clusters.tolist()) | {"extra-a", "extra-b"})
+
+    estimate, intervals = replay_wcr_intervals(
+        outcome=outcome,
+        nuisance=nuisance,
+        predictor=predictor,
+        clusters=clusters,
+        roster=roster,
+        draws=999,
+        seed=8202,
+    )
+    repeated_estimate, repeated_intervals = replay_wcr_intervals(
+        outcome=outcome,
+        nuisance=nuisance,
+        predictor=predictor,
+        clusters=clusters,
+        roster=roster,
+        draws=999,
+        seed=8202,
+    )
+
+    expected = np.linalg.lstsq(np.column_stack((nuisance, predictor)), outcome, rcond=None)[0][-1]
+    assert estimate == pytest.approx(expected)
+    assert (estimate, intervals) == (repeated_estimate, repeated_intervals)
+    assert intervals
+    assert all(lower < upper for lower, upper in intervals)
+    assert all(left[1] <= right[0] for left, right in zip(intervals, intervals[1:], strict=False))
+    assert any(lower <= estimate <= upper for lower, upper in intervals)
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"roster": ["b", "a"]}, "sorted"),
+        ({"roster": ["a", "unused"]}, "include every active"),
+        ({"draws": 0}, "positive integer"),
+    ],
+    ids=["unsorted-roster", "missing-roster-id", "zero-draws"],
+)
+def test_public_wcr_replay_validates_input_contract(override, message):
+    from hhplab.analysis.resampling import replay_wcr_intervals
+
+    clusters = np.repeat(["a", "b"], 8)
+    kwargs = {
+        "outcome": np.linspace(-1.0, 1.0, len(clusters)),
+        "nuisance": np.ones((len(clusters), 1)),
+        "predictor": np.tile(np.array([-1.0, 1.0]), 8),
+        "clusters": clusters,
+        "roster": ["a", "b"],
+        "draws": 99,
+        "seed": 11,
+    }
+    kwargs.update(override)
+    with pytest.raises(ValueError, match=message):
+        replay_wcr_intervals(**kwargs)
+
+
+def test_public_wcr_replay_uses_choice_stream_and_scaled_null_direction(monkeypatch):
+    from hhplab.analysis import resampling
+
+    rng = np.random.default_rng(8102)
+    cluster_labels = ["a", "b", "c", "d"]
+    clusters = np.repeat(cluster_labels, 6)
+    nuisance = np.column_stack((np.ones(len(clusters)), rng.normal(size=len(clusters))))
+    predictor = rng.normal(size=len(clusters))
+    outcome = rng.normal(size=len(clusters)) + np.repeat([0.3, -0.5, 0.8, -0.2], 6)
+    roster = ["a", "b", "c", "d", "extra"]
+    draw_count = 23
+    draw_seed = 8103
+    captured = {}
+
+    def capture(b0, b1, s0, s1, *, correction, alpha):
+        captured.update(b0=b0.copy(), b1=b1.copy(), s0=s0.copy(), s1=s1.copy())
+        captured.update(correction=correction, alpha=alpha)
+        return [(0.0, 1.0)]
+
+    monkeypatch.setattr(resampling, "_affine_wcr_components", capture)
+    resampling.replay_wcr_intervals(
+        outcome=outcome,
+        nuisance=nuisance,
+        predictor=predictor,
+        clusters=clusters,
+        roster=roster,
+        draws=draw_count,
+        seed=draw_seed,
+    )
+
+    design = np.column_stack((nuisance, predictor))
+    q, r = np.linalg.qr(design, mode="reduced")
+    scale = r[-1, -1]
+    coefficient_influence = q[:, -1] / scale
+    residual = outcome - q @ (q.T @ outcome)
+    codes = np.repeat(np.arange(len(cluster_labels)), 6)
+    correction = (len(outcome) - 1) / (len(outcome) - design.shape[1])
+    correction *= len(cluster_labels) / (len(cluster_labels) - 1)
+    scores = np.bincount(codes, weights=residual * coefficient_influence)
+    standard_error = np.sqrt(correction * (scores @ scores))
+    expected_signs = np.random.default_rng(draw_seed).choice(
+        [-1.0, 1.0], size=(draw_count, len(roster))
+    )[:, : len(cluster_labels)]
+    expected_draw0 = expected_signs[:, codes] * residual
+    expected_draw1 = expected_signs[:, codes] * (-standard_error * scale * q[:, -1])
+    expected_residual0 = expected_draw0 - (expected_draw0 @ q) @ q.T
+    expected_residual1 = expected_draw1 - (expected_draw1 @ q) @ q.T
+    expected_s0 = np.column_stack(
+        [expected_residual0[:, codes == index] @ coefficient_influence[codes == index]
+         for index in range(len(cluster_labels))]
+    ) * np.sqrt(correction)
+    expected_s1 = np.column_stack(
+        [expected_residual1[:, codes == index] @ coefficient_influence[codes == index]
+         for index in range(len(cluster_labels))]
+    ) * np.sqrt(correction)
+
+    np.testing.assert_allclose(captured["b0"], expected_draw0 @ coefficient_influence)
+    np.testing.assert_allclose(captured["b1"], expected_draw1 @ coefficient_influence)
+    np.testing.assert_allclose(captured["s0"], expected_s0)
+    np.testing.assert_allclose(captured["s1"], expected_s1)
+    assert captured["correction"] == 1.0
+    assert captured["alpha"] == 0.05

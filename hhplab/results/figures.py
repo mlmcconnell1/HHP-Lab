@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import html
 import io
+import json
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -13,12 +15,20 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
 
-from hhplab.schema.results import RESEARCH_CSV_SCHEMAS, csv_label
+from hhplab.schema.publication import PublicationForest
+from hhplab.schema.results import RESEARCH_CSV_SCHEMAS, canonical_bytes, csv_label
 
 _ESTIMATE_TABLE = "results/regression_estimates.parquet"
 _FIT_TABLE = "results/regression_fit.parquet"
 _SVG_NS = "http://www.w3.org/2000/svg"
 _ID_PATTERN = re.compile(r"[^A-Za-z0-9_.-]+")
+_FOREST_COLUMNS = (
+    "label", "sample", "model", "scope", "selection", "drop", "observations", "clusters",
+    "source_sha256", "method", "estimate", "lower", "upper", "inference", "level", "seed",
+    "draws", "units", "run_id", "sample_source", "term", "investigation", "comparisons_sha256",
+    "manifest_sha256", "panel_sha256", "sample_sha256", "membership_sha256", "roster_sha256",
+    "predictor_scale", "replay_sha256",
+)
 
 
 @dataclass(frozen=True)
@@ -38,6 +48,84 @@ class FigureError(ValueError):
     def __init__(self, code: str, message: str) -> None:
         self.code = code
         super().__init__(message)
+
+
+def replay_forest_rows(
+    *, forest: PublicationForest, frame: Any, plan: Mapping[str, Any],
+    comparisons: list[dict[str, str]], evidence: dict[str, Any],
+    base_estimate: float, threshold: int,
+) -> list[dict[str, Any]]:
+    """Replay each selection in declaration order using the same cluster draws."""
+    import numpy as np
+
+    from hhplab.analysis.resampling import replay_wcr_intervals
+
+    geo, year = plan["geo_key"], plan["time_key"]
+    spec = plan["effective_spec"]
+    controls = spec.get("controls", [])
+    roster = sorted(set(frame[geo]) | set(forest.extra_clusters))
+    if len(roster) != frame[geo].nunique() + len(forest.extra_clusters):
+        raise FigureError("invalid_roster", "Extra clusters must be outside the base sample.")
+    roster_hash = hashlib.sha256(canonical_bytes(roster)).hexdigest()
+    hashes = evidence["inputs_sha256"]
+    raw = frame[forest.term].to_numpy(float) * forest.predictor_scale
+    if not np.allclose(raw, raw.round(), atol=1e-9, rtol=0):
+        raise FigureError("invalid_scale", "Check predictor_scale against the base predictor.")
+    frame = frame.copy()
+    frame[forest.term] = raw.round() / forest.predictor_scale
+    rows = []
+    for request, values in zip(forest.rows, comparisons, strict=True):
+        sample = frame
+        if request.selection == "positive":
+            sample = frame.loc[frame[forest.term] > 0]
+        elif request.selection == "drop_largest":
+            ranked = frame.sort_values(forest.term, key=abs, ascending=False, kind="stable")
+            sample = ranked.iloc[request.drop:]
+        if (len(sample) != request.observations or sample[geo].nunique() != request.clusters
+                or request.clusters < threshold):
+            raise FigureError("invalid_sample", "Check sample counts and minimum cluster size.")
+        years = sample[year].to_numpy()
+        intercepts = (years[:, None] == np.unique(years) if spec.get("fixed_effects")
+                      else np.ones((len(sample), 1)))
+        nuisance = np.column_stack((intercepts, sample[controls].to_numpy(float)))
+        point, intervals = replay_wcr_intervals(
+            outcome=sample[spec["outcome"]].to_numpy(float), nuisance=nuisance,
+            predictor=sample[forest.term].to_numpy(float), clusters=sample[geo].to_numpy(),
+            roster=roster, draws=forest.draws, seed=forest.seed,
+        )
+        if len(intervals) != 1:
+            raise FigureError(
+                "disconnected_set", "A forest row requires one bounded interval without gaps."
+            )
+        expected = (point, *intervals[0])
+        if (request.selection == "all"
+                and not math.isclose(point, base_estimate, abs_tol=1e-8, rel_tol=0)):
+            raise FigureError("invalid_base", "The replay disagrees with the cited base estimate.")
+        for key, computed in zip(("estimate", "lower", "upper"), expected, strict=True):
+            text = values[key]
+            if (not re.fullmatch(r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", text, re.ASCII)
+                    or not math.isfinite(computed)
+                    or not math.isclose(float(text), computed, abs_tol=1e-10, rel_tol=0)):
+                raise FigureError(
+                    "replay_mismatch", "Check comparison values, WCR-C seed, draws and roster."
+                )
+        members = sample[[geo, year]].to_dict(orient="records")
+        row = {
+            **request.model_dump(), "method": "WCR", **values,
+            "inference": forest.method, "level": forest.level, "seed": forest.seed,
+            "draws": forest.draws, "units": forest.units, "run_id": evidence["run_id"],
+            "sample_source": forest.sample_source, "term": forest.term,
+            "investigation": forest.investigation, "comparisons_sha256": forest.comparisons_sha256,
+            "manifest_sha256": hashes["manifest.json"],
+            "panel_sha256": hashes[f"panels/{plan['panel_name']}.parquet"],
+            "sample_sha256": hashes[f"samples/{forest.sample_source}.parquet"],
+            "membership_sha256": hashlib.sha256(canonical_bytes(members)).hexdigest(),
+            "roster_sha256": roster_hash, "predictor_scale": forest.predictor_scale,
+        }
+        replay = {"row": row, "inputs_sha256": hashes, "finding": evidence["finding"]}
+        row["replay_sha256"] = hashlib.sha256(canonical_bytes(replay)).hexdigest()
+        rows.append(row)
+    return rows
 
 
 def render_aggregate_figure(
@@ -1035,6 +1123,150 @@ def render_forest_svg(
                       fill=teal, stroke="white",
                       attrib={"stroke-width": "1" if directions else "2"})
     return _accessible_static_svg(ET.tostring(svg), title, " ".join(description))
+
+
+def render_publication_forest(
+    *,
+    finding: str,
+    forest: PublicationForest,
+    rows: list[dict[str, Any]],
+    evidence: dict[str, Any],
+) -> ResearchAssets:
+    """Render the publisher's ordered, already-verified comparison rows."""
+    if (
+        not isinstance(finding, str) or not finding.strip()
+        or not isinstance(forest, PublicationForest)
+        or not isinstance(evidence, dict)
+        or not isinstance(rows, list) or not rows
+    ):
+        raise FigureError(
+            "invalid_publication_forest", "The publication forest request is invalid."
+        )
+    if (
+        evidence.get("inference") != forest.method
+        or type(forest.seed) is not int or forest.seed < 0
+        or type(forest.draws) is not int or forest.draws < 1
+    ):
+        raise FigureError(
+            "invalid_publication_forest", "The publication forest display contract is invalid."
+        )
+
+    if any(set(row) != set(_FOREST_COLUMNS) for row in rows):
+        raise FigureError(
+            "invalid_publication_rows",
+            "Publication rows must share the complete normalized schema.",
+        )
+    plot_rows: list[tuple[str, float, float, float]] = []
+    labels: set[str] = set()
+    for row in rows:
+        label = row["label"]
+        if not isinstance(label, str) or not label.strip() or label in labels:
+            raise FigureError(
+                "invalid_publication_rows",
+                "Publication row labels must be non-empty and distinct.",
+            )
+        labels.add(label)
+        try:
+            row_level = float(row["level"])
+            row_seed = int(row["seed"])
+            row_draws = int(row["draws"])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise FigureError(
+                "invalid_publication_rows", "Publication inference metadata is invalid."
+            ) from exc
+        if (row["method"] != "WCR" or row["inference"] != forest.method
+                or row_level != forest.level):
+            raise FigureError(
+                "invalid_publication_rows",
+                "Publication rows do not match the declared inference method and level.",
+            )
+        if row_seed != forest.seed or row_draws != forest.draws or row["units"] != forest.units:
+            raise FigureError(
+                "invalid_publication_rows",
+                "Publication rows do not match the declared seed, draws, or units.",
+            )
+        numeric = (row["estimate"], row["lower"], row["upper"])
+        try:
+            point, low, high = (float(value) for value in numeric)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise FigureError(
+                "invalid_publication_rows", "Publication interval values must be numeric strings."
+            ) from exc
+        if not all(math.isfinite(value) for value in (point, low, high)):
+            raise FigureError(
+                "invalid_publication_rows", "Publication interval values must be finite."
+            )
+        plot_rows.append((label, point, low, high))
+
+    svg = render_forest_svg(
+        title=forest.title, units=forest.units, method="Restricted wild cluster bootstrap (WCR-C)",
+        level=forest.level, rows=plot_rows, ticks=forest.ticks,
+        directions=forest.directions, references=(),
+    )
+    root = ET.fromstring(svg)
+    description = root.find(f"{{{_SVG_NS}}}desc")
+    if description is not None:
+        description.text = f"{forest.alt_text} {forest.caption} {description.text or ''}".strip()
+    metadata = {
+        "finding": finding,
+        "forest": {
+            "id": forest.id, "title": forest.title, "units": forest.units,
+            "caption": forest.caption, "alt_text": forest.alt_text,
+            "ticks": list(forest.ticks),
+            "directions": list(forest.directions) if forest.directions else None,
+            "reference": forest.reference, "level": forest.level,
+            "method": forest.method, "seed": forest.seed, "draws": forest.draws,
+        },
+        "rows": rows,
+        "evidence": evidence,
+    }
+    metadata_node = ET.Element(f"{{{_SVG_NS}}}metadata")
+    metadata_node.text = json.dumps(
+        metadata, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    root.insert(2, metadata_node)
+    # Keep the default namespace local to this SVG. Registering it globally
+    # would change the serialized bytes of unrelated figures in this process.
+    for element in root.iter():
+        element.tag = element.tag.removeprefix(f"{{{_SVG_NS}}}")
+    root.set("xmlns", _SVG_NS)
+    svg = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+    csv_path = f"data/{forest.id}.csv"
+    svg_path = f"figures/{forest.id}.svg"
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        output, fieldnames=_FOREST_COLUMNS, lineterminator="\n", extrasaction="raise"
+    )
+    writer.writeheader()
+    writer.writerows(rows)
+    csv_bytes = output.getvalue().encode("utf-8")
+    row_filter = {
+        "finding": finding,
+        "forest_id": forest.id,
+        "source_table": _ESTIMATE_TABLE,
+        "strict_disposition": "included",
+        "evidence": evidence,
+        "row_keys": rows,
+    }
+    artifacts = (
+        {"path": csv_path, "source_table": _ESTIMATE_TABLE, "row_filter": row_filter,
+         "strict_disposition": "included"},
+        {"path": svg_path, "source_table": _ESTIMATE_TABLE, "row_filter": row_filter,
+         "strict_disposition": "included", "csv_path": csv_path},
+    )
+    alt = _publication_markdown_text(forest.alt_text)
+    caption = _publication_markdown_text(forest.caption)
+    markdown = f"![{alt}](<{svg_path}>)\n\n{caption}\n\n[Download figure data](<{csv_path}>)"
+    return ResearchAssets(
+        assets={csv_path: csv_bytes, svg_path: svg}, figures_markdown=markdown,
+        research_markdown="", result_values=(), artifacts=artifacts,
+    )
+
+
+def _publication_markdown_text(value: str) -> str:
+    escaped = re.sub(r"([\\`*_{}\[\]()#+.!|>~-])", r"\\\1", value)
+    return html.escape(escaped, quote=False)
 
 
 def _aggregate_unit(units: Mapping[str, str], column: str | None) -> str | None:

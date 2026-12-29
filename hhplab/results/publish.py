@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import ctypes
 import fcntl
 import hashlib
@@ -26,6 +27,7 @@ from hhplab.results.verify import verify_bundle
 from hhplab.schema.publication import (
     SLUG_PATTERN,
     PublicationFigure,
+    PublicationForest,
     PublicationIndexEntry,
     PublicationPage,
     PublicationProvenance,
@@ -686,6 +688,10 @@ def _read_source(path: Path) -> tuple[PublicationSource, dict[str, str], str]:
             raise ValueError("expected a narrative.md file")
         narrative_bytes = narrative_path.read_bytes()
         digests[f"{base}/narrative.md"] = hashlib.sha256(narrative_bytes).hexdigest()
+        for figure in source.figures:
+            if forest := figure.forest:
+                # The exact bytes consumed by the replay must match this pin.
+                digests[f"{base}/{forest.comparisons_file}"] = forest.comparisons_sha256
         return source, digests, narrative_bytes.decode("utf-8")
     except PublicationError:
         raise
@@ -1522,6 +1528,115 @@ def _figure_frame(data: PublicationBundle, path: str):
     return pd.read_parquet(io.BytesIO(raw))
 
 
+def _forest_comparisons(root: Path, forest: PublicationForest) -> list[dict[str, str]]:
+    """Select one exact WCR record per declared row without parsing away precision."""
+    path = _absolute_path(root / forest.comparisons_file)
+    columns = {
+        "estimate": forest.estimate_column, "lower": forest.lower_column,
+        "upper": forest.upper_column, "observations": forest.observations_column,
+        "clusters": forest.clusters_column,
+    }
+    expected = {"model", "scope", "method", "source_sha256", *columns.values()}
+    try:
+        if not path.is_file():
+            raise ValueError("missing comparison file")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != forest.comparisons_sha256:
+            raise ValueError("comparison digest mismatch")
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""), strict=True)
+        header = reader.fieldnames or []
+        if set(header) != expected or len(header) != len(expected):
+            raise ValueError("invalid comparison columns")
+        records = list(reader)
+        if any(None in item or None in item.values() for item in records):
+            raise ValueError("ragged comparison row")
+    except (OSError, ValueError, csv.Error) as exc:
+        raise PublicationError(
+            "invalid_comparisons", "Check the comparison CSV, column names and SHA-256."
+        ) from exc
+    selected = []
+    for row in forest.rows:
+        matches = [
+            item for item in records if item["model"] == row.model
+            and item["scope"] == row.scope and item["method"] == "WCR"
+        ]
+        if len(matches) != 1:
+            raise PublicationError(
+                "invalid_selector", "Each model and scope must select exactly one WCR row."
+            )
+        item = matches[0]
+        if (item["source_sha256"] != row.source_sha256
+                or item[forest.observations_column] != str(row.observations)
+                or item[forest.clusters_column] != str(row.clusters)):
+            raise PublicationError(
+                "comparison_mismatch", "Check the comparison source digest and sample counts."
+            )
+        selected.append({name: item[columns[name]] for name in ("estimate", "lower", "upper")})
+    return selected
+
+
+def _forest_figure(data: PublicationBundle, finding: str, forest: PublicationForest, root: Path):
+    from hhplab.results.figures import render_publication_forest, replay_forest_rows
+
+    if data.reproducibility != "pass":
+        raise PublicationError("replay_required", "Forest plots require full public replay.")
+    comparisons = _forest_comparisons(root, forest)
+    key = forest.sample_source
+    contents = data.contents
+    try:
+        if not any(ref["owner_id"] == finding and ref["result_key"] == key
+                   and ref["term"] == forest.term for ref in data.references):
+            raise ValueError("uncited estimate")
+        estimate, = [
+            row for row in data.rows("regression_estimates")
+            if _row_result_key(row) == key and row["term"] == forest.term
+        ]
+        plan = data.analyses[key]
+        spec = plan["effective_spec"]
+        panel, geo, year = plan["panel_name"], plan["geo_key"], plan["time_key"]
+        panel_path = contents.execution["panels"][panel]
+        sample_path = contents.execution["samples"][key]
+        if (plan["method"] != "regression" or spec["estimator"] != "ols"
+                or plan.get("weight_columns") or spec["predictors"] != [forest.term]
+                or spec.get("fixed_effects", []) not in ([], [year])
+                or spec["inference"]["method"] != "clustered"
+                or spec["inference"]["cluster_by"] != geo
+                or panel_path != f"panels/{panel}.parquet"
+                or sample_path != f"samples/{key}.parquet"
+                or contents.permissions.small_group_threshold != 10):
+            raise ValueError("unsupported replay design")
+        frame = _figure_frame(data, panel_path).set_index([geo, year], verify_integrity=True)
+        sample = _figure_frame(data, sample_path).set_index([geo, year], verify_integrity=True)
+        if sample["included"].isna().any() or sample["included"].dtype.kind != "b":
+            raise ValueError("invalid membership")
+        included = sample.index[sample["included"]]
+        subset = frame.loc[included].sort_index().reset_index()
+    except PublicationError:
+        raise
+    except (KeyError, ValueError, TypeError, OSError, AttributeError) as exc:
+        raise PublicationError(
+            "invalid_forest_input",
+            "Check the cited base term, clustered OLS design and included panel sample.",
+        ) from exc
+    paths = {panel_path, sample_path, RESULT_TABLE_PATHS["regression_estimates"]}
+    hashes = {item["path"]: item["sha256"] for item in contents.manifest.files
+              if item["path"] in paths}
+    hashes["manifest.json"] = contents.manifest_sha256
+    evidence = {
+        "id": forest.id, "finding": finding, "run_id": contents.manifest.run_id,
+        "inputs_sha256": hashes, "inference": forest.method,
+        "declaration": forest.model_dump(mode="json", exclude={"extra_clusters"}),
+    }
+    rows = replay_forest_rows(
+        forest=forest, frame=subset, plan=plan, comparisons=comparisons,
+        evidence=evidence, base_estimate=estimate["estimate"],
+        threshold=contents.permissions.small_group_threshold,
+    )
+    return render_publication_forest(
+        finding=finding, forest=forest, rows=rows, evidence=evidence,
+    )
+
+
 def _aggregate_figure(data: PublicationBundle, figure: PublicationFigure):
     """Bind a request to its finding and to the exact included base geography-years."""
     from hhplab.results.figures import render_aggregate_figure
@@ -1591,6 +1706,7 @@ def _results_body(
     data: PublicationBundle,
     narrative: str,
     *,
+    source_root: Path,
     strict: bool,
     disclosures: list[dict[str, Any]],
 ) -> tuple[str, dict[str, bytes], dict[str, Any], tuple[str, ...]]:
@@ -1649,7 +1765,11 @@ def _results_body(
         for figure in source.figures:
             if figure.kind == "estimate_plot":
                 continue
-            extra, cells = _aggregate_figure(data, figure)
+            if figure.forest:
+                extra = _forest_figure(data, figure.finding, figure.forest, source_root)
+                cells = ()
+            else:
+                extra, cells = _aggregate_figure(data, figure)
             if research.assets.keys() & extra.assets.keys():
                 raise PublicationError("figure_collision", "Figure filenames must be distinct.")
             disclosures.extend(cells)
@@ -1793,7 +1913,8 @@ def publish(
         else:
             page = _result_page(source, data, page)
             body, assets, records, warnings = _results_body(
-                source, data, narrative, strict=strict, disclosures=disclosures,
+                source, data, narrative, source_root=publication.parent,
+                strict=strict, disclosures=disclosures,
             )
             provenance = _result_provenance(source, data, published_at, source_digests) | records
             credits = _publication_source_credits(

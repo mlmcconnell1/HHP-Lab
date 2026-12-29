@@ -163,6 +163,117 @@ def _affine_wcr_components(
     return components
 
 
+def replay_wcr_intervals(
+    *,
+    outcome: np.ndarray,
+    nuisance: np.ndarray,
+    predictor: np.ndarray,
+    clusters: np.ndarray,
+    roster: list[str],
+    draws: int,
+    seed: int,
+) -> tuple[float, list[tuple[float, float]]]:
+    """Replay a 95% restricted wild cluster bootstrap confidence set.
+
+    ``roster`` is the sorted, complete cluster draw roster. Extra roster entries
+    are allowed and retain their positions in the deterministic Rademacher draw
+    matrix; rows in the active sample select their columns by cluster ID.
+    ``nuisance`` must already include every intended control and fixed-effect
+    column. Confidence set components are returned separately in outcome units.
+    """
+    y = np.asarray(outcome, dtype=float)
+    n_matrix = np.asarray(nuisance, dtype=float)
+    x_slope = np.asarray(predictor, dtype=float)
+    cluster_ids = np.asarray(clusters)
+    if y.ndim != 1 or x_slope.ndim != 1 or cluster_ids.ndim != 1:
+        raise ValueError("WCR outcome, predictor, and clusters must be one-dimensional")
+    if n_matrix.ndim != 2 or n_matrix.shape[0] != len(y):
+        raise ValueError("WCR nuisance must be a two-dimensional matrix matching outcome")
+    if len(y) != len(x_slope) or len(y) != len(cluster_ids) or len(y) == 0:
+        raise ValueError("WCR input vectors must have the same positive length")
+    if not all(np.isfinite(values).all() for values in (y, n_matrix, x_slope)):
+        raise ValueError("WCR design and outcome values must be finite")
+    if any(not isinstance(label, str) for label in cluster_ids.tolist()):
+        raise ValueError("WCR cluster identifiers must be strings")
+    if not isinstance(roster, list) or any(not isinstance(label, str) for label in roster):
+        raise ValueError("WCR roster must be a list of cluster identifier strings")
+    if roster != sorted(roster) or len(set(roster)) != len(roster):
+        raise ValueError("WCR roster must be sorted and contain unique cluster IDs")
+    if isinstance(draws, bool) or not isinstance(draws, int) or draws < 1:
+        raise ValueError("WCR draws must be a positive integer")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("WCR seed must be a nonnegative integer")
+
+    active = sorted(set(cluster_ids.tolist()))
+    if len(active) < 2:
+        raise ValueError("WCR requires at least two active clusters")
+    missing = set(active) - set(roster)
+    if missing:
+        raise ValueError("WCR roster must include every active cluster ID")
+    if n_matrix.shape[1] + 1 >= len(y):
+        raise ValueError("WCR design must have positive residual degrees of freedom")
+
+    design = np.column_stack((n_matrix, x_slope))
+    q, r = np.linalg.qr(design, mode="reduced")
+    if np.linalg.matrix_rank(r) != design.shape[1]:
+        raise ValueError("WCR design must have full column rank")
+    scale = float(r[-1, -1])
+    if abs(scale) <= np.finfo(float).eps * max(1.0, np.linalg.norm(x_slope)):
+        raise ValueError("WCR predictor is not identified after nuisance controls")
+    coefficient_influence = q[:, -1] / scale
+    beta = float(coefficient_influence @ y)
+    residual = y - q @ (q.T @ y)
+    cluster_count = len(active)
+    correction = (len(y) - 1) / (len(y) - design.shape[1])
+    correction *= cluster_count / (cluster_count - 1)
+    codes = {label: index for index, label in enumerate(active)}
+    row_codes = np.fromiter((codes[label] for label in cluster_ids), dtype=int, count=len(y))
+    observed_scores = np.bincount(
+        row_codes, weights=residual * coefficient_influence, minlength=cluster_count
+    )
+    observed_se = math.sqrt(correction * float(observed_scores @ observed_scores))
+    if not math.isfinite(observed_se) or observed_se <= 0:
+        raise ValueError("WCR observed cluster standard error is undefined")
+
+    rng = np.random.default_rng(seed)
+    roster_positions = {label: index for index, label in enumerate(roster)}
+    columns = [roster_positions[label] for label in active]
+    b0 = np.empty(draws, dtype=float)
+    b1 = np.empty(draws, dtype=float)
+    s0 = np.empty((draws, cluster_count), dtype=float)
+    s1 = np.empty((draws, cluster_count), dtype=float)
+    masks = [row_codes == cluster for cluster in range(cluster_count)]
+    # Moving the null by one observed SE changes the restricted residual
+    # by minus that SE times the predictor residualized on all controls.
+    null_shift = -observed_se * scale * q[:, -1]
+    for start in range(0, draws, 128):
+        stop = min(draws, start + 128)
+        chunk_signs = rng.choice([-1.0, 1.0], size=(stop - start, len(roster)))[:, columns]
+        draw0 = chunk_signs[:, row_codes] * residual
+        draw1 = chunk_signs[:, row_codes] * null_shift
+        noise0 = draw0 @ coefficient_influence
+        noise1 = draw1 @ coefficient_influence
+        residual0 = draw0 - (draw0 @ q) @ q.T
+        residual1 = draw1 - (draw1 @ q) @ q.T
+        b0[start:stop] = noise0
+        b1[start:stop] = noise1
+        for cluster, mask in enumerate(masks):
+            s0[start:stop, cluster] = residual0[:, mask] @ coefficient_influence[mask]
+            s1[start:stop, cluster] = residual1[:, mask] @ coefficient_influence[mask]
+    s0 *= math.sqrt(correction)
+    s1 *= math.sqrt(correction)
+    components = _affine_wcr_components(
+        b0, b1, s0, s1, correction=1.0, alpha=0.05,
+    )
+    if any(lower is None or upper is None for lower, upper in components):
+        raise ValueError("WCR confidence set has an unbounded component")
+    intervals = [
+        (float(beta + observed_se * lower), float(beta + observed_se * upper))
+        for lower, upper in components
+    ]
+    return beta, intervals
+
+
 def _wild_cluster_bootstrap_intervals(
     *,
     design: AbsorbedDesign,

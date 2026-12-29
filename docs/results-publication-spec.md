@@ -466,6 +466,7 @@ the source bundle:
 | kind | Phase | Inputs | Notes |
 | --- | --- | --- | --- |
 | `estimate_plot` | A | regression_estimates, findings.json, resolved parameters | Point and CI for the base and each evaluated, comparable variant. Show unavailable checks in the table. Available by default for findings with an estimate criterion. Applies the redistribution gate. |
+| `forest_plot` | B | Cited regression term, panel, membership and pinned comparison CSV | Replay ordered WCR-C comparisons. The researcher chooses samples, order and display text. |
 | `binned_scatter` | B | public panel columns `x` and `y` | At most ten deterministic x-ordered bins; geography means and CIs. |
 | `group_trend` | B | public panel columns `group` and `y`, with the panel year | Group-year geography means and CIs. |
 | `variant_table` | A | findings.json | Not a figure. A rendered table of each check, its plain description, its verdict, and whether it agrees. |
@@ -476,9 +477,100 @@ also depends on a fit statistic or another criterion, label any shaded region
 as the interval condition and describe the full rule in the research details.
 Keep effect scales separate when variants use different units or estimands.
 
-#### Phase B declaration and sample
+#### Replayed interval comparisons
 
-Phase B figure requests are closed records. A `binned_scatter` request has
+Use a `forest_plot` entry in the publication's `figures` list to compare
+separately computed intervals. The figure leaves the finding, verdict and
+conventional regression table unchanged. This synthetic example uses placeholder
+digests. Supply the reviewed SHA-256 of the exact CSV bytes and the source digest
+recorded for each selected row.
+
+```yaml
+figures:
+  - kind: forest_plot
+    finding: effect
+    forest:
+      id: comparison
+      title: Estimated changes
+      units: People per bed
+      caption: Intervals from resampling.
+      alt_text: The interval includes one.
+      ticks: [-2, 0, 2]
+      directions: [Decrease, Increase]
+      reference: 0
+      investigation: intervals@1
+      comparisons_file: input.csv
+      comparisons_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      sample_source: fit@base
+      term: x
+      method: WCR-C
+      level: 0.95
+      seed: 33
+      draws: 399
+      predictor_scale: 2
+      extra_clusters: []
+      estimate_column: beta
+      lower_column: lo
+      upper_column: hi
+      observations_column: n
+      clusters_column: sites
+      rows:
+        - label: All sites
+          sample: full
+          model: linear
+          scope: full
+          selection: all
+          observations: 36
+          clusters: 12
+          source_sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+```
+
+Place the UTF-8 CSV under the publication source directory. It must contain
+exactly `model,scope,method,source_sha256` and the five named columns, in any
+order. Each declared pair of model and scope must select exactly one row with
+`method=WCR`. Other methods may coexist. Counts and the row's source digest
+must match the declaration. The digest identifies the researcher's upstream
+source. The publisher verifies the comparison file and recomputes the numbers
+from the public run without fetching that upstream source.
+
+The run must fully replay and permit the cited base estimate, panel and
+membership. Use unweighted OLS with one predictor, optional controls, an
+intercept or year effects, and clustering by geography. Start with included
+geography-years sorted by geography and year. Multiplying the predictor by
+`predictor_scale` (default 1) must yield integers within 1e-9. Round and
+divide by that scale to recover the original units. Each selection starts
+from this same sample and must retain at least ten clusters.
+
+* `all` keeps every included observation.
+* `positive` keeps strictly positive predictor values.
+* `drop_largest` requires a positive `drop` count. Sort by decreasing absolute
+  predictor with stable ties, then skip the first `drop` observations.
+
+Each row reuses the same NumPy default RNG seed and Rademacher draws
+(1–100,000) on the sorted base cluster IDs plus optional disjoint
+`extra_clusters`. Include extra IDs only when reproducing a shared draw
+roster. The publisher inverts the restricted wild cluster bootstrap test
+at 95% and requires one finite, connected interval inside the axis. The
+point and both endpoints must agree with the CSV within 1e-10 absolute
+error. The publisher preserves the original decimal strings.
+
+Check the declaration without activating a release.
+
+```sh
+hhplab results publish-check --publication publications/study/publication.yaml \
+  --bundle results/public-run --dest preview --strict --json
+```
+
+The generated `figures/<id>.svg`, `data/<id>.csv` and both artifact records
+in `provenance.json` retain the ordered selectors, counts, values, inference,
+run and sample identities. The CSV uses `estimate`, `lower`, `upper`,
+`observations` and `clusters` for the mapped fields. The SVG metadata and
+provenance include the column mapping and input hashes. Only hashes of
+the ordered membership and draw roster are exposed.
+
+#### Phase B aggregate declaration and sample
+
+Aggregate figure requests are closed records. A `binned_scatter` request has
 exactly `kind`, `finding`, `x` and `y`. A `group_trend` request has exactly
 `kind`, `finding`, `group` and `y`. `finding` must be cited by the publication.
 The panel sample is the exact base regression sample identified by that

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import statistics
 import xml.etree.ElementTree as ET
 
@@ -11,10 +12,12 @@ import pytest
 
 from hhplab.results.figures import (
     FigureError,
+    PublicationForest,
     _render_estimate_svg,
     render_aggregate_figure,
     render_forest_svg,
     render_interval_svg,
+    render_publication_forest,
     render_research_assets,
 )
 
@@ -72,6 +75,101 @@ def test_forest_shared_axis_and_accessible_values():
 def test_invalid_forest(change):
     with pytest.raises(FigureError):
         render_forest_svg(**(FOREST | change))
+
+
+def _publication_rows():
+    common = {
+        "method": "WCR", "observations": "120", "clusters": "24",
+        "source_sha256": "a" * 64, "level": "0.95", "seed": "123",
+        "draws": "999", "units": "Units per hour", "run_id": "run-synthetic",
+        "sample_source": "sample-synthetic@base", "investigation": "investigation-synthetic@rev1",
+        "comparisons_sha256": "b" * 64,
+        "selection": "all", "drop": "0", "inference": "WCR-C", "predictor_scale": "1",
+        "manifest_sha256": "c" * 64, "panel_sha256": "d" * 64, "sample_sha256": "e" * 64,
+        "membership_sha256": "f" * 64, "roster_sha256": "0" * 64, "replay_sha256": "1" * 64,
+    }
+    return [
+        common | {
+            "label": "All sites", "sample": "full",
+            "model": "main", "scope": "all", "estimate": "1.2300",
+            "lower": "-0.5000", "upper": "2.7500", "term": "hours",
+        },
+        common | {
+            "label": "Trimmed sites", "sample": "trimmed", "observations": "118",
+            "selection": "drop_largest", "drop": "2",
+            "model": "main", "scope": "trimmed", "estimate": "-2.125",
+            "lower": "-4.000", "upper": "-0.250", "term": "hours",
+        },
+    ]
+
+
+def _publication_forest():
+    return PublicationForest(
+        id="forest-synthetic", title="Association across samples",
+        units="Units per hour", caption="Intervals show the declared WCR-C comparison.",
+        alt_text="Two estimates with confidence intervals, first positive and second negative.",
+        ticks=[-5, -2, 0, 2, 5], directions=("Fewer", "More"),
+        reference=0, investigation="investigation-synthetic@rev1",
+        comparisons_file="comparisons/synthetic.csv", comparisons_sha256="b" * 64,
+        sample_source="sample-synthetic@base", term="hours", method="WCR-C", level=0.95,
+        seed=123, draws=999, estimate_column="estimate", lower_column="lower",
+        upper_column="upper", observations_column="observations", clusters_column="clusters",
+        rows=[
+            {"label": "All sites", "sample": "full",
+             "model": "main", "scope": "all", "selection": "all", "observations": 120,
+             "clusters": 24, "source_sha256": "a" * 64},
+            {"label": "Trimmed sites", "sample": "trimmed",
+             "model": "main", "scope": "trimmed", "selection": "drop_largest", "drop": 2,
+             "observations": 118, "clusters": 24, "source_sha256": "a" * 64},
+        ],
+    )
+
+
+def test_publication_forest_preserves_exact_rows_metadata_and_accessibility():
+    rows = _publication_rows()
+    evidence = {
+        "id": "evidence-synthetic", "finding": "finding-synthetic", "run_id": "run-synthetic",
+        "inputs_sha256": "c" * 64, "selection": "synthetic-selection",
+        "drop": "none", "sample_sha256": "d" * 64, "panel_sha256": "e" * 64,
+        "manifest_sha256": "f" * 64, "replay_sha256": "0" * 64,
+        "compared_columns": ["estimate", "lower", "upper"], "inference": "WCR-C",
+    }
+    assets = render_publication_forest(
+        finding="finding-synthetic", forest=_publication_forest(), rows=rows, evidence=evidence
+    )
+    assert set(assets.assets) == {"figures/forest-synthetic.svg", "data/forest-synthetic.csv"}
+    assert assets == render_publication_forest(
+        finding="finding-synthetic", forest=_publication_forest(), rows=rows, evidence=evidence
+    )
+    parsed_rows = list(
+        csv.DictReader(io.StringIO(assets.assets["data/forest-synthetic.csv"].decode()))
+    )
+    assert parsed_rows == rows
+    assert [row["estimate"] for row in parsed_rows] == ["1.2300", "-2.125"]
+    root = ET.fromstring(assets.assets["figures/forest-synthetic.svg"])
+    assert b"<svg " in assets.assets["figures/forest-synthetic.svg"]
+    assert b"ns0:" not in assets.assets["figures/forest-synthetic.svg"]
+    assert root.attrib["role"] == "img"
+    assert "Two estimates" in root.find("{*}desc").text
+    metadata = json.loads(root.find("{*}metadata").text)
+    assert metadata["rows"] == rows
+    assert metadata["evidence"] == evidence
+    assert metadata["forest"]["caption"] == _publication_forest().caption
+    assert assets.artifacts[0]["strict_disposition"] == "included"
+    assert assets.artifacts[0]["source_table"] == "results/regression_estimates.parquet"
+    assert assets.artifacts[0]["row_filter"] == assets.artifacts[1]["row_filter"]
+    assert assets.artifacts[0]["row_filter"]["evidence"] == evidence
+    assert "[Download figure data](<data/forest-synthetic.csv>)" in assets.figures_markdown
+
+
+def test_publication_forest_rejects_mixed_inference_contract():
+    rows = _publication_rows()
+    rows[1]["draws"] = "1000"
+    with pytest.raises(FigureError, match="seed, draws, or units"):
+        render_publication_forest(
+            finding="finding-synthetic", forest=_publication_forest(), rows=rows,
+            evidence={"inference": "WCR-C"},
+        )
 
 
 def _render(*, finding_ids=("effect",)):

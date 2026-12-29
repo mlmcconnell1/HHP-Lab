@@ -184,6 +184,125 @@ def _source(root, bundle_path, *, slug="study", narrative=None, **updates) -> Pa
     return path
 
 
+FOREST_SOURCE = hashlib.sha256(b"synthetic comparison source").hexdigest()
+FOREST_HEADER = "model,scope,method,n,sites,beta,lo,hi,source_sha256\n"
+# Frozen comparison for the balanced 12-site fixture with year effects.
+FOREST_VALUES = ("0.990944952483414200", "0.9785212974608494", "1.0250882464421918")
+FOREST_RECORD = f"linear,full,WCR,36,12,{','.join(FOREST_VALUES)},{FOREST_SOURCE}\n"
+
+
+@pytest.fixture(scope="module")
+def forest_bundle(tmp_path_factory):
+    analysis, = RECIPE_CONFIGURATION["analyses"]
+    clustered = analysis | {
+        "inference": {"method": "clustered", "cluster_by": "geo_id"},
+        "fixed_effects": ["year"],
+    }
+    return _run_bundle(
+        tmp_path_factory.mktemp("clustered"), "supports_claim",
+        configuration=RECIPE_CONFIGURATION | {"analyses": [clustered]},
+    )
+
+
+def _forest_source(root, bundle, records=FOREST_RECORD, **changes):
+    raw = (FOREST_HEADER + records).encode()
+    forest = {
+        "id": "comparison", "title": "Estimated changes", "units": "People per bed",
+        "caption": "Intervals from resampling.", "alt_text": "The interval includes one.",
+        "ticks": [-2, 0, 2], "directions": ["Decrease", "Increase"], "reference": 0,
+        "investigation": "intervals@1", "comparisons_file": "input.csv",
+        "comparisons_sha256": hashlib.sha256(raw).hexdigest(), "sample_source": "fit@base",
+        "term": "x", "method": "WCR-C", "level": 0.95, "seed": 33, "draws": 399,
+        "predictor_scale": 2, "estimate_column": "beta", "lower_column": "lo",
+        "upper_column": "hi", "observations_column": "n", "clusters_column": "sites",
+        "rows": [{
+            "label": "All sites", "sample": "full", "model": "linear", "scope": "full",
+            "selection": "all", "observations": 36, "clusters": 12,
+            "source_sha256": FOREST_SOURCE,
+        }],
+        **changes,
+    }
+    figure = {"kind": "forest_plot", "finding": "effect", "forest": forest}
+    path = _source(root, bundle, figures=[figure])
+    path.with_name("input.csv").write_bytes(raw)
+    return path
+
+
+def test_publication_forest_preserves_verified_comparison(tmp_path, forest_bundle):
+    records = FOREST_RECORD.replace("WCR", "CR1") + FOREST_RECORD
+    source = _forest_source(tmp_path, forest_bundle, records)
+    dest = tmp_path / "site"
+    publisher.publish(source, dest, bundle=forest_bundle, strict=True)
+    package = dest / "study"
+    with (package / "data/comparison.csv").open() as stream:
+        row, = csv.DictReader(stream)
+    assert (row["estimate"], row["lower"], row["upper"]) == FOREST_VALUES
+    assert row["run_id"] == read_bundle(forest_bundle).manifest.run_id
+    assert row["source_sha256"] == FOREST_SOURCE
+    assert row["inference"] == "WCR-C"
+    svg = et.parse(package / "figures/comparison.svg")
+    metadata = json.loads(svg.find("{*}metadata").text)
+    plotted, = metadata["rows"]
+    assert {k: str(v) for k, v in plotted.items()} == row
+    provenance = json.loads((package / "provenance.json").read_bytes())
+    assert provenance["source_files"]["publications/study/input.csv"] == row["comparisons_sha256"]
+    filters = [item["row_filter"] for item in provenance["artifacts"]
+               if "/comparison." in item["path"]]
+    assert len(filters) == 2
+    assert all(item["row_keys"] == [plotted] for item in filters)
+    assert all(item["evidence"] == metadata["evidence"] for item in filters)
+    permissions = {item["path"] for item in provenance["permission_decisions"]}
+    assert {"panels/panel.parquet", "samples/fit@base.parquet",
+            "results/regression_estimates.parquet"} <= permissions
+
+
+@pytest.mark.parametrize(("records", "changes", "error"), [
+    pytest.param("", {}, "invalid_selector", id="missing"),
+    pytest.param(FOREST_RECORD * 2, {}, "invalid_selector", id="ambiguous"),
+    pytest.param(FOREST_RECORD.replace("WCR", "CR1"), {}, "invalid_selector", id="method"),
+    pytest.param(FOREST_RECORD, {"seed": 34}, "figure_failed", id="seed"),
+    pytest.param(FOREST_RECORD, {"comparisons_sha256": "0"*64}, "invalid_comparisons", id="pin"),
+    pytest.param(FOREST_RECORD, {"term": "y"}, "invalid_forest_input", id="uncited"),
+    pytest.param(FOREST_RECORD.replace(FOREST_SOURCE, "1"*64), {}, "comparison_mismatch",
+                 id="source"),
+    pytest.param(FOREST_RECORD.replace(FOREST_VALUES[2], "1.1"), {}, "figure_failed",
+                 id="altered"),
+])
+def test_forest_rejects_bad_evidence(tmp_path, forest_bundle, records, changes, error):
+    source = _forest_source(tmp_path, forest_bundle, records, **changes)
+    with pytest.raises(publisher.PublicationError) as exc:
+        publisher.publish(source, tmp_path / "site", bundle=forest_bundle, dry_run=True)
+    assert exc.value.code == error
+
+
+def test_forest_requires_complete_replay_and_connected_set(tmp_path, forest_bundle, monkeypatch):
+    source = _forest_source(tmp_path, forest_bundle)
+    dest = tmp_path / "site"
+    with pytest.raises(publisher.PublicationError, match="full public replay"):
+        publisher.publish(source, dest, bundle=forest_bundle, skip_reproduce=True, dry_run=True)
+    monkeypatch.setattr(
+        "hhplab.analysis.resampling.replay_wcr_intervals",
+        lambda **kwargs: (1., [(0., 1.), (1.1, 1.2)]),
+    )
+    with pytest.raises(publisher.PublicationError, match="without gaps"):
+        publisher.publish(source, dest, bundle=forest_bundle, dry_run=True)
+
+
+@pytest.mark.parametrize("denied", ["panels/panel.parquet", "samples/fit@base.parquet"])
+def test_forest_respects_row_level_permission(tmp_path, forest_bundle, monkeypatch, denied):
+    source = _forest_source(tmp_path, forest_bundle)
+    check = publisher._permission_decision
+
+    def withhold(contents, path, **options):
+        if path == denied and options.get("allow_row_level"):
+            raise publisher.PublicationError("permission_denied", "Withheld replay input.")
+        return check(contents, path, **options)
+
+    monkeypatch.setattr(publisher, "_permission_decision", withhold)
+    with pytest.raises(publisher.PublicationError, match="Withheld replay input"):
+        publisher.publish(source, tmp_path / "site", bundle=forest_bundle, dry_run=True)
+
+
 def _page(directory):
     return yaml.safe_load((directory / "index.md").read_text().split("---\n", 2)[1])
 
