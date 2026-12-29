@@ -1242,7 +1242,7 @@ def render_publication_forest(
     writer.writerows(rows)
     csv_bytes = output.getvalue().encode("utf-8")
     row_filter = {
-        "finding": finding,
+        "finding_id": finding,
         "forest_id": forest.id,
         "source_table": _ESTIMATE_TABLE,
         "strict_disposition": "included",

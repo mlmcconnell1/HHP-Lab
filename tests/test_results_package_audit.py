@@ -789,6 +789,23 @@ def test_unmapped_columns_fail_separately_from_non_measure_columns(tmp_path):
     assert {"area_id", "year"} <= set(item["non_measure_columns"])
 
 
+def test_forest_column_map_cannot_replace_missing_provenance(tmp_path):
+    package = tmp_path / "audit"
+    relative = "findings/example/data/comparison.csv"
+    path = package / relative
+    path.parent.mkdir(parents=True)
+    columns = ["replay_sha256", "roster_sha256", "membership_sha256"]
+    pd.DataFrame([["a" * 64] * len(columns)], columns=columns).to_csv(path, index=False)
+    review = tmp_path / "map.json"
+    review.write_text(json.dumps({
+        "audited_tables_sha256": audit_package(package).audited_tables_sha256,
+        "rules": [{"paths": [relative], "columns": columns, "inputs": ["pit_unsheltered"]}],
+    }))
+    report = audit_package(package, column_map=review)
+    assert report.status == "fail"
+    assert any("--forest-source" in error for error in report.errors)
+
+
 def test_audit_package_cli_emits_json_and_failure_exit_code(tmp_path):
     pd.DataFrame(
         {"area_id": ["augmented-10000"], "year": [2024], "zori": [2000.0]}

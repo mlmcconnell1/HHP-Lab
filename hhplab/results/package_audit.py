@@ -9,6 +9,7 @@ import math
 import os
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,7 @@ from hhplab.schema.results import (
     LAGGED_ASSOCIATIONS_COLUMNS,
     RESEARCH_CSV_SCHEMAS,
     RESULT_TABLE_SCHEMAS,
+    canonical_bytes,
     csv_label,
     validate_result_rows,
 )
@@ -815,11 +817,106 @@ def _validate_research_csv(path: Path, parent: Path, artifact: dict[str, Any]) -
             raise ValueError("research CSV statistics or row identity differ from parent")
 
 
-def _research_artifact_bindings(root: Path, reports: list[dict[str, Any]]) -> list[str]:
+def _model_output_assumptions(
+    permissions: PermissionRecord, parent_path: str, decisions: list[dict[str, Any]],
+) -> list[str]:
+    """Check the same strict parent and provenance for all model downloads."""
+    parents = permissions.parents_for_path(parent_path)
+    if len(parents) != 1:
+        raise ValueError(f"{parent_path} requires one permission parent")
+    parent = parents[0]
+    use = parent.strict_use_decision
+    if (parent.path != parent_path or parent.scope is not ArtifactScope.AGGREGATE
+            or parent.strict_disposition.value != "included" or use is None
+            or use.use is not UseCategory.MODEL_OUTPUTS or use.effective_action != "allow"):
+        raise ValueError(f"{parent_path} lacks strict aggregate model_outputs permission")
+    assumptions = sorted(use.assumed_sources)
+    matching = [item for item in decisions if item.get("path") == parent_path]
+    if len(matching) != 1:
+        raise ValueError(f"{parent_path} requires one provenance decision")
+    decision = matching[0]
+    if (decision.get("strict_disposition") != "included"
+            or decision.get("parents") != [parent_path]
+            or decision.get("assumed_sources") != assumptions
+            or decision.get("sources") != {
+                source: permissions.sources[source].to_dict() for source in parent.sources
+            }):
+        raise ValueError(f"{parent_path} provenance permission does not match expanded bundle")
+    return assumptions
+
+
+def _bind_forest_assets(
+    finding: Path, publication: Path, expanded: Path, provenance: dict[str, Any],
+    by_path: dict[Path, dict[str, Any]], permissions: PermissionRecord,
+) -> None:
+    """Accept only exact publisher outputs reproduced from independent reviewed inputs."""
+    from hhplab.results.publish import replay_publication_forests
+
+    parent_path = "results/regression_estimates.parquet"
+    assumptions = _model_output_assumptions(
+        permissions, parent_path, provenance["permission_decisions"],
+    )
+    assets, expected = replay_publication_forests(publication, expanded)
+    for key in ("bundle", "reproducibility", "artifacts"):
+        if canonical_bytes(provenance.get(key)) != canonical_bytes(expected[key]):
+            raise ValueError(f"forest replay mismatch in {key}")
+    for name, digest in expected["source_files"].items():
+        if provenance["source_files"].get(name) != digest:
+            raise ValueError("forest source digest does not match reviewed publication")
+    for decision in expected["permission_decisions"]:
+        matches = [item for item in provenance["permission_decisions"]
+                   if item["path"] == decision["path"]]
+        if len(matches) != 1:
+            raise ValueError("expected one permission decision per forest input")
+        actual = dict(matches[0])
+        actual.pop("source_credits", None)
+        if canonical_bytes(actual) != canonical_bytes(decision):
+            raise ValueError("forest input permission differs from public replay")
+
+    # Exact bytes bind column order, every decimal and selector, and the SVG
+    # metadata and geometry. Never give these column names a global exemption.
+    verified = []
+    for relative, raw in assets.items():
+        path = finding / relative
+        digest = hashlib.sha256(raw).hexdigest()
+        if (digest != provenance["asset_sha256"].get(relative)
+                or not path.is_file() or _file_sha256(path) != digest):
+            raise ValueError(f"{relative} differs from the verified forest asset")
+        if relative.endswith(".csv"):
+            report = by_path[path]
+            if (report["columns_by_source"] or report["terms"] is not None
+                    or report["permission_assumptions"]):
+                raise ValueError("forest CSV cannot use column overrides")
+            verified.append((report, digest))
+    for report, digest in verified:
+        report.update(
+            scope="aggregate", status="pass",
+            non_measure_columns=sorted(report["non_measure_columns"] + report["unmapped_columns"]),
+            unmapped_columns=[],
+            artifact_use={
+                "use": "model_outputs", "source_table": parent_path, "sha256": digest,
+                "assumed_sources": assumptions,
+            },
+        )
+
+
+def _research_artifact_bindings(
+    root: Path, reports: list[dict[str, Any]], forest_sources: Sequence[Path | str] = (),
+) -> list[str]:
     """Attach artifact-level use metadata after verifying provenance and bundle permissions."""
     errors = []
     by_path = {root / row["path"]: row for row in reports}
     records = set(root.rglob("provenance.json"))
+    reviewed = {}
+    for source in forest_sources:
+        publication = Path(source).absolute()
+        slug = publication.parent.name
+        record = root / "findings" / slug / "provenance.json"
+        if (publication.resolve().is_relative_to(root) or not slug or ".." in publication.parts
+                or publication.name != "publication.yaml" or record in reviewed):
+            return ["Supply one external reviewed publication.yaml per forest finding."]
+        reviewed[record] = publication
+        records.add(record)
     for path in by_path:
         parts = path.relative_to(root).parts
         if (len(parts) == 4 and parts[0] == "findings"
@@ -830,6 +927,12 @@ def _research_artifact_bindings(root: Path, reports: list[dict[str, Any]]) -> li
         try:
             provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
             artifacts = provenance.get("artifacts", [])
+            publication = reviewed.get(provenance_path)
+            if publication is None and any(
+                isinstance(item, dict) and isinstance(item.get("row_filter"), dict)
+                and "forest_id" in item["row_filter"] for item in artifacts
+            ):
+                raise ValueError("forest artifacts require a reviewed --forest-source")
             research_artifacts = [
                 artifact for artifact in artifacts
                 if isinstance(artifact, dict)
@@ -840,7 +943,7 @@ def _research_artifact_bindings(root: Path, reports: list[dict[str, Any]]) -> li
                 if finding / name in by_path
             }
             declared_paths = [item.get("path") for item in research_artifacts]
-            if not canonical_files and not research_artifacts:
+            if not canonical_files and not research_artifacts and publication is None:
                 continue
             if len(declared_paths) != len(set(declared_paths)):
                 raise ValueError("provenance has duplicate research artifact declarations")
@@ -882,6 +985,12 @@ def _research_artifact_bindings(root: Path, reports: list[dict[str, Any]]) -> li
             permission_record = PermissionRecord.from_dict(json.loads(permissions_bytes))
             if permission_record.private or permission_record.allow_unknown_aggregates:
                 raise ValueError("research exports require public permissions without overrides")
+            if publication is not None:
+                if not expanded.is_relative_to(root / "expanded"):
+                    raise ValueError("forest replay requires a public run under expanded/")
+                _bind_forest_assets(
+                    finding, publication, expanded, provenance, by_path, permission_record,
+                )
             for artifact in research_artifacts:
                 relative = artifact["path"]
                 csv_path = canonical_files[relative]
@@ -908,34 +1017,7 @@ def _research_artifact_bindings(root: Path, reports: list[dict[str, Any]]) -> li
                 if csv_digest != asset_sha256.get(relative):
                     raise ValueError(f"{relative} digest does not match provenance asset_sha256")
                 _validate_research_csv(csv_path, parent, artifact)
-                parents = permission_record.parents_for_path(parent_path)
-                if len(parents) != 1:
-                    raise ValueError(f"{parent_path} requires one permission parent")
-                permission_artifact = parents[0]
-                if (permission_artifact.path != parent_path
-                        or permission_artifact.scope.value != "aggregate"
-                        or permission_artifact.strict_disposition.value != "included"
-                        or permission_artifact.strict_use_decision is None
-                        or permission_artifact.strict_use_decision.use.value != "model_outputs"
-                        or permission_artifact.strict_use_decision.effective_action != "allow"):
-                    raise ValueError(
-                        f"{parent_path} lacks strict aggregate model_outputs permission"
-                    )
-                assumptions = sorted(permission_artifact.strict_use_decision.assumed_sources)
-                matching = [item for item in decisions if item.get("path") == parent_path]
-                if len(matching) != 1:
-                    raise ValueError(f"{parent_path} requires one provenance decision")
-                provenance_decision = matching[0]
-                if (provenance_decision.get("strict_disposition") != "included"
-                        or provenance_decision.get("parents") != [parent_path]
-                        or provenance_decision.get("assumed_sources") != assumptions
-                        or provenance_decision.get("sources") != {
-                            source_id: permission_record.sources[source_id].to_dict()
-                            for source_id in permission_artifact.sources
-                        }):
-                    raise ValueError(
-                        f"{parent_path} provenance permission does not match expanded bundle"
-                    )
+                assumptions = _model_output_assumptions(permission_record, parent_path, decisions)
                 report.update(
                     scope="aggregate",
                     artifact_use={
@@ -1013,6 +1095,12 @@ def _audit_file(
 ) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
     columns, is_empty = _table_schema(path)
+    # A column map is not proof of a replay. Enforce this even if someone
+    # stripped the artifact records from the finding's provenance.
+    if (reviewed and re.fullmatch(r"findings/[^/]+/data/[^/]+\.csv", relative)
+            and {"replay_sha256", "roster_sha256", "membership_sha256"} <= set(columns)
+            and any((relative, column) in reviewed for column in columns)):
+        raise ValueError("Forest downloads require --forest-source instead of column mappings")
     counters = mpi_count_fields(columns)
     singletons = _mpi_singletons(path, counters)
     citation_count = 0
@@ -1182,6 +1270,7 @@ def _audit_file(
 
 def audit_package(
     package_dir: Path | str, *, column_map: Path | str | None = None,
+    forest_sources: Sequence[Path | str] = (),
 ) -> PackageAuditReport:
     """Audit all CSV and Parquet table schemas in a package directory."""
     requested_root = Path(package_dir)
@@ -1284,7 +1373,8 @@ def audit_package(
             nested_records.append((prefix, nested))
         errors.extend(prefix + problem for problem in problems)
         nested_warnings.extend(prefix + notice for notice in notices)
-    errors.extend(_research_artifact_bindings(root, file_reports))
+    if not any(path.is_symlink() for path in descendants):
+        errors.extend(_research_artifact_bindings(root, file_reports, forest_sources))
     if not credit_source_count and not credit_errors:
         try:
             source_credits = _inferred_source_credits(

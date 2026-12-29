@@ -158,6 +158,7 @@ def test_publication_forest_preserves_exact_rows_metadata_and_accessibility():
     assert assets.artifacts[0]["strict_disposition"] == "included"
     assert assets.artifacts[0]["source_table"] == "results/regression_estimates.parquet"
     assert assets.artifacts[0]["row_filter"] == assets.artifacts[1]["row_filter"]
+    assert assets.artifacts[0]["row_filter"]["finding_id"] == "finding-synthetic"
     assert assets.artifacts[0]["row_filter"]["evidence"] == evidence
     assert "[Download figure data](<data/forest-synthetic.csv>)" in assets.figures_markdown
 

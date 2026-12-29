@@ -1842,6 +1842,30 @@ def _results_body(
     return body, research.assets, provenance, rendered.warnings
 
 
+def replay_publication_forests(
+    publication: Path, bundle: Path,
+) -> tuple[dict[str, bytes], dict[str, Any]]:
+    """Rebuild forest assets and their expected provenance without staging a release."""
+    source, digests, narrative = _read_source(publication)
+    forests = [figure.forest for figure in source.figures if figure.forest]
+    if not forests or source.status == "retracted":
+        raise PublicationError("missing_forest", "Supply a publication with declared forest plots.")
+    data = prepare_publication_bundle(source, bundle)
+    _, assets, records, _ = _results_body(
+        source, data, narrative, source_root=publication.parent, strict=False, disclosures=[],
+    )
+    # Only compare stable replay fields. Publication time and embedded credit
+    # records belong to the actual export and are checked separately.
+    expected = _result_provenance(source, data, "", digests)
+    expected["artifacts"] = records["artifacts"]
+    selected = {
+        path: assets[path]
+        for forest in forests
+        for path in (f"data/{forest.id}.csv", f"figures/{forest.id}.svg")
+    }
+    return selected, expected
+
+
 def publish(
     publication: Path,
     dest: Path,

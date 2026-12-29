@@ -193,13 +193,20 @@ def audit_package_cmd(
     column_map: Annotated[Path | None, typer.Option(
         "--column-map", help="Reviewer-supplied source dependencies for these exact tables."
     )] = None,
+    forest_sources: Annotated[list[Path] | None, typer.Option(
+        "--forest-source", help=(
+            "External reviewed publication.yaml for a forest comparison; repeat for each source."
+        )
+    )] = None,
     use_json: JsonOption = False,
     non_interactive: NonInteractive = False,
 ) -> None:
     from hhplab.results.package_audit import audit_package
 
     try:
-        report = audit_package(package, column_map=column_map)
+        report = audit_package(
+            package, column_map=column_map, forest_sources=forest_sources or ()
+        )
     except Exception as exc:
         _error(exc, use_json)
     _emit(report.to_dict(), use_json)

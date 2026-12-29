@@ -204,7 +204,7 @@ def forest_bundle(tmp_path_factory):
     )
 
 
-def _forest_source(root, bundle, records=FOREST_RECORD, **changes):
+def _forest_source(root, bundle, records=FOREST_RECORD, *, publication_slug="study", **changes):
     raw = (FOREST_HEADER + records).encode()
     forest = {
         "id": "comparison", "title": "Estimated changes", "units": "People per bed",
@@ -223,7 +223,7 @@ def _forest_source(root, bundle, records=FOREST_RECORD, **changes):
         **changes,
     }
     figure = {"kind": "forest_plot", "finding": "effect", "forest": forest}
-    path = _source(root, bundle, figures=[figure])
+    path = _source(root, bundle, slug=publication_slug, figures=[figure])
     path.with_name("input.csv").write_bytes(raw)
     return path
 
@@ -249,11 +249,152 @@ def test_publication_forest_preserves_verified_comparison(tmp_path, forest_bundl
     filters = [item["row_filter"] for item in provenance["artifacts"]
                if "/comparison." in item["path"]]
     assert len(filters) == 2
+    assert all(item["finding_id"] == "effect" for item in filters)
     assert all(item["row_keys"] == [plotted] for item in filters)
     assert all(item["evidence"] == metadata["evidence"] for item in filters)
     permissions = {item["path"] for item in provenance["permission_decisions"]}
     assert {"panels/panel.parquet", "samples/fit@base.parquet",
             "results/regression_estimates.parquet"} <= permissions
+
+
+def test_forest_package_audit_binds_reviewed_input_replay_and_paired_assets(
+    tmp_path, forest_bundle,
+):
+    source = _forest_source(tmp_path, forest_bundle)
+    package = tmp_path / "release"
+    shutil.copytree(forest_bundle, package / "expanded/bundle")
+    publisher.publish(source, package / "findings", bundle=forest_bundle)
+    second_source = _forest_source(
+        tmp_path / "second", forest_bundle, publication_slug="study-two",
+        id="comparison-two",
+    )
+    publisher.publish(second_source, package / "findings", bundle=forest_bundle)
+    # Synthetic x/y are intentionally not registry measures. Pin the fixture's
+    # two columns to a reviewed PIT measure so the package table audit can pass.
+    column_map = _forest_column_map(package, tmp_path / "reviewed-columns.json")
+
+    report = audit_package(
+        package, column_map=column_map, forest_sources=[source, second_source],
+    )
+
+    assert report.status == "pass", (report.errors, [
+        (item["path"], item["status"], item.get("errors")) for item in report.files
+    ])
+    csv_path = "findings/study/data/comparison.csv"
+    audited = next(item for item in report.files if item["path"] == csv_path)
+    assert audited["scope"] == "aggregate"
+    assert audited["unmapped_columns"] == []
+    use = audited["artifact_use"]
+    assert use["use"] == "model_outputs"
+    assert use["source_table"] == "results/regression_estimates.parquet"
+    assert use["sha256"] == hashlib.sha256((package / csv_path).read_bytes()).hexdigest()
+    assert use["assumed_sources"] == []
+    # Both assets must identify the same cited finding in discovery.
+    provenance = json.loads((package / "findings/study/provenance.json").read_bytes())
+    forest_assets = [item for item in provenance["artifacts"] if "comparison." in item["path"]]
+    assert {item["path"] for item in forest_assets} == {
+        "data/comparison.csv", "figures/comparison.svg",
+    }
+    assert all(item["row_filter"]["finding_id"] == "effect" for item in forest_assets)
+    assert all(item["row_filter"]["row_keys"] for item in forest_assets)
+    duplicate = audit_package(package, column_map=column_map, forest_sources=[source, source])
+    assert duplicate.status == "fail"
+    assert any("one external reviewed publication.yaml" in error for error in duplicate.errors)
+    cli = CliRunner().invoke(app, [
+        "results", "audit-package", str(package),
+        "--column-map", str(column_map),
+        "--forest-source", str(source), "--forest-source", str(second_source), "--json",
+    ])
+    assert cli.exit_code == 0, cli.output
+    assert json.loads(cli.output)["status"] == "pass"
+
+
+@pytest.mark.parametrize("fault", [
+    "no-evidence", "changed-evidence", "forged-csv-updated-digest", "svg",
+    "missing-filter", "mismatched-filter", "missing-permission", "mismatched-permission",
+    "withheld-permission", "forged-input-permission", "incorrect-replay", "missing-csv",
+])
+def test_forest_package_audit_fails_closed_on_unbound_evidence(tmp_path, forest_bundle, fault):
+    source = _forest_source(tmp_path, forest_bundle)
+    package = tmp_path / "release"
+    shutil.copytree(forest_bundle, package / "expanded/bundle")
+    publisher.publish(source, package / "findings", bundle=forest_bundle)
+    finding = package / "findings/study"
+    provenance_path = finding / "provenance.json"
+    provenance = json.loads(provenance_path.read_bytes())
+    csv_relative = "data/comparison.csv"
+    svg_relative = "figures/comparison.svg"
+    csv_path = finding / csv_relative
+
+    if fault == "changed-evidence":
+        with source.with_name("input.csv").open("ab") as stream:
+            stream.write(b"# changed after review\n")
+    elif fault == "forged-csv-updated-digest":
+        csv_path.write_bytes(csv_path.read_bytes().replace(b"0.990944", b"0.890944"))
+        provenance["asset_sha256"][csv_relative] = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+        provenance_path.write_text(json.dumps(provenance), encoding="utf-8")
+    elif fault == "svg":
+        svg_path = finding / svg_relative
+        svg_path.write_bytes(svg_path.read_bytes().replace(b"All sites", b"Other site"))
+        provenance["asset_sha256"][svg_relative] = hashlib.sha256(svg_path.read_bytes()).hexdigest()
+        provenance_path.write_text(json.dumps(provenance), encoding="utf-8")
+    elif fault in {"missing-filter", "mismatched-filter", "withheld-permission"}:
+        artifacts = [item for item in provenance["artifacts"] if "comparison." in item["path"]]
+        assert len(artifacts) == 2
+        if fault == "missing-filter":
+            artifacts[0]["row_filter"].pop("finding_id")
+        elif fault == "mismatched-filter":
+            artifacts[1]["row_filter"]["finding_id"] = "other"
+        else:
+            artifacts[0]["strict_disposition"] = "withheld"
+        provenance_path.write_text(json.dumps(provenance), encoding="utf-8")
+    elif fault in {"missing-permission", "mismatched-permission"}:
+        decisions = provenance["permission_decisions"]
+        matching = [
+            item for item in decisions
+            if item.get("path") == "results/regression_estimates.parquet"
+        ]
+        assert len(matching) == 1
+        if fault == "missing-permission":
+            decisions.remove(matching[0])
+        else:
+            matching[0]["assumed_sources"] = ["forged/source"]
+        provenance_path.write_text(json.dumps(provenance), encoding="utf-8")
+    elif fault == "forged-input-permission":
+        decisions = provenance["permission_decisions"]
+        matching = [item for item in decisions if item.get("path") == "panels/panel.parquet"]
+        assert len(matching) == 1
+        matching[0]["assumed_sources"] = ["forged/source"]
+        provenance_path.write_text(json.dumps(provenance), encoding="utf-8")
+    elif fault == "incorrect-replay":
+        metadata = yaml.safe_load(source.read_text(encoding="utf-8"))
+        metadata["figures"][0]["forest"]["seed"] = 34
+        source.write_text(yaml.safe_dump(metadata), encoding="utf-8")
+    elif fault == "missing-csv":
+        csv_path.rename(csv_path.with_suffix(".csv.missing"))
+
+    column_map = _forest_column_map(package, tmp_path / "reviewed-columns.json")
+    report = audit_package(
+        package, column_map=column_map,
+        forest_sources=[] if fault == "no-evidence" else [source],
+    )
+
+    assert report.status == "fail"
+    expected_error = {
+        "no-evidence": "forest artifacts require a reviewed",
+        "changed-evidence": "Check the comparison CSV",
+        "forged-csv-updated-digest": "differs from the verified forest asset",
+        "svg": "differs from the verified forest asset",
+        "missing-filter": "forest replay mismatch in artifacts",
+        "mismatched-filter": "forest replay mismatch in artifacts",
+        "missing-permission": "regression_estimates.parquet",
+        "mismatched-permission": "regression_estimates.parquet",
+        "withheld-permission": "forest replay mismatch in artifacts",
+        "forged-input-permission": "forest input permission differs",
+        "incorrect-replay": "Check comparison values",
+        "missing-csv": "differs from the verified forest asset",
+    }[fault]
+    assert any(expected_error in error for error in report.errors), report.errors
 
 
 @pytest.mark.parametrize(("records", "changes", "error"), [
@@ -329,6 +470,19 @@ def _write_manifest(bundle, manifest):
     (bundle / "manifest.sha256").write_text(
         f"{hashlib.sha256(manifest_bytes).hexdigest()}  manifest.json\n"
     )
+
+
+def _forest_column_map(package, path):
+    audited = audit_package(package)
+    path.write_text(json.dumps({
+        "audited_tables_sha256": audited.audited_tables_sha256,
+        "rules": [{
+            "paths": ["expanded/bundle/panels/panel.parquet"],
+            "columns": ["x", "y"],
+            "inputs": ["pit_unsheltered"],
+        }],
+    }), encoding="utf-8")
+    return path
 
 
 RESTRICTED_PRODUCT = "mpi_unauthorized_immigrants"

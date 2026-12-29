@@ -568,6 +568,34 @@ run and sample identities. The CSV uses `estimate`, `lower`, `upper`,
 provenance include the column mapping and input hashes. Only hashes of
 the ordered membership and draw roster are exposed.
 
+#### Forest comparison package audit
+
+`results audit-package` accepts each reviewed forest publication source with
+a repeatable `--forest-source PATH` option. Each path names an external
+`publication.yaml` with its adjacent `narrative.md` and pinned comparison CSV.
+The source stays outside the release package. Pass one option for each forest
+publication represented in the package.
+
+```sh
+hhplab results audit-package ./review-package \
+  --forest-source /review/study-a/publication.yaml \
+  --forest-source /review/study-b/publication.yaml --json
+```
+
+The audit binds each forest figure and its CSV to the same
+`row_filter.finding_id` in `provenance.json`. It checks strict
+`model_outputs` permission for the expanded public run and permission for
+each replay input under its declared use. It verifies the publication's
+pinned comparison CSV and replays the declared comparisons against the source
+and expanded public run. Replay must reproduce both the published SVG bytes
+and CSV bytes exactly. Row agreement after rounding or a matching subset is
+not sufficient. The expanded run, publication source, and package artifacts
+must agree on the selected finding, ordered comparison rows, inputs, and
+results. Missing sources, mismatched pins or filters, permission failures, or
+any byte difference fail the audit. `--forest-source` does not make an
+unreviewed publication source trusted and does not replace the package's
+ordinary permission and table checks.
+
 #### Phase B aggregate declaration and sample
 
 Aggregate figure requests are closed records. A `binned_scatter` request has
