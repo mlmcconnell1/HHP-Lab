@@ -273,17 +273,20 @@ def _publication_source_credits(
                 if reference not in artifacts_by_source.setdefault(source_id, []):
                     artifacts_by_source[source_id].append(reference)
     for note in note_records:
-        note_result_paths = {
-            f"results/{result['table']}.parquet"
-            for investigation in note.get("investigation_records", ())
-            for result in investigation.get("results", ())
-            if isinstance(result, Mapping) and isinstance(result.get("table"), str)
-        }
+        # Both kinds of input have already passed strict verification. A preliminary
+        # record declares neither, even when another note cites the same finding.
+        input_paths: set[str] = set()
+        for investigation in note["investigation_records"]:
+            input_paths.update(
+                RESULT_TABLE_PATHS[result["table"]] for result in investigation.get("results", ())
+            )
+            input_paths.update(
+                replay["reference"] for replay in investigation.get("replay_inputs", ())
+            )
         note_sources = {
             source_id
-            for decision in data.permission_decisions.values()
-            if decision.get("path") in note_result_paths
-            for source_id in decision.get("sources", {})
+            for path in input_paths
+            for source_id in data.permission_decisions[path]["sources"]
         }
         for source_id in sorted(note_sources):
             paths = [note.get("path"), *note.get("assets", ())]

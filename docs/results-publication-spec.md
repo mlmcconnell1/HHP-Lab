@@ -903,6 +903,14 @@ HF-Publish and HF-Site can read each exported finding without access to the
 archive. The finding's `index.md` includes Dataset credits. For structured
 rendering, read the `source-credits/1` records in its `provenance.json`.
 
+For each Backing Note, the publisher takes the union of sources in the
+strict permission decisions for its declared result tables and replay
+inputs. Each source lists the note's Markdown and its own attachments
+once, even when several inputs share that source. A replay input contributes
+lineage without creating a result citation or granting redistribution rights.
+Notes do not inherit sources from other notes on the same finding. A
+preliminary note has no direct source mappings.
+
 ```sh
 jq '.permission_decisions[] | .source_credits? | select(.schema_version == "source-credits/1") | .sources[]' provenance.json
 ```

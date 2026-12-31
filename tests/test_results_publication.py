@@ -8,6 +8,7 @@ import json
 import shutil
 import xml.etree.ElementTree as et
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -22,7 +23,7 @@ from hhplab.recipe.loader import load_recipe
 from hhplab.recipe.results_plan import plan_results
 from hhplab.results import publish as publisher
 from hhplab.results.bundle import BundleArtifact, read_bundle, write_bundle
-from hhplab.results.lineage import ArtifactLineage
+from hhplab.results.lineage import ArtifactLineage, resolve_permission_sources
 from hhplab.results.package_audit import _audit_source_credits, audit_package
 from hhplab.results.runner import run_results
 from hhplab.results.verify import VerificationReport
@@ -652,22 +653,12 @@ def test_public_verdicts_run_through_the_same_cli_and_package(tmp_path, verdict)
     assert set(json.loads(published.output)["paths"]) == set(_snapshot(dest))
 
 
-def test_backing_note_and_permitted_assets_are_pinned_in_reusable_package(tmp_path):
-    first_finding = RECIPE_CONFIGURATION["findings"][0]
-    bundle = _run_bundle(
-        tmp_path,
-        "supports_claim",
-        configuration={
-            **RECIPE_CONFIGURATION,
-            "findings": [first_finding, {**first_finding, "id": "effect2"}],
-        },
-    )
-    contents = read_bundle(bundle)
+def _effect_result_reference(contents):
     result_row = next(
         row for row in contents.result_tables["regression_estimates"]
         if row.get("base_term") == "x" and row.get("variant") == "base"
     )
-    result_reference = {
+    return {
         "recipe_id": contents.manifest.recipe_id,
         "run_id": contents.manifest.run_id,
         "manifest_sha256": contents.manifest_sha256,
@@ -679,6 +670,20 @@ def test_backing_note_and_permitted_assets_are_pinned_in_reusable_package(tmp_pa
         },
         "data_sha256": hashlib.sha256(canonical_bytes(result_row)).hexdigest(),
     }
+
+
+def test_backing_note_and_permitted_assets_are_pinned_in_reusable_package(tmp_path):
+    first_finding = RECIPE_CONFIGURATION["findings"][0]
+    bundle = _run_bundle(
+        tmp_path,
+        "supports_claim",
+        configuration={
+            **RECIPE_CONFIGURATION,
+            "findings": [first_finding, {**first_finding, "id": "effect2"}],
+        },
+    )
+    contents = read_bundle(bundle)
+    result_reference = _effect_result_reference(contents)
     evidence_bytes = b"case,value\nplacebo,0.2\n"
     inventory = {item["path"]: item["sha256"] for item in contents.manifest.files}
     replay_paths = (
@@ -867,6 +872,103 @@ def test_multiple_backing_notes_render_and_publish_with_shared_material_investig
     assert all(f"study/{path}" in published["paths"] for item in records for path in [
         item["path"], item["path"].removesuffix(".md") + ".json", *item["assets"]
     ])
+    assert publisher.publish_index(dest)["status"] == "ok"
+
+
+def test_backing_note_credits_follow_result_and_replay_inputs_without_changing_permissions(
+    tmp_path, monkeypatch,
+):
+    bundle, source, note_specs, dest = _multiple_backing_note_fixture(tmp_path)
+    contents = read_bundle(bundle)
+    inventory = {item["path"]: item["sha256"] for item in contents.manifest.files}
+    panel = "panels/panel.parquet"
+    sample = "samples/fit@base.parquet"
+    result_record = note_specs[1]["investigation_records"][0] | {
+        "results": [_effect_result_reference(contents)],
+        "replay_inputs": [{"reference": panel, "sha256": inventory[panel]}],
+    }
+    replay_record = note_specs[2]["investigation_records"][0] | {
+        "replay_inputs": [
+            {"reference": path, "sha256": inventory[path]} for path in (panel, sample)
+        ],
+        "results": [],
+    }
+    specs = [
+        note_specs[0],
+        note_specs[1] | {"investigation_records": [result_record]},
+        note_specs[2] | {"investigation_records": [replay_record]},
+        note_specs[3] | {"investigation_records": [result_record]},
+    ]
+    metadata = yaml.safe_load(source.read_text(encoding="utf-8"))
+    metadata["backing_notes"] = specs
+    source.write_text(yaml.safe_dump(metadata), encoding="utf-8")
+    original_permission_decision = publisher._permission_decision
+    permission_snapshots = {}
+    # The fixture shares HUD across all inputs. Give the sample, estimate and
+    # uncited fit table distinct contributors to expose over- and under-crediting.
+    added_sources_by_path = {
+        sample: "vera/incarceration_trends_jail",
+        "results/regression_estimates.parquet": "mpi_unauthorized_immigrants",
+        "results/regression_fit.parquet": "vera_prison_incarceration",
+    }
+
+    def distinct_source_decision(*args, **kwargs):
+        decision = original_permission_decision(*args, **kwargs)
+        source_id = added_sources_by_path.get(decision["path"])
+        if source_id is not None:
+            permission_source = resolve_permission_sources([source_id])[source_id]
+            decision["sources"][source_id] = permission_source.to_dict()
+        permission_snapshots[decision["path"]] = deepcopy(decision)
+        return decision
+
+    monkeypatch.setattr(publisher, "_permission_decision", distinct_source_decision)
+    publisher.publish(source, dest, bundle=bundle, strict=True)
+
+    package = dest / "study"
+    provenance = json.loads((package / "provenance.json").read_bytes())
+    credits = provenance["permission_decisions"][0]["source_credits"]["sources"]
+    by_source = {item["source_id"]: item for item in credits}
+    result_note = "backing-notes/effect-detail/r1.md"
+    replay_note = "backing-notes/effect-analysis/r1.md"
+    shared_note = "backing-notes/effect2-detail/r1.md"
+    result_asset = "backing-notes/effect-detail/assets/evidence.csv"
+    replay_asset = "backing-notes/effect-analysis/assets/evidence.csv"
+    shared_asset = "backing-notes/effect2-detail/assets/evidence.csv"
+
+    assert by_source["mpi_unauthorized_immigrants"]["credit_type"] == "required"
+    assert by_source["vera/incarceration_trends_jail"]["credit_type"] == "courtesy"
+    result_paths = [result_note, result_asset, shared_note, shared_asset]
+    replay_paths = [replay_note, replay_asset]
+    # Exact lists also exclude the preliminary note and any duplicate references.
+    assert {
+        credit["source_id"]: sorted(
+            item["path"] for item in credit["artifacts"]
+            if item["path"].startswith("backing-notes/")
+        )
+        for credit in credits
+    } == {
+        "hud/pit": sorted(result_paths + replay_paths),
+        "mpi_unauthorized_immigrants": sorted(result_paths),
+        "vera/incarceration_trends_jail": sorted(replay_paths),
+        "vera_prison_incarceration": [],
+    }
+    assert [note["investigation_records"] for note in provenance["backing_notes"]] == [
+        spec["investigation_records"] for spec in specs
+    ]
+
+    decisions_without_credits = {
+        decision["path"]: {key: value for key, value in decision.items()
+                           if key != "source_credits"}
+        for decision in provenance["permission_decisions"]
+    }
+    expected_paths = {
+        "findings.json", "results/regression_estimates.parquet", "results/regression_fit.parquet",
+        panel, sample,
+    }
+    assert set(decisions_without_credits) == expected_paths
+    assert decisions_without_credits == permission_snapshots
+    assert all(decision["strict_disposition"] == "included"
+               for decision in decisions_without_credits.values())
     assert publisher.publish_index(dest)["status"] == "ok"
 
 
