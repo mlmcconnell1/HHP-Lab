@@ -1264,15 +1264,12 @@ audit. Never use an unreviewed map supplied by the package.
 
 ### Backing Notes
 
-An active publication may attach one `backing_notes` record per cited result
-finding in `publication.yaml`. Each record identifies the HHP-Lab finding,
-the note's stable `note_id`, source Markdown path, positive revision number,
-and the exact `investigations` (`id@revision`) list in the note's
-`hhp-backing-notes/v1` frontmatter. A note ID may differ from the recipe
-finding ID. This keeps the authored research identity stable while the
-publisher binds the note to the selected result. Investigation references
-can appear in multiple notes. The publisher preserves their order and does
-not merge versions.
+List `backing_notes` in display order in `publication.yaml`. Several notes
+may cite the same result through `finding`. Each needs a distinct Markdown
+path and a stable `note_id` unique within the package, even across revisions.
+Omitting `note_id` uses the cited finding ID. In the Markdown frontmatter,
+`finding` identifies the **note**. The positive note revision and ordered
+`investigations` list must agree with the declaration.
 
 The published package includes each Markdown revision at
 `backing-notes/<note_id>/r<revision>.md` with a matching JSON investigation
@@ -1285,16 +1282,74 @@ all attachments, and package verification checks the frontmatter identity,
 investigation list and every byte digest. A correction uses a new revision
 and remains a separate immutable package asset.
 
-Each investigation reference also needs one matching `investigation_records`
-entry. A pinned record identifies its method, software versions, replay
-inputs and SHA-256 values, and either result references or public evidence
-attachments. A result reference names the recipe, run and manifest digest,
-finding, variant, table, exact row selector and canonical row digest. The
-publisher resolves it against the verified bundle and rejects missing,
-ambiguous or stale rows. Reusing an `id@revision` across notes requires
-identical records. Each evidence attachment must match an explicit public
-asset declaration and its source-file digest. Replay inputs name relative
-paths in the verified bundle inventory and must match its SHA-256 values.
+Each `id@revision` must occur once per note with one matching
+`investigation_records` entry in the same order. To reuse an investigation
+across notes or findings, pin the same revision and identical record everywhere
+in the package. A result reference in a shared record keeps its original
+cited finding.
+
+A regular pinned investigation identifies its method, software versions,
+hashed replay inputs, and result references or public evidence attachments. A
+result reference names the recipe, run and manifest digest, finding, variant,
+table, exact row selector and canonical row digest. The publisher resolves it
+against the verified bundle and rejects missing, ambiguous or stale rows.
+Each evidence attachment must match an explicit public asset declaration and
+its source-file digest. Replay inputs name relative paths in the verified
+bundle inventory and must match its SHA-256 values.
+
+For preliminary work with no material bearing on the result, give a short
+account in the Markdown body. Its sole investigation record must contain
+exactly `id`, `revision`, `kind: preliminary` and a nonblank `method`.
+This note has no attachments and uses the publication's existing bundle.
+The two notes below describe different questions about one synthetic result.
+
+```yaml
+backing_notes:
+  - finding: site-growth
+    path: notes/coverage.md
+    revision: 1
+    investigations: [scout@1]
+    assets: []
+    investigation_records:
+      - id: scout
+        revision: 1
+        kind: preliminary
+        method: Checked whether earlier site logs cover the same months.
+  - finding: site-growth
+    note_id: alternate-units
+    path: notes/units.md
+    revision: 1
+    investigations: [units@1]
+    assets: []
+    investigation_records:
+      - id: units
+        revision: 1
+        kind: preliminary
+        method: Checked whether the logs distinguish visits from visitors.
+```
+
+The first file, `notes/coverage.md`, uses the default note ID.
+
+```markdown
+---
+schema: hhp-backing-notes/v1
+finding: site-growth
+revision: 1
+investigations: [scout@1]
+status: draft
+---
+
+# Initial scan
+
+We checked whether earlier logs could extend the series. Those logs
+cover only summer months, so we kept the original full-year window.
+```
+
+The publisher hashes preliminary notes and their sidecars like any other
+note. The package reader verifies those bytes and the recorded references.
+Resolving selectors and replay inputs against source data requires the
+verified bundle at render time. Historical single-note packages retain
+their existing layout.
 
 For example, a shelter investigation can pin its prepared panel, the
 membership file `samples/subst_fd@base.parquet` and the coefficient table.

@@ -26,6 +26,9 @@ from hhplab.results.verdicts import PublishedFinding, VerdictResolutionError, re
 from hhplab.results.verify import verify_bundle
 from hhplab.schema.publication import (
     SLUG_PATTERN,
+    BackingNote,
+    PackagedBackingNote,
+    PreliminaryInvestigation,
     PublicationFigure,
     PublicationForest,
     PublicationIndexEntry,
@@ -34,6 +37,8 @@ from hhplab.schema.publication import (
     PublicationRendererCues,
     PublicationSource,
     PublicVerdict,
+    parse_investigation_record,
+    validate_backing_notes,
 )
 from hhplab.schema.redistribution import ArtifactDisposition, ArtifactScope, RedistributionStatus
 from hhplab.schema.results import AnalysisStatus, ExecutionStatus, FindingsPayload, canonical_bytes
@@ -719,6 +724,28 @@ def _asset_path(relative: str) -> PurePosixPath:
     return path
 
 
+_NOTE_ASSET_SUFFIXES = frozenset({".csv", ".svg", ".png", ".jpg", ".jpeg", ".webp"})
+
+
+def _backing_note_body(raw: bytes, note: BackingNote | PackagedBackingNote) -> str:
+    """Check authored identity and reference order on input and on package readback."""
+    text = raw.decode("utf-8")
+    if not text.startswith("---\n"):
+        raise ValueError("missing backing note frontmatter")
+    _, header, body = text.split("---\n", 2)
+    metadata = yaml.safe_load(header)
+    if (not isinstance(metadata, dict)
+            or metadata.get("schema") != "hhp-backing-notes/v1"
+            or metadata.get("finding") != note.note_id
+            or type(metadata.get("revision")) is not int
+            or metadata["revision"] != note.revision
+            or metadata.get("investigations") != note.investigations):
+        raise ValueError("backing note metadata differs from its pinned identity")
+    if isinstance(note.investigation_records[0], PreliminaryInvestigation) and not body.strip():
+        raise ValueError("a preliminary investigation needs an explanatory note body")
+    return body
+
+
 def _backing_note_assets(
     source: PublicationSource, source_path: Path,
 ) -> tuple[dict[str, bytes], dict[str, str], list[dict[str, Any]]]:
@@ -733,20 +760,11 @@ def _backing_note_assets(
             raise PublicationError("invalid_backing_note", "A declared backing note is missing.")
         raw = note_path.read_bytes()
         try:
-            text = raw.decode("utf-8")
-            if not text.startswith("---\n"):
-                raise ValueError("missing frontmatter")
-            _, header, note_body = text.split("---\n", 2)
-            metadata = yaml.safe_load(header)
-            if (not isinstance(metadata, dict)
-                    or metadata.get("schema") != "hhp-backing-notes/v1"
-                    or metadata.get("finding") != note.note_id
-                    or metadata.get("revision") != note.revision
-                    or metadata.get("investigations", []) != note.investigations):
-                raise ValueError("frontmatter does not match publication metadata")
+            note_body = _backing_note_body(raw, note)
         except (UnicodeError, ValueError, yaml.YAMLError) as exc:
             raise PublicationError(
-                "invalid_backing_note", "Backing note metadata does not match its declaration."
+                "invalid_backing_note",
+                "Check the backing note frontmatter and provide a body for preliminary work.",
             ) from exc
         package_path = f"backing-notes/{note.note_id}/r{note.revision}.md"
         assets[package_path] = raw
@@ -760,7 +778,7 @@ def _backing_note_assets(
                     "invalid_backing_note", "A declared backing note asset is missing."
                 )
             suffix = source_asset.suffix.lower()
-            if suffix not in {".csv", ".svg", ".png", ".jpg", ".jpeg", ".webp"}:
+            if suffix not in _NOTE_ASSET_SUFFIXES:
                 raise PublicationError(
                     "invalid_backing_note", "A backing note asset type is not permitted."
                 )
@@ -786,6 +804,8 @@ def _backing_note_assets(
             attached.append(target)
         declared = {asset.path: asset.sha256 for asset in note.assets}
         for investigation in note.investigation_records:
+            if isinstance(investigation, PreliminaryInvestigation):
+                continue
             if any(declared.get(item.path) != item.sha256 for item in investigation.evidence):
                 raise PublicationError(
                     "invalid_backing_note", "Investigation evidence must match a public attachment."
@@ -808,9 +828,16 @@ def _verify_backing_note_results(data: PublicationBundle, records: list[dict[str
     shared_records: dict[str, bytes] = {}
     for note in records:
         for item in note["investigation_records"]:
-            from hhplab.schema.publication import BackingNoteInvestigation
-
-            investigation = BackingNoteInvestigation.model_validate(item)
+            investigation = parse_investigation_record(item)
+            pinned_bytes = canonical_bytes(item)
+            previous = shared_records.setdefault(investigation.reference, pinned_bytes)
+            if previous != pinned_bytes:
+                raise PublicationError(
+                    "invalid_backing_note",
+                    "A shared investigation reference has conflicting pinned records.",
+                )
+            if isinstance(investigation, PreliminaryInvestigation):
+                continue
             for replay in investigation.replay_inputs:
                 data.permission_decisions[replay.reference] = _permission_decision(
                     data.contents, replay.reference, allow_row_level=True,
@@ -819,13 +846,6 @@ def _verify_backing_note_results(data: PublicationBundle, records: list[dict[str
                     raise PublicationError(
                         "invalid_backing_note", "A replay input is missing or its digest differs."
                     )
-            pinned_bytes = canonical_bytes(item)
-            previous = shared_records.setdefault(investigation.reference, pinned_bytes)
-            if previous != pinned_bytes:
-                raise PublicationError(
-                    "invalid_backing_note",
-                    "A shared investigation reference has conflicting pinned records.",
-                )
             for reference in investigation.results:
                 if (
                     reference.recipe_id != manifest.recipe_id
@@ -850,7 +870,7 @@ def _verify_backing_note_results(data: PublicationBundle, records: list[dict[str
                 }
                 matched = [
                     row for row in rows
-                    if all(key in row and row[key] == value
+                    if all(key in row and canonical_bytes(row[key]) == canonical_bytes(value)
                            for key, value in reference.row_selector.items())
                     and row.get("variant") == reference.variant
                     and _row_result_key(row) in finding_result_keys
@@ -893,6 +913,74 @@ def _validate_package_documents(page: dict[str, Any], provenance: dict[str, Any]
             raise ValueError("publication history differs from current result identity")
 
 
+def _verify_packaged_notes(
+    directory: Path, page: Mapping[str, Any], provenance: Mapping[str, Any],
+) -> None:
+    """Bind every note to its own sidecar, attachments and cited public findings."""
+    records = provenance.get("backing_notes", [])
+    if not isinstance(records, list):
+        raise ValueError("invalid backing note inventory")
+    notes = [PackagedBackingNote.model_validate(record) for record in records]
+    variants = {
+        finding["id"]: {"base", *(v["id"] for v in finding.get("variants", []) if v.get("verdict"))}
+        for finding in page.get("findings", [])
+    }
+    validate_backing_notes(notes, set(variants))
+    digests = provenance["asset_sha256"]
+    source_files = provenance.get("source_files", {})
+    prefix = f"publications/{directory.name}/"
+    source_digests = {digest for path, digest in source_files.items() if path.startswith(prefix)}
+    attachments = {
+        (PurePosixPath(path).name, digest)
+        for path, digest in source_files.items() if path.startswith(prefix)
+    }
+    covered = set()
+    required_inputs = set()
+    for note, record in zip(notes, records, strict=True):
+        base = f"backing-notes/{note.note_id}"
+        if digests.get(note.path) != note.sha256 or note.sha256 not in source_digests:
+            raise ValueError("backing note identity or digest differs from the inventory")
+        sidecar = f"{base}/r{note.revision}.json"
+        if digests.get(sidecar) != hashlib.sha256(canonical_bytes(record)).hexdigest():
+            raise ValueError("backing note sidecar differs from provenance")
+        body = _backing_note_body((directory / note.path).read_bytes(), note)
+        covered.update((note.path, sidecar))
+        for path in note.assets:
+            asset = PurePosixPath(path)
+            if (asset.parent.as_posix() != f"{base}/assets"
+                    or asset.suffix.lower() not in _NOTE_ASSET_SUFFIXES
+                    or (asset.name, digests.get(path)) not in attachments
+                    or f"](assets/{asset.name})" not in body):
+                raise ValueError("backing note attachment is missing, changed or misplaced")
+            covered.add(path)
+        for investigation in note.investigation_records:
+            if isinstance(investigation, PreliminaryInvestigation):
+                continue
+            required_inputs.update(item.reference for item in investigation.replay_inputs)
+            for result in investigation.results:
+                if any(getattr(result, field) != provenance["bundle"][field]
+                       for field in ("run_id", "recipe_id", "manifest_sha256")):
+                    raise ValueError("backing note result refers to a different bundle")
+                if (result.table not in RESULT_TABLE_PATHS
+                        or result.variant not in variants[result.finding]
+                        or result.row_selector.get("variant", result.variant) != result.variant):
+                    raise ValueError("unknown backing note result table or variant")
+                required_inputs.add(RESULT_TABLE_PATHS[result.table])
+            for evidence in investigation.evidence:
+                target = f"{base}/assets/{PurePosixPath(evidence.path).name}"
+                if (source_files.get(prefix + evidence.path) != evidence.sha256
+                        or target not in note.assets or digests[target] != evidence.sha256):
+                    raise ValueError("investigation evidence is not a verified public attachment")
+    for path in required_inputs:
+        decisions = [
+            item for item in provenance["permission_decisions"] if item.get("path") == path
+        ]
+        if len(decisions) != 1 or decisions[0].get("strict_disposition") != "included":
+            raise ValueError("backing note input lacks a strict permission decision")
+    if covered != {path for path in digests if path.startswith("backing-notes/")}:
+        raise ValueError("backing note assets are orphaned or missing")
+
+
 def _release_page(directory: Path) -> dict[str, Any]:
     """Validate committed package bytes before using its history or index entry."""
     try:
@@ -922,75 +1010,7 @@ def _release_page(directory: Path) -> dict[str, Any]:
         if prefix:
             raise ValueError("publication page lacks opening frontmatter")
         page = yaml.safe_load(header)
-        note_records = provenance.get("backing_notes", [])
-        if not isinstance(note_records, list):
-            raise ValueError("invalid backing note inventory")
-        seen_note_paths = set()
-        shared_investigations = {}
-        referenced_note_assets: set[str] = set()
-        published_findings = {item.get("id") for item in page.get("findings", [])}
-        for record in note_records:
-            if not isinstance(record, dict):
-                raise ValueError("invalid backing note record")
-            relative = record.get("path")
-            investigations = record.get("investigations")
-            attached = record.get("assets")
-            if (not isinstance(relative, str) or relative in seen_note_paths
-                    or relative not in digests or record.get("sha256") != digests[relative]
-                    or record.get("finding") not in published_findings
-                    or not isinstance(investigations, list)
-                    or not isinstance(attached, list)
-                    or any(path not in digests for path in attached)):
-                raise ValueError("backing note references do not match the asset inventory")
-            seen_note_paths.add(relative)
-            metadata_path = relative.removesuffix(".md") + ".json"
-            if digests.get(metadata_path) != hashlib.sha256(canonical_bytes(record)).hexdigest():
-                raise ValueError("backing note investigation metadata differs from its inventory")
-            referenced_note_assets.add(metadata_path)
-            referenced_note_assets.add(relative)
-            referenced_note_assets.update(attached)
-            from hhplab.schema.publication import BackingNoteInvestigation
-
-            pinned = [BackingNoteInvestigation.model_validate(item)
-                      for item in record.get("investigation_records", [])]
-            if [item.reference for item in pinned] != investigations:
-                raise ValueError("pinned investigation records differ from note references")
-            source_files = provenance.get("source_files") or {}
-            for investigation in pinned:
-                previous = shared_investigations.setdefault(investigation.reference, investigation)
-                if previous != investigation:
-                    raise ValueError("conflicting shared investigation records")
-                for result in investigation.results:
-                    if any(
-                        getattr(result, field) != provenance["bundle"][field]
-                        for field in ("run_id", "recipe_id", "manifest_sha256")
-                    ):
-                        raise ValueError("backing note result refers to a different bundle")
-                for evidence in investigation.evidence:
-                    source_ref = f"publications/{directory.name}/{evidence.path}"
-                    target = f"backing-notes/{record['note_id']}/assets/{Path(evidence.path).name}"
-                    if (source_files.get(source_ref) != evidence.sha256 or target not in attached
-                            or digests[target] != evidence.sha256):
-                        raise ValueError(
-                            "investigation evidence is not a verified public attachment"
-                        )
-            raw_note = (directory / relative).read_bytes().decode("utf-8")
-            if not raw_note.startswith("---\n"):
-                raise ValueError("backing note lacks frontmatter")
-            _prefix, header, _body = raw_note.split("---\n", 2)
-            metadata = yaml.safe_load(header)
-            expected_parts = PurePosixPath(relative).parts
-            if (not isinstance(metadata, dict)
-                    or metadata.get("schema") != "hhp-backing-notes/v1"
-                    or metadata.get("finding") != record.get("note_id")
-                    or metadata.get("revision") != record.get("revision")
-                    or metadata.get("investigations", []) != investigations
-                    or len(expected_parts) != 3 or expected_parts[1] != record.get("note_id")
-                    or expected_parts[2] != f"r{record.get('revision')}.md"):
-                raise ValueError("backing note metadata differs from its pinned identity")
-        backing_assets = {path for path in digests if path.startswith("backing-notes/")}
-        if backing_assets != referenced_note_assets:
-            raise ValueError("backing note assets are orphaned or missing")
+        _verify_packaged_notes(directory, page, provenance)
         if page["slug"] != directory.name:
             raise ValueError("committed publication identity is invalid")
         _validate_package_documents(page, provenance)

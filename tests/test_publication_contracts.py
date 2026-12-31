@@ -28,18 +28,230 @@ from hhplab.results.verdicts import (
 )
 from hhplab.schema.publication import (
     STANDARD_VERDICT_TEXT,
+    BackingNote,
     BandVerdict,
+    PackagedBackingNote,
+    PreliminaryInvestigation,
     PublicationFigure,
     PublicationHistoryEntry,
     PublicationIndexEntry,
     PublicationPage,
     PublicationProvenance,
     PublicationSource,
+    parse_investigation_record,
+    validate_backing_notes,
 )
 from hhplab.schema.results import FindingRecord, RobustnessStatus
 
 SHA256 = "a" * 64
 FOREST_ROW_SHA256 = "b" * 64
+NOTE_INVESTIGATION = {
+    "id": "annual-shelter",
+    "revision": 1,
+    "method": "Estimate annual shelter use from the published panel.",
+    "software": {"python": "3.12"},
+    "replay_inputs": [{"reference": "data/input.csv", "sha256": SHA256}],
+    "results": [],
+    "evidence": [{"path": "notes/table.csv", "sha256": SHA256, "permission": "public"}],
+}
+
+
+def _backing_note(note_id: str, path: str, *, finding: str = "finding-a") -> dict[str, Any]:
+    return {
+        "finding": finding,
+        "note_id": note_id,
+        "path": path,
+        "revision": 1,
+        "investigations": ["annual-shelter@1"],
+        "assets": [],
+        "investigation_records": [deepcopy(NOTE_INVESTIGATION)],
+    }
+
+
+def test_backing_notes_allow_multiple_notes_and_shared_stable_record() -> None:
+    first = BackingNote.model_validate(_backing_note("annual-note", "notes/annual.md"))
+    second = BackingNote.model_validate(
+        _backing_note("method-note", "notes/method.md", finding="finding-b")
+    )
+    validate_backing_notes([first, second], {"finding-a", "finding-b"})
+    assert first.investigations == ["annual-shelter@1"]
+    assert second.investigations == ["annual-shelter@1"]
+
+
+@pytest.mark.parametrize(
+    ("notes", "findings", "message"),
+    [
+        (
+            [
+                _backing_note("same-note", "notes/one.md"),
+                _backing_note("same-note", "notes/two.md"),
+            ],
+            {"finding-a"},
+            "IDs must be unique",
+        ),
+        (
+            [
+                _backing_note("first-note", "notes/same.md"),
+                _backing_note("second-note", "notes/same.md"),
+            ],
+            {"finding-a"},
+            "paths must be unique",
+        ),
+        (
+            [_backing_note("other-note", "notes/other.md", finding="uncited")],
+            {"finding-a"},
+            "cited findings",
+        ),
+        (
+            [
+                _backing_note("first-note", "notes/one.md"),
+                {
+                    **_backing_note("second-note", "notes/two.md"),
+                    "investigations": ["annual-shelter@2"],
+                    "investigation_records": [{**deepcopy(NOTE_INVESTIGATION), "revision": 2}],
+                },
+            ],
+            {"finding-a"},
+            "one revision per investigation ID",
+        ),
+        (
+            [
+                _backing_note("first-note", "notes/one.md"),
+                {
+                    **_backing_note("second-note", "notes/two.md"),
+                    "investigation_records": [
+                        {**deepcopy(NOTE_INVESTIGATION), "method": "A different method."}
+                    ],
+                },
+            ],
+            {"finding-a"},
+            "records must be identical",
+        ),
+    ],
+    ids=[
+        "duplicate-note-id",
+        "duplicate-path",
+        "uncited-finding",
+        "conflicting-revision",
+        "conflicting-record-content",
+    ],
+)
+def test_backing_note_cross_validation_rejects_conflicts(
+    notes: list[dict[str, Any]], findings: set[str], message: str
+) -> None:
+    parsed = [BackingNote.model_validate(note) for note in notes]
+    with pytest.raises(ValueError, match=message):
+        validate_backing_notes(parsed, findings)
+
+
+def test_backing_note_rejects_result_for_uncited_finding() -> None:
+    record = deepcopy(NOTE_INVESTIGATION)
+    record["results"] = [
+        {
+            "recipe_id": "sample-recipe",
+            "run_id": "run-001",
+            "manifest_sha256": SHA256,
+            "finding": "uncited",
+            "variant": "base",
+            "table": "main",
+            "row_selector": {"model": "baseline"},
+            "data_sha256": SHA256,
+        }
+    ]
+    note = _backing_note("annual-note", "notes/annual.md")
+    note["investigation_records"] = [record]
+    parsed = BackingNote.model_validate(note)
+    with pytest.raises(ValueError, match="result findings must be cited"):
+        validate_backing_notes([parsed], {"finding-a"})
+
+
+def test_preliminary_investigation_is_closed_and_has_no_assets() -> None:
+    preliminary = parse_investigation_record(
+        {
+            "id": "initial-review",
+            "revision": 1,
+            "kind": "preliminary",
+            "method": "Screened public reports.",
+        }
+    )
+    assert isinstance(preliminary, PreliminaryInvestigation)
+    note_data = {
+        "finding": "finding-a",
+        "note_id": "initial-note",
+        "path": "notes/initial.md",
+        "revision": 1,
+        "investigations": ["initial-review@1"],
+        "assets": [],
+        "investigation_records": [
+            {
+                "id": "initial-review",
+                "revision": 1,
+                "kind": "preliminary",
+                "method": "Screened public reports.",
+            }
+        ],
+    }
+    note = BackingNote.model_validate(note_data)
+    validate_backing_notes([note], {"finding-a"})
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        parse_investigation_record(
+            {
+                "id": "initial-review",
+                "revision": 1,
+                "kind": "preliminary",
+                "method": "Screened public reports.",
+                "results": [],
+            }
+        )
+    with pytest.raises(ValidationError, match="no assets"):
+        BackingNote.model_validate(
+            {
+                **note_data,
+                "assets": [{"path": "notes/data.csv", "sha256": SHA256, "permission": "public"}],
+            }
+        )
+
+
+def test_packaged_backing_note_validates_note_digest_and_shape() -> None:
+    packaged = PackagedBackingNote.model_validate(
+        {
+            "finding": "finding-a",
+            "note_id": "annual-note",
+            "path": "backing-notes/annual-note/r1.md",
+            "revision": 1,
+            "investigations": ["annual-shelter@1"],
+            "assets": ["backing-notes/annual-note/assets/table.csv"],
+            "sha256": SHA256,
+            "investigation_records": [deepcopy(NOTE_INVESTIGATION)],
+        }
+    )
+    assert packaged.investigations == ["annual-shelter@1"]
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        {"path": "notes/annual.md"},
+        {"assets": ["notes/table.csv"]},
+        {"investigations": ["not-valid"]},
+    ],
+    ids=["noncanonical-path", "asset-outside-directory", "invalid-investigation-reference"],
+)
+def test_packaged_backing_note_rejects_invalid_shape(edit: dict[str, Any]) -> None:
+    packaged = {
+        "finding": "finding-a",
+        "note_id": "annual-note",
+        "path": "backing-notes/annual-note/r1.md",
+        "revision": 1,
+        "investigations": ["annual-shelter@1"],
+        "assets": ["backing-notes/annual-note/assets/table.csv"],
+        "sha256": SHA256,
+        "investigation_records": [deepcopy(NOTE_INVESTIGATION)],
+    }
+    with pytest.raises(ValidationError):
+        PackagedBackingNote.model_validate({**packaged, **edit})
+
+
 PUBLISHED_AT = "2026-11-24T20:00:00Z"
 BUNDLE_REFERENCE = {
     "recipe_id": "sample-recipe",

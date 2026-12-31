@@ -761,6 +761,165 @@ def test_backing_note_and_permitted_assets_are_pinned_in_reusable_package(tmp_pa
         publisher.publish_index(dest)
 
 
+def _multiple_backing_note_fixture(tmp_path):
+    first_finding = RECIPE_CONFIGURATION["findings"][0]
+    configuration = {
+        **RECIPE_CONFIGURATION,
+        "findings": [first_finding, {**first_finding, "id": "effect2"}],
+    }
+    bundle = _run_bundle(tmp_path, "supports_claim", configuration=configuration)
+    contents = read_bundle(bundle)
+    preliminary = {
+        "id": "scout", "revision": 1, "kind": "preliminary",
+        "method": "A short description of the preliminary review.",
+    }
+    asset_bytes = b"case,value\nsynthetic,1\n"
+    asset_digest = hashlib.sha256(asset_bytes).hexdigest()
+    inventory = {item["path"]: item["sha256"] for item in contents.manifest.files}
+    material = {
+        "id": "shelter-intervals", "revision": 1,
+        "method": "Synthetic interval and evidence review.",
+        "software": {"python": "3.12.3"},
+        "replay_inputs": [{
+            "reference": "results/regression_estimates.parquet",
+            "sha256": inventory["results/regression_estimates.parquet"],
+        }],
+        "results": [],
+        "evidence": [{
+            "path": "assets/evidence.csv", "sha256": asset_digest, "permission": "public",
+        }],
+    }
+    def declaration(finding, note_id, investigation):
+        return {
+            "finding": finding, "note_id": note_id, "revision": 1,
+            "path": f"notes/{note_id}.md",
+            "investigations": [f'{investigation["id"]}@{investigation["revision"]}'],
+            "assets": investigation.get("evidence", []),
+            "investigation_records": [investigation],
+        }
+
+    backing_notes = [
+        declaration("effect", "effect-scout", preliminary),
+        declaration("effect", "effect-detail", material),
+        declaration("effect", "effect-analysis", material | {"id": "sensitivity"}),
+        declaration("effect2", "effect2-detail", material),
+    ]
+    source = _source(
+        tmp_path, bundle, findings=["effect", "effect2"], backing_notes=backing_notes,
+    )
+    source.parent.joinpath("notes").mkdir()
+    for spec in backing_notes:
+        note_id, revision, path = spec["note_id"], spec["revision"], spec["path"]
+        investigation_ref, assets = spec["investigations"][0], spec["assets"]
+        attachment = "\nSee [the pinned evidence](assets/evidence.csv)." if assets else ""
+        note_path = source.parent / path
+        note_path.write_text(
+            "---\n"
+            "schema: hhp-backing-notes/v1\n"
+            f"finding: {note_id}\nrevision: {revision}\n"
+            f"investigations:\n  - {investigation_ref}\n---\n\n"
+            f"# {note_id}\n\nA concise synthetic research note.{attachment}\n",
+            encoding="utf-8",
+        )
+    source.parent.joinpath("assets").mkdir()
+    (source.parent / "assets/evidence.csv").write_bytes(asset_bytes)
+
+    dest = tmp_path / "published"
+    return bundle, source, backing_notes, dest
+
+
+def test_multiple_backing_notes_render_and_publish_with_shared_material_investigation(tmp_path):
+    bundle, source, note_specs, dest = _multiple_backing_note_fixture(tmp_path)
+    preview = publisher.publish(source, dest, bundle=bundle, strict=True, dry_run=True)
+    assert preview["dry_run"] is True
+    assert not (dest / "study").exists()
+    published = publisher.publish(source, dest, bundle=bundle, strict=True)
+    assert published["dry_run"] is False
+
+    package = dest / "study"
+    provenance = json.loads((package / "provenance.json").read_bytes())
+    records = provenance["backing_notes"]
+    assert [(item["finding"], item["note_id"], item["revision"]) for item in records] == [
+        (spec["finding"], spec["note_id"], spec["revision"]) for spec in note_specs
+    ]
+    assert [item["investigations"] for item in records] == [
+        spec["investigations"] for spec in note_specs
+    ]
+    assert [item["investigation_records"] for item in records] == [
+        spec["investigation_records"] for spec in note_specs
+    ]
+    assert [item["path"] for item in records] == [
+        f'backing-notes/{spec["note_id"]}/r{spec["revision"]}.md' for spec in note_specs
+    ]
+    assert [item["sha256"] for item in records] == [
+        hashlib.sha256((source.parent / spec["path"]).read_bytes()).hexdigest()
+        for spec in note_specs
+    ]
+    assert all("A concise synthetic research note." in (package / item["path"]).read_text()
+               for item in records)
+    expected_asset_paths = [
+        f'backing-notes/{spec["note_id"]}/assets/evidence.csv'
+        for spec in note_specs if spec["assets"]
+    ]
+    assert [path for item in records for path in item["assets"]] == expected_asset_paths
+    source_digest = hashlib.sha256((source.parent / "assets/evidence.csv").read_bytes()).hexdigest()
+    assert all(provenance["asset_sha256"][path] == source_digest for path in expected_asset_paths)
+    assert all(f"study/{path}" in published["paths"] for item in records for path in [
+        item["path"], item["path"].removesuffix(".md") + ".json", *item["assets"]
+    ])
+    assert publisher.publish_index(dest)["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "rejection",
+    ["empty-preliminary", "cross-note-attachment", "unknown-finding", "conflicting-revision",
+     "conflicting-pin", "missing-permission", "duplicate-note-id"],
+)
+def test_backing_note_package_rejects_rehashed_invalid_packages(tmp_path, rejection):
+    bundle, source, note_specs, dest = _multiple_backing_note_fixture(tmp_path)
+
+    if rejection == "empty-preliminary":
+        preliminary_path = source.parent / note_specs[0]["path"]
+        preliminary_path.write_text(
+            "---\nschema: hhp-backing-notes/v1\nfinding: effect-scout\nrevision: 1\n"
+            "investigations:\n  - scout@1\n---\n\n   \n", encoding="utf-8",
+        )
+        with pytest.raises(publisher.PublicationError, match="backing note"):
+            publisher.publish(source, tmp_path / "empty-preliminary", bundle=bundle,
+                              strict=True, dry_run=True)
+        return
+
+    publisher.publish(source, dest, bundle=bundle, strict=True)
+    package = dest / "study"
+    provenance_path = package / "provenance.json"
+    provenance = json.loads(provenance_path.read_bytes())
+    changed_note = provenance["backing_notes"][-1]
+    if rejection == "cross-note-attachment":
+        changed_note["assets"] = provenance["backing_notes"][1]["assets"]
+    elif rejection == "unknown-finding":
+        changed_note["finding"] = "uncited"
+    elif rejection == "conflicting-revision":
+        changed_note["investigations"] = ["shelter-intervals@2"]
+        changed_note["investigation_records"][0]["revision"] = 2
+    elif rejection == "conflicting-pin":
+        changed_note["investigation_records"][0]["method"] = "Changed method"
+    elif rejection == "missing-permission":
+        provenance["permission_decisions"] = [
+            item for item in provenance["permission_decisions"]
+            if item["path"] != "results/regression_estimates.parquet"
+        ]
+    elif rejection == "duplicate-note-id":
+        provenance["backing_notes"].append(changed_note)
+    metadata_path = package / (changed_note["path"].removesuffix(".md") + ".json")
+    metadata_path.write_bytes(canonical_bytes(changed_note))
+    provenance["asset_sha256"][metadata_path.relative_to(package).as_posix()] = hashlib.sha256(
+        metadata_path.read_bytes()
+    ).hexdigest()
+    provenance_path.write_bytes(canonical_bytes(provenance))
+    with pytest.raises(publisher.PublicationError, match="committed publication"):
+        publisher.publish_index(dest)
+
+
 def test_backing_note_contract_rejects_missing_records_private_inputs_and_unsafe_paths():
     record = {
         "id": "shelter-intervals", "revision": 1, "method": "bootstrap",

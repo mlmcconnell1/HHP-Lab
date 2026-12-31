@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import PurePosixPath, PureWindowsPath
@@ -12,7 +13,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator, model_validator
 
-from hhplab.schema.results import SHA256_PATTERN, RobustnessStatus, csv_label
+from hhplab.schema.results import SHA256_PATTERN, RobustnessStatus, canonical_bytes, csv_label
 
 type BandVerdict = Literal[
     "supports_claim",
@@ -459,6 +460,64 @@ class BackingNoteInvestigation(PublicationModel):
         return f"{self.id}@{self.revision}"
 
 
+class PreliminaryInvestigation(PublicationModel):
+    """Brief description of preliminary work without pinned result evidence."""
+
+    id: StrictStr = Field(min_length=1)
+    revision: int = Field(ge=1)
+    kind: Literal["preliminary"]
+    method: StrictStr = Field(min_length=1)
+
+    @field_validator("id")
+    @classmethod
+    def validate_investigation_id(cls, value: str) -> str:
+        if not SLUG_PATTERN.fullmatch(value):
+            raise ValueError("investigation id must be a canonical slug")
+        return value
+
+    @field_validator("method")
+    @classmethod
+    def validate_method(cls, value: str) -> str:
+        if not value.strip() or not value.isprintable():
+            raise ValueError("preliminary method must be nonblank printable text")
+        return value
+
+    @property
+    def reference(self) -> str:
+        return f"{self.id}@{self.revision}"
+
+
+type InvestigationRecord = BackingNoteInvestigation | PreliminaryInvestigation
+
+
+def parse_investigation_record(item: dict[str, Any]) -> InvestigationRecord:
+    """Parse either supported pinned or preliminary investigation record shape."""
+    if item.get("kind") == "preliminary":
+        return PreliminaryInvestigation.model_validate(item)
+    return BackingNoteInvestigation.model_validate(item)
+
+
+def _validate_investigation_references(values: list[str]) -> list[str]:
+    if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*@[1-9][0-9]*", value) for value in values):
+        raise ValueError("investigations must be stable id@revision references")
+    if len(values) != len(set(values)):
+        raise ValueError("investigation references must be unique")
+    return values
+
+
+def _validate_note_record_refs(
+    investigations: list[str], records: list[InvestigationRecord], assets: list[Any]
+) -> None:
+    refs = [item.reference for item in records]
+    if not refs or refs != investigations:
+        raise ValueError("each note investigation reference requires exactly one pinned record")
+    if any(isinstance(item, PreliminaryInvestigation) for item in records):
+        if len(records) != 1 or assets:
+            raise ValueError(
+                "a preliminary investigation must be the note's sole record with no assets"
+            )
+
+
 class BackingNote(PublicationModel):
     """Authored, versioned research note attached to one published finding."""
 
@@ -468,7 +527,7 @@ class BackingNote(PublicationModel):
     revision: int = Field(ge=1)
     investigations: list[StrictStr] = Field(default_factory=list)
     assets: list[BackingNoteAsset] = Field(default_factory=list)
-    investigation_records: list[BackingNoteInvestigation] = Field(default_factory=list)
+    investigation_records: list[InvestigationRecord] = Field(default_factory=list)
 
     @field_validator("finding", "note_id", "path")
     @classmethod
@@ -485,19 +544,15 @@ class BackingNote(PublicationModel):
             object.__setattr__(self, "note_id", self.finding)
         if not SLUG_PATTERN.fullmatch(self.note_id or ""):
             raise ValueError("note_id must be a canonical slug")
-        record_refs = [item.reference for item in self.investigation_records]
-        if not record_refs or record_refs != self.investigations:
-            raise ValueError("each note investigation reference requires exactly one pinned record")
+        _validate_note_record_refs(
+            self.investigations, self.investigation_records, self.assets
+        )
         return self
 
     @field_validator("investigations")
     @classmethod
     def validate_investigation_refs(cls, values: list[str]) -> list[str]:
-        if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*@[1-9][0-9]*", v) for v in values):
-            raise ValueError("investigations must be stable id@revision references")
-        if len(values) != len(set(values)):
-            raise ValueError("investigation references must be unique")
-        return values
+        return _validate_investigation_references(values)
 
     @field_validator("assets")
     @classmethod
@@ -506,6 +561,99 @@ class BackingNote(PublicationModel):
         if len(paths) != len(set(paths)):
             raise ValueError("backing note assets must be unique")
         return values
+
+
+class PackagedBackingNote(PublicationModel):
+    """Verified package metadata for one note, with package asset paths and digest."""
+
+    finding: StrictStr = Field(min_length=1)
+    note_id: StrictStr
+    path: StrictStr = Field(min_length=1)
+    revision: int = Field(ge=1)
+    investigations: list[StrictStr] = Field(min_length=1)
+    assets: list[StrictStr]
+    sha256: StrictStr
+    investigation_records: list[InvestigationRecord] = Field(min_length=1)
+
+    @field_validator("finding", "note_id", "path")
+    @classmethod
+    def validate_packaged_text(cls, value: str, info) -> str:
+        if not value.strip():
+            raise ValueError(f"{info.field_name} must not be blank")
+        if info.field_name == "path" and not _is_relative_artifact_path(value):
+            raise ValueError("backing note path must be a normalized relative path")
+        return value
+
+    @field_validator("note_id")
+    @classmethod
+    def validate_packaged_note_id(cls, value: str) -> str:
+        if not SLUG_PATTERN.fullmatch(value):
+            raise ValueError("note_id must be a canonical slug")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def validate_note_digest(cls, value: str) -> str:
+        if not SHA256_PATTERN.fullmatch(value):
+            raise ValueError("backing note SHA-256 must be lowercase hexadecimal")
+        return value
+
+    @field_validator("assets")
+    @classmethod
+    def validate_packaged_assets(cls, values: list[str]) -> list[str]:
+        if any(not _is_relative_artifact_path(value) for value in values):
+            raise ValueError("backing note asset paths must be normalized relative paths")
+        if len(values) != len(set(values)):
+            raise ValueError("backing note assets must be unique")
+        return values
+
+    @field_validator("investigations")
+    @classmethod
+    def validate_packaged_investigations(cls, values: list[str]) -> list[str]:
+        return _validate_investigation_references(values)
+
+    @model_validator(mode="after")
+    def validate_packaged_note(self) -> PackagedBackingNote:
+        expected_path = f"backing-notes/{self.note_id}/r{self.revision}.md"
+        if self.path != expected_path:
+            raise ValueError(f"backing note path must be {expected_path!r}")
+        asset_dir = PurePosixPath("backing-notes", self.note_id, "assets")
+        if any(PurePosixPath(asset).parent != asset_dir for asset in self.assets):
+            raise ValueError("backing note assets must be inside the note's assets directory")
+        _validate_note_record_refs(
+            self.investigations, self.investigation_records, self.assets
+        )
+        return self
+
+
+def validate_backing_notes(
+    notes: Sequence[BackingNote | PackagedBackingNote], findings: set[str] | None
+) -> None:
+    """Validate cross-note identity, citation, and shared investigation consistency."""
+    note_ids = [note.note_id for note in notes]
+    if len(note_ids) != len(set(note_ids)):
+        raise ValueError("backing note IDs must be unique")
+    paths = [note.path for note in notes]
+    if len(paths) != len(set(paths)):
+        raise ValueError("backing note paths must be unique")
+    if findings is not None and any(note.finding not in findings for note in notes):
+        raise ValueError("backing notes must belong to cited findings")
+
+    pins: dict[str, tuple[int, bytes]] = {}
+    for note in notes:
+        for record in note.investigation_records:
+            raw = canonical_bytes(record.model_dump(mode="json"))
+            prior_revision, prior_record = pins.setdefault(record.id, (record.revision, raw))
+            if prior_revision != record.revision:
+                raise ValueError("a publication may use only one revision per investigation ID")
+            if prior_record != raw:
+                raise ValueError("shared investigation records must be identical across notes")
+            if isinstance(record, BackingNoteInvestigation) and findings is not None:
+                invalid_findings = {result.finding for result in record.results} - findings
+                if invalid_findings:
+                    raise ValueError(
+                        "investigation result findings must be cited by this publication"
+                    )
 
 
 class PublicationLockStatus(PublicationModel):
@@ -922,6 +1070,17 @@ class PublicationProvenance(PublicationModel):
     reproducibility: dict[str, Any] | None = None
     asset_sha256: dict[StrictStr, StrictStr]
 
+    @field_validator("backing_notes")
+    @classmethod
+    def validate_packaged_backing_notes(
+        cls, values: list[dict[str, Any]] | None
+    ) -> list[dict[str, Any]] | None:
+        if values is None:
+            return values
+        notes = [PackagedBackingNote.model_validate(item) for item in values]
+        validate_backing_notes(notes, None)
+        return values
+
     @field_validator("published_at")
     @classmethod
     def validate_provenance_date(cls, value: str | None) -> str | None:
@@ -1171,16 +1330,7 @@ class PublicationSource(PublicationModel):
                 f"figure findings must be cited by this publication: {uncited_figures}"
             )
 
-        note_findings = [note.finding for note in self.backing_notes]
-        if len(note_findings) != len(set(note_findings)):
-            raise ValueError("a publication may attach only one backing note per finding")
-        if set(note_findings) - set(self.findings):
-            raise ValueError("backing notes must belong to cited findings")
-        note_paths = [note.path for note in self.backing_notes]
-        if len({note.note_id for note in self.backing_notes}) != len(note_paths):
-            raise ValueError("backing note IDs must be unique")
-        if len(note_paths) != len(set(note_paths)):
-            raise ValueError("backing note paths must be unique")
+        validate_backing_notes(self.backing_notes, set(self.findings))
 
         if self.status in {"active", "superseded"}:
             if self.headline_text is None:
@@ -1229,10 +1379,17 @@ class PublicationSource(PublicationModel):
 
 
 __all__ = [
+    "BackingNote",
+    "BackingNoteAsset",
+    "BackingNoteInvestigation",
+    "BackingNoteReplayInput",
+    "BackingNoteResultReference",
     "BandVerdict",
     "CompatibleWithState",
     "FigureKind",
     "HeadlineVerdict",
+    "PackagedBackingNote",
+    "PreliminaryInvestigation",
     "PublicationHistoryEntry",
     "PublicationIndexEntry",
     "PublicationLockStatus",
